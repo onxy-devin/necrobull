@@ -642,6 +642,11 @@ th,td{padding:3px 6px}
 .umf{gap:10px;margin-top:10px}
 .best{margin-top:10px}
 @media (max-width:600px){.hp{font-size:32px}.bn{font-size:20px}}
+
+/* v25: Regeln ein- und ausfahrbar */
+details.fold>summary::marker{color:#e6c06a}
+details#rules>summary{cursor:pointer}
+details#rules[open]>summary{margin-bottom:8px}
 </style></head><body>
 <header><h1 class="wm" aria-label="NecroBull">Necr<span class="o"></span>Bull</h1><div class="sub" id="meta"></div></header>
 <div class="warn">Paper-Trading: simulierte Trades auf gespeicherten Kursen. Kein echtes Geld, keine Anlageberatung. Bei vielen getesteten Regeln sieht immer eine durch Zufall gut aus.</div>
@@ -654,11 +659,11 @@ th,td{padding:3px 6px}
 <div id="nw"></div>
 <div id="sum"></div>
 <main>
-<div class="card" id="rules"><h2>Alle Regeln auf einen Blick</h2><div id="tot" class="kpis"></div><div class="hint">Klick auf eine Regel zeigt unten ihre Details. Klick auf eine Spaltenüberschrift sortiert. Trades = beendete Trades, laufende stehen als "offen" daneben. Abgeblendet: unter 10 Trades, das ist noch Zufall.</div>
+<details class="card fold" id="rules" open><summary>Alle Regeln auf einen Blick</summary><div id="tot" class="kpis"></div><div class="hint">Klick auf eine Regel zeigt unten ihre Details. Klick auf eine Spaltenüberschrift sortiert. Trades = beendete Trades, laufende stehen als "offen" daneben. Abgeblendet: unter 10 Trades, das ist noch Zufall.</div>
 <div class="filter">
 <span class="seg" id="segD"><button data-v="0" class="on">Long + Short</button><button data-v="1">Nur Long</button><button data-v="-1">Nur Short</button></span>
 </div>
-<div class="tabs2"><table id="tab"><thead><tr><th data-k="name">Regel</th><th data-k="n">Trades</th><th data-k="w">Gewonnen</th><th data-k="l">Verloren</th><th data-k="quote">Treffer</th><th data-k="avg">Ø R</th><th data-k="sum">Summe R</th></tr></thead><tbody></tbody></table><table id="tab2"><thead><tr><th data-k="name">Regel</th><th data-k="n">Trades</th><th data-k="w">Gewonnen</th><th data-k="l">Verloren</th><th data-k="quote">Treffer</th><th data-k="avg">Ø R</th><th data-k="sum">Summe R</th></tr></thead><tbody></tbody></table></div><div class="mut" style="font-size:11px;margin-top:8px">R: ein Verlust ist -1, ein Gewinn etwa +2. Alle Werte nach Gebühren.</div></div>
+<div class="tabs2"><table id="tab"><thead><tr><th data-k="name">Regel</th><th data-k="n">Trades</th><th data-k="w">Gewonnen</th><th data-k="l">Verloren</th><th data-k="quote">Treffer</th><th data-k="avg">Ø R</th><th data-k="sum">Summe R</th></tr></thead><tbody></tbody></table><table id="tab2"><thead><tr><th data-k="name">Regel</th><th data-k="n">Trades</th><th data-k="w">Gewonnen</th><th data-k="l">Verloren</th><th data-k="quote">Treffer</th><th data-k="avg">Ø R</th><th data-k="sum">Summe R</th></tr></thead><tbody></tbody></table></div><div class="mut" style="font-size:11px;margin-top:8px">R: ein Verlust ist -1, ein Gewinn etwa +2. Alle Werte nach Gebühren.</div></details>
 <div class="card" id="det"></div>
 </main>
 <div id="tip"></div>
@@ -842,6 +847,7 @@ tick();setInterval(tick,1000);
 Array.prototype.forEach.call(document.querySelectorAll("#segD button"),function(b){b.onclick=function(){st.dir=+b.dataset.v;Array.prototype.forEach.call(document.querySelectorAll("#segD button"),function(x){x.classList.toggle("on",x===b)});renderTab();renderDet()}});
 Array.prototype.forEach.call(document.querySelectorAll("th[data-k]"),function(th){th.onclick=function(){var k=th.dataset.k;if(st.sort==k)st.asc=!st.asc;else{st.sort=k;st.asc=(k=="name")}renderTab()}});
 try{var sv0=JSON.parse(sessionStorage.getItem("dash")||"null");if(sv0){st.sel=sv0.sel;st.range=sv0.range||0;st.dir=sv0.dir||0;Array.prototype.forEach.call(document.querySelectorAll("#segD button"),function(b){b.classList.toggle("on",+b.dataset.v==st.dir)})}}catch(e){}
+var rl=$("#rules");try{if(sessionStorage.getItem("rulesOpen")==="0")rl.open=false}catch(e){}rl.ontoggle=function(){try{sessionStorage.setItem("rulesOpen",rl.open?"1":"0")}catch(e){}};
 var rz;window.addEventListener("resize",function(){clearTimeout(rz);rz=setTimeout(function(){if((innerWidth>=1250)!==window._two)renderTab()},150)});
 renderSum();renderTab();if(!st.sel&&window._rows&&window._rows.length){st.sel=window._rows[0].name;renderTab()}renderDet();
 function saveSt(){try{sessionStorage.setItem("dash",JSON.stringify({sel:st.sel,range:st.range,dir:st.dir}))}catch(e){}}
