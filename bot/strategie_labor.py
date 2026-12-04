@@ -403,7 +403,7 @@ HTML = r"""<!DOCTYPE html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Strategie-Dashboard</title>
 <style>
-:root{color-scheme:dark;--bg:#070a12;--s1:#0d1320;--tx:#e9eefc;--tx2:#8d99b5;--grid:#1c2640;--line:#4cc2ff;--win:#1ec76a;--loss:#ff6b6e;--long:#3b9bff;--short:#ff7a30;--sel:#14233d}
+:root{color-scheme:dark;--bg:#080a16;--s1:#0e1124;--tx:#efedff;--tx2:#9a9cc4;--grid:#232a52;--line:#5b8cff;--win:#f2c14e;--loss:#b48cff;--long:#2fd47a;--short:#ff5b6b;--sel:#1b2145}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 header{padding:16px 20px 8px}h1{margin:0;font-size:20px}.sub{color:var(--tx2);font-size:12px;margin-top:2px}
 .warn{margin:8px 20px 0;padding:8px 12px;background:var(--s1);border:1px solid var(--grid);border-radius:8px;font-size:12px;color:var(--tx2)}
@@ -458,12 +458,29 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
 @media (prefers-reduced-motion:reduce){.pulse{animation:none}}
 .hax{display:flex;justify-content:space-between;font-size:11px;color:var(--tx2);margin-top:4px}
 @media (max-width:800px){.hero{grid-template-columns:minmax(0,1fr);padding:16px}.hp{font-size:42px}}
+
+body{background-image:radial-gradient(900px 460px at 10% -10%,#3a22a066,transparent 70%),radial-gradient(700px 380px at 95% -5%,#1d3f9a55,transparent 70%),linear-gradient(#ffffff08 1px,transparent 1px),linear-gradient(90deg,#ffffff08 1px,transparent 1px);background-size:auto,auto,44px 44px,44px 44px}
+tr.rule.on{box-shadow:inset 3px 0 0 #f2c14e}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline-color:#f2c14e}
+.seg button.on{border-color:#5b8cff}
+.live i{background:#5b8cff;box-shadow:0 0 0 3px #5b8cff44}
+.dot.l1{border-color:var(--line)}.dot.l2{border-color:var(--line);background:var(--line)}.dot.l3{border-color:var(--line);background:var(--line);box-shadow:0 0 0 2px #5b8cff66}
+.res.w{background:#f2c14e26;color:#f2c14e}.res.l{background:#b48cff26;color:#c4a8ff}.res.o{background:#5b8cff2e;color:#8fb0ff}
+.vb.v0,.vb.v1{border-color:#6b4fd0;color:#c4a8ff}.vb.v3{border-color:#f2c14e;color:var(--tx)}
+tr.tr.hl{background:#2a2350;outline:1px solid #f2c14e}
+.hero{border:1px solid #4a3f8f;background:radial-gradient(120% 150% at 0% 0%,#231a5c 0%,#0b0d1f 62%);box-shadow:0 0 80px -30px #8b6cffcc,0 0 40px -26px #f2c14e88}
+.hp{background:linear-gradient(180deg,#fff0bd,#f2c14e);-webkit-background-clip:text;background-clip:text;color:transparent}
+.pulse{background:#f2c14e;animation:pl2 2.2s infinite}
+@keyframes pl2{70%{box-shadow:0 0 0 12px #f2c14e00}100%{box-shadow:0 0 0 0 #f2c14e00}}
+@media (prefers-reduced-motion:reduce){.pulse{animation:none}}
+th .ar{color:#f2c14e}
 </style></head><body>
 <header><h1>Strategie-Dashboard</h1><div class="sub" id="meta"></div></header>
 <div class="warn">Paper-Trading: simulierte Trades auf gespeicherten Kursen. Kein echtes Geld, keine Anlageberatung. Bei vielen getesteten Regeln sieht immer eine durch Zufall gut aus.</div>
 <details class="warn" id="help"><summary>So liest du diese Seite</summary><ul>
 <li><b>Regel</b>: eine feste Handelsidee, die der Computer auf den gespeicherten Kursen durchspielt. Links wählst du eine aus, rechts siehst du ihre Trades.</li>
-<li><b>Long / Short</b>: Long gewinnt, wenn der Kurs steigt. Short gewinnt, wenn er fällt.</li>
+<li><b>Long / Short</b>: Long gewinnt, wenn der Kurs steigt. Short gewinnt, wenn er fällt. <b class="dir-l">Grün</b> steht für Long, <b class="dir-s">Rot</b> für Short.</li>
+<li><b>Gold und Violett</b>: <b class="pos">Gold</b> heißt Gewinn oder Kurs steigt, <b class="neg">Violett</b> heißt Verlust oder Kurs fällt. So verwechselst du das Ergebnis nie mit der Richtung.</li>
 <li><b>Stop und Ziel</b>: Der Stop ist die Verlustgrenze, das Ziel die Gewinnmarke (doppelt so weit weg wie der Stop). Was zuerst erreicht wird, beendet den Trade.</li>
 <li><b>R</b>: dein Einsatz pro Trade. Ein Stop kostet -1 R, ein Ziel bringt etwa +2 R. Alles nach Gebühren. &quot;≈ x % Kurs&quot; ist dasselbe als Kursbewegung in Prozent, ohne Hebel.</li>
 <li><b>Treffer</b>: Anteil der gewonnenen Trades. Allein sagt das wenig, wichtig ist die Summe in R.</li>
@@ -514,7 +531,7 @@ function heroHTML(px,chg,nl,ns,us){var C=D.kerzen,n=Math.min(C.length,96),cs=C.s
  var d=cs.map(function(c,i){return(i?"L":"M")+X(i).toFixed(1)+" "+Y(c[4]).toFixed(1)}).join(""),ly=Y(cs[n-1][4]),tot=nl+ns,pl=tot?nl/tot*100:50;
  return '<div class="hero"><div><div class="hk">BTC-USDT, Kurs jetzt</div><div class="hp">'+Math.round(px).toLocaleString("de-DE")+'</div><div class="hc '+cls(chg)+'">'+(chg==null?"":(chg>=0?"▲ ":"▼ ")+num(chg,1)+" % in 24 Std")+'</div>'+
   (tot?'<div class="hm"><div class="hmb"><i style="width:'+pl+'%"></i></div><div class="hml"><span class="dir-l">'+nl+' Long</span><span class="dir-s">'+ns+' Short</span></div><div class="hmt">So stehen die offenen Trades aller Regeln. Zwischenstand zusammen <b class="'+cls(us)+'">'+num(us,1)+' R</b></div></div>':'<div class="hmt" style="margin-top:18px">Gerade ist kein Trade offen.</div>')+
-  '</div><div class="hr"><svg viewBox="0 0 '+w+' '+h+'" preserveAspectRatio="none"><defs><linearGradient id="hg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4cc2ff" stop-opacity=".38"/><stop offset="1" stop-color="#4cc2ff" stop-opacity="0"/></linearGradient></defs><path d="'+d+'L'+w+' '+h+'L0 '+h+'Z" fill="url(#hg)"/><path d="'+d+'" fill="none" stroke="#4cc2ff" stroke-width="2.2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg><span class="pulse" style="top:'+(ly/h*100)+'%"></span><div class="hax"><span>vor 24 Std</span><span>jetzt</span></div></div></div>'}
+  '</div><div class="hr"><svg viewBox="0 0 '+w+' '+h+'" preserveAspectRatio="none"><defs><linearGradient id="hg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8b6cff" stop-opacity=".42"/><stop offset="1" stop-color="#8b6cff" stop-opacity="0"/></linearGradient><linearGradient id="hl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5b8cff"/><stop offset=".55" stop-color="#9a7bff"/><stop offset="1" stop-color="#f2c14e"/></linearGradient></defs><path d="'+d+'L'+w+' '+h+'L0 '+h+'Z" fill="url(#hg)"/><path d="'+d+'" fill="none" stroke="url(#hl)" stroke-width="2.4" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg><span class="pulse" style="top:'+(ly/h*100)+'%"></span><div class="hax"><span>vor 24 Std</span><span>jetzt</span></div></div></div>'}
 function renderSum(){var tot=0,opn=0,ok30=0,best=null;D.regeln.forEach(function(r){var s=stats(r.trades);tot+=s.n;opn+=s.opn;if(s.n>=30)ok30++;if(s.n>=10&&s.avg!=null&&(best==null||s.avg>best.a))best={n:r.name,a:s.avg,c:s.n}});
  var C=D.kerzen,last=C[C.length-1],px=last[4],t24=null;for(var i=C.length-1;i>=0;i--){if(C[i][0]<=last[0]-86400){t24=C[i][4];break}}var chg=t24?(px/t24-1)*100:null;
  var ot=[],nl=0,ns=0,us=0;D.regeln.forEach(function(r){r.trades.forEach(function(x){if(x[2]==2){var rk=x[6]?Math.abs(x[5]-x[6]):null,u=rk?x[1]*(px-x[5])/rk:null;ot.push({r:r.name,x:x,u:u});if(x[1]==1)nl++;else ns++;if(u!=null)us+=u}})});
@@ -568,7 +585,7 @@ function renderDet(){var el=$("#det");var o=(window._rows||[]).filter(function(x
  var h='<div class="dh"><h2 class="big">'+o.name+'</h2><div class="vb v'+lv+'"><span class="dot l'+lv+'"></span>'+verdict(s.n)+'</div></div>';
  h+='<div class="kpis"><div class="kpi"><b>'+s.all+'</b><span>Trades'+(s.o?' ('+s.o+' laufen noch)':'')+'</span></div><div class="kpi"><b class="pos">'+s.w+'</b><span>gewonnen (Ziel)</span></div><div class="kpi"><b class="neg">'+s.l+'</b><span>verloren (Stop)</span></div><div class="kpi"><b>'+(s.quote==null?"-":s.quote.toFixed(0)+" %")+'</b><span>Trefferquote</span></div><div class="kpi"><b class="'+cls(s.sum)+'">'+(s.sum==null?"-":num(s.sum,1)+" R")+'</b><span>Summe'+(s.sum==null?'':' (≈ '+num(sp,1)+' % Kurs)')+'</span></div></div>';
  h+='<div class="sh"><h2>BTC-USDT in 15-Minuten-Kerzen mit Ein- und Ausstiegen</h2><div class="seg" id="segR">'+[[0,"alles"],[48,"48 Std"],[24,"24 Std"],[12,"12 Std"]].map(function(r){return '<button data-v="'+r[0]+'"'+(st.range==r[0]?' class="on"':'')+'>'+r[1]+'</button>'}).join("")+'</div></div>'+candleChart(t,st.range)+
- '<div class="legend"><span>Kerzen: <b class="pos">grün</b> = gestiegen, <b class="neg">rot</b> = gefallen</span><span><b style="color:#5b7cf0">Dunkelblauer Pfeil</b> = Einstieg (oben Long, unten Short)</span><span><b style="color:#ffffff">Weißer Strich mit Punkt</b> = Weg bis zum Ausstieg (Ziel oder Stop)</span><span>nur blauer Pfeil = läuft noch</span>'+(window._nvis>14?'<span class="mut">Beschriftung Ziel/Stop erscheint bei 24 oder 12 Std. Maus über einen Punkt zeigt Details.</span>':'')+'</div>';
+ '<div class="legend"><span>Kerzen: <b class="pos">gold</b> = gestiegen, <b class="neg">violett</b> = gefallen</span><span><b class="dir-l">Grün</b> = Long, <b class="dir-s">Rot</b> = Short</span><span><b style="color:#5b7cf0">Dunkelblauer Pfeil</b> = Einstieg (oben Long, unten Short)</span><span><b style="color:#ffffff">Weißer Strich mit Punkt</b> = Weg bis zum Ausstieg (Ziel oder Stop)</span><span>nur blauer Pfeil = läuft noch</span>'+(window._nvis>14?'<span class="mut">Beschriftung Ziel/Stop erscheint bei 24 oder 12 Std. Maus über einen Punkt zeigt Details.</span>':'')+'</div>';
  h+='<div class="sh"><h2>Alle Trades</h2><span class="mut" style="font-size:11px">Klick auf eine Zeile markiert den Trade im Chart</span></div><div class="tl"><table><thead><tr><th>Nr.</th><th>Einstieg</th><th>Richtung</th><th>Kurs</th><th>Stop</th><th>Ziel</th><th>Ausstieg</th><th>Ergebnis</th><th>R</th><th>% Kurs</th><th>Dauer</th></tr></thead><tbody>';
  for(var i=t.length-1;i>=0;i--){var x=t[i],pc=pctOf(x);h+='<tr class="tr'+(st.hl===i?" hl":"")+'" data-i="'+i+'"><td class="mut">'+(i+1)+'</td><td>'+fmt(x[0])+'</td><td class="'+(x[1]==1?"dir-l":"dir-s")+'">'+(x[1]==1?"Long":"Short")+'</td><td>'+x[5]+'</td><td>'+(x[6]||"-")+'</td><td>'+(x[7]||"-")+'</td><td>'+(x[2]==2?"-":fmt(x[0]+x[3]*60))+'</td><td><span class="res '+(x[2]==1?"w":x[2]==0?"l":"o")+'">'+(x[2]==1?"Gewonnen":x[2]==0?"Verloren":"läuft")+'</span></td><td class="'+cls(x[4])+'">'+num(x[4])+'</td><td class="'+cls(pc)+'">'+(pc==null?"-":num(pc))+'</td><td>'+dur(x[3])+'</td></tr>'}
  h+='</tbody></table></div>';
