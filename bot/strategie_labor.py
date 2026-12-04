@@ -613,6 +613,35 @@ h1.wm{letter-spacing:.1em;padding-left:.1em;font-size:23px}
 @media (max-width:1250px){.dcols{grid-template-columns:minmax(0,1fr)}}
 .dl,.dr{min-width:0}
 #pr,#eq{max-width:900px}
+
+/* v23: kompakter */
+body{max-width:1320px;margin:0 auto;font-size:13px}
+.hero{padding:14px 20px;gap:16px}
+.hp{font-size:38px;margin:2px 0}
+.hc{font-size:13px}
+.hm{margin-top:10px}
+.hr svg{height:104px}
+.card{padding:10px 12px}
+h2{font-size:15px;margin-bottom:6px}
+details.fold>summary{font-size:15px}
+.big{font-size:18px}
+.kpis{gap:6px;margin-bottom:8px;grid-template-columns:repeat(auto-fit,minmax(100px,1fr))}
+.kpi{padding:4px 10px;border-radius:9px}
+.kpi b,#sum .kpi b{font-size:16px}
+.kpi span{font-size:10.5px}
+.bn{font-size:24px;margin:0 0 6px}
+.fbig{font-size:24px}
+.fsp{height:44px}
+.fl li{padding:3px 0;font-size:12px}
+.trm td{padding:5px 6px;font-size:12px}
+table{font-size:12px}
+th,td{padding:3px 6px}
+.rkt td{padding:4px;font-size:12px}
+.zv{font-size:12px;padding:5px 9px}
+.warn{font-size:11.5px;padding:6px 10px}
+.umf{gap:10px;margin-top:10px}
+.best{margin-top:10px}
+@media (max-width:600px){.hp{font-size:32px}.bn{font-size:20px}}
 </style></head><body>
 <header><h1 class="wm" aria-label="NecroBull">Necr<span class="o"></span>Bull</h1><div class="sub" id="meta"></div></header>
 <div class="warn">Paper-Trading: simulierte Trades auf gespeicherten Kursen. Kein echtes Geld, keine Anlageberatung. Bei vielen getesteten Regeln sieht immer eine durch Zufall gut aus.</div>
@@ -789,11 +818,11 @@ function renderDet(){var el=$("#det");var o=(window._rows||[]).filter(function(x
  if(te.length)h+='<div class="zv"><b>US-Termine:</b> '+te.length+' Trades waren bei einem US-Termin (Inflation oder Zinsentscheid) offen oder starteten bis 60 Min danach. Summe dieser Trades <b class="'+cls(ts_)+'">'+num(ts_,1)+' R</b>'+(s.sum==null?'':', ohne sie <b class="'+cls(s.sum-ts_)+'">'+num(s.sum-ts_,1)+' R</b>')+'.</div>';
  h+='<div class="dcols"><div class="dl"><div class="sh"><h2>BTC-USDT in 15-Minuten-Kerzen mit Ein- und Ausstiegen</h2><div class="seg" id="segR">'+[[0,"alles"],[48,"48 Std"],[24,"24 Std"],[12,"12 Std"]].map(function(r){return '<button data-v="'+r[0]+'"'+(st.range==r[0]?' class="on"':'')+'>'+r[1]+'</button>'}).join("")+'</div></div>'+candleChart(t,st.range)+
  '<div class="legend"><span>Kerzen: <b class="pos">grün</b> = gestiegen, <b class="neg">rot</b> = gefallen</span><span><b style="color:#a98bff">Violetter Pfeil</b> = Einstieg</span><span><b style="color:#e6c06a">Goldener Strich</b> = Weg bis zum Ausstieg</span>'+(window._ev?'<span>Gestrichelte Linie = US-Termin (Inflation, Zinsentscheid)</span>':'')+'</div>';
+ h+='</div><div class="dr"><div class="sec"><h2>Gewinnkurve (Summe in R, nach Gebühren)</h2>'+eqChart(t)+'</div>';
+ h+='<div class="sec"><h2>In Geld umrechnen, mit Hebel</h2>'+riskBox()+'</div></div></div>';
  h+='<div class="sh"><h2>Alle Trades</h2><span><span class="mut" style="font-size:11px">Klick auf eine Zeile markiert den Trade im Chart</span></span></div><div class="tl"><table><thead><tr><th>Nr.</th><th>Einstieg</th><th>Richtung</th><th>Kurs</th><th>Stop</th><th>Ziel</th><th>Ausstieg</th><th>Ergebnis</th><th>R</th><th>% Kurs</th><th>Dauer</th></tr></thead><tbody>';
  for(var i=t.length-1;i>=0;i--){var x=t[i],pc=pctOf(x);h+='<tr class="tr'+(st.hl===i?" hl":"")+'" data-i="'+i+'"><td class="mut">'+(i+1)+'</td><td>'+fmt(x[0])+'</td><td class="'+(x[1]==1?"dir-l":"dir-s")+'">'+(x[1]==1?"Long":"Short")+'</td><td>'+x[5]+'</td><td>'+(x[6]||"-")+'</td><td>'+(x[7]||"-")+'</td><td>'+(x[2]==2?"-":fmt(x[0]+x[3]*60))+'</td><td><span class="res '+(x[2]==1?"w":x[2]==0?"l":"o")+'">'+(x[2]==1?"Gewonnen":x[2]==0?"Verloren":"läuft")+'</span></td><td class="'+cls(x[4])+'">'+num(x[4])+'</td><td class="'+cls(pc)+'">'+(pc==null?"-":num(pc))+'</td><td>'+dur(x[3])+'</td></tr>'}
  h+='</tbody></table></div>';
- h+='</div><div class="dr"><div class="sec"><h2>Gewinnkurve (Summe in R, nach Gebühren)</h2>'+eqChart(t)+'</div>';
- h+='<div class="sec"><h2>In Geld umrechnen, mit Hebel</h2>'+riskBox()+'</div></div></div>';
  el.innerHTML=h;
  var kp=$("#kap"),rp=$("#rk"),hp=$("#hb");if(kp&&rp&&hp){kp.oninput=rp.oninput=hp.oninput=function(){lsSet("kap",kp.value);lsSet("rk",rp.value);lsSet("hb",hp.value);riskOut(t,s)};riskOut(t,s)}
  Array.prototype.forEach.call(el.querySelectorAll("#segR button"),function(b){b.onclick=function(){st.range=+b.dataset.v;renderDet()}});
