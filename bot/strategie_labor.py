@@ -598,6 +598,13 @@ main{grid-template-columns:minmax(0,1fr)}
 #rules{position:relative;max-height:none}
 .tabs2{display:grid;gap:26px;margin-top:6px}
 #rules .kpis{margin:8px 0 10px}
+
+/* v21: beste Strategie */
+.best{margin:12px 0 0;border:1px solid #e6c06a99!important;background:linear-gradient(135deg,#1b3d40 0%,#0a2630 55%,#1c1a45 100%)!important;box-shadow:inset 0 1px 0 #e6c06acc,0 0 60px -26px #e6c06a,0 24px 60px -30px #000!important}
+.bn{font:600 32px/1.15 "Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;background:linear-gradient(180deg,#fff6d6,#e6c06a);-webkit-background-clip:text;background-clip:text;color:transparent;cursor:pointer;margin:2px 0 8px;display:inline-block}
+.bn:hover{filter:brightness(1.15)}
+.bnew{display:inline-block;margin:0 0 8px 14px;padding:2px 10px;border-radius:12px;font-size:12px;font-weight:700;color:#c3adff;background:#9b7bff26;border:1px solid #9b7bff88;vertical-align:6px}
+@media (max-width:600px){.bn{font-size:24px}}
 </style></head><body>
 <header><h1 class="wm" aria-label="NEPCON">NEPC<span class="o"></span>N</h1><div class="sub" id="meta"></div></header>
 <div class="warn">Paper-Trading: simulierte Trades auf gespeicherten Kursen. Kein echtes Geld, keine Anlageberatung. Bei vielen getesteten Regeln sieht immer eine durch Zufall gut aus.</div>
@@ -694,6 +701,17 @@ function umfeldBox(){var f=fr(),now=Date.now()/1000,ev=(D.termine||[]).filter(fu
    '<div class="hint">'+(f.r>=0?'<span class="dir-l">Long</span> zahlt an <span class="dir-s">Short</span>.':'<span class="dir-s">Short</span> zahlt an <span class="dir-l">Long</span>.')+' Bei Hebel-Trades kostet oder bringt das Geld. Der Umrechner bei den Details rechnet es ein.</div></div>'}
  var R1='<div class="card umc"><h2>Nächste US-Termine</h2>'+(ev.length?'<table class="trm"><tbody>'+ev.map(function(e){var cpi=e[1]=="cpi",s=e[0]-now;return '<tr'+(s<86400&&s>-3600?' class="soon"':'')+'><td><span class="chip '+(cpi?"k":"b")+'" style="margin:0">'+(cpi?"US-Inflation":"Zinsentscheid")+'</span></td><td>'+wd(e[0])+'</td><td class="cdc"><span class="cd" data-t="'+e[0]+'">'+cdTxt(s)+'</span></td></tr>'}).join("")+'</tbody></table>':'<div class="mut">Keine Termine hinterlegt.</div>')+'<div class="hint">Deutsche Zeit. Kurz vor und nach diesen Minuten springt der Kurs oft stark. Termine können sich ändern. Im Chart erscheinen sie als gestrichelte Linie.</div></div>';
  return '<div class="umf">'+L1+R1+'</div>'}
+function bestBox(){var js=[];D.regeln.forEach(function(r){var s=stats(r.trades);if(s.n>=10&&s.avg!=null)js.push({n:r.name,s:s})});
+ js.sort(function(a,b){return b.s.avg-a.s.avg||b.s.n-a.s.n});
+ if(!js.length)return '<div class="card best"><h2>Beste Strategie gerade</h2><div class="mut">Noch keine Regel mit mindestens 10 beendeten Trades.</div></div>';
+ var b=js[0],s=b.s,bn=null,ch=null;try{bn=JSON.parse(sessionStorage.getItem("best")||"null")}catch(e){}
+ if(bn&&bn.ts==D.ts)ch=bn.prev||null;else if(bn&&bn.name!==b.n)ch=bn.name;
+ try{sessionStorage.setItem("best",JSON.stringify({name:b.n,ts:D.ts,prev:ch}))}catch(e){}
+ var k=function(v,t,c){return '<div class="kpi"><b'+(c?' class="'+c+'"':"")+'>'+v+'</b><span>'+t+'</span></div>'};
+ var nx=js.slice(1,3).map(function(o,i){return (i+2)+'. <b>'+o.n+'</b> ('+num(o.s.avg)+' R)'}).join(", ");
+ return '<div class="card best"><h2>Beste Strategie gerade</h2><div class="bn" data-n="'+encodeURIComponent(b.n)+'" title="Klick öffnet die Details">'+b.n+'</div>'+(ch?'<div class="bnew">Neu an der Spitze. Vorher: '+ch+'</div>':'')+
+  '<div class="kpis">'+k(num(s.avg)+" R","Ø pro Trade",cls(s.avg))+k(num(s.sum,1)+" R","Summe",cls(s.sum))+k(s.n,"Trades beendet")+k(s.w,"gewonnen","pos")+k(s.l,"verloren","neg")+k(s.quote.toFixed(0)+" %","Treffer")+'</div>'+
+  '<div class="hint">Beste Regel nach Ø R pro Trade, gezählt ab 10 beendeten Trades. Wird mit jedem Update neu bestimmt (alle 5 Minuten). Stand '+D.stand+'.'+(nx?' Dahinter: '+nx+'.':'')+'</div></div>'}
 function tickerBox(){var ev=[],now=(D.ts||Date.now()/1000)+60;D.regeln.forEach(function(r){r.trades.forEach(function(x){ev.push({t:x[0],k:"in",r:r.name,x:x});if(x[2]!=2)ev.push({t:x[0]+x[3]*60,k:x[2]==1?"win":"loss",r:r.name,x:x})})});
  ev=ev.filter(function(e){return e.t<=now}).sort(function(a,b){return b.t-a.t}).slice(0,8);
  var h='<div class="tl" style="max-height:none"><table id="tick"><thead><tr><th>Zeit</th><th>Regel</th><th>Richtung</th><th>Ereignis</th></tr></thead><tbody>';
@@ -713,9 +731,9 @@ function renderSum(){var tot=0,opn=0,ok30=0,best=null;D.regeln.forEach(function(
  ot.sort(function(a,b){return b.x[0]-a.x[0]});
  var k=function(b,t,c){return '<div class="kpi"><b'+(c?' class="'+c+'"':"")+'>'+b+'</b><span>'+t+'</span></div>'};
  var h=heroHTML(px,chg,nl,ns,us);
-  h+=umfeldBox()+twinBox();
+  h+=bestBox()+umfeldBox()+twinBox();
  $("#sum").innerHTML=h;window._ot=ot;
- Array.prototype.forEach.call(document.querySelectorAll("#cand tr.tr, .cl button, #tick tr.tr"),function(el){el.onclick=function(){openRule(decodeURIComponent(el.dataset.n))}})}
+ Array.prototype.forEach.call(document.querySelectorAll("#cand tr.tr, .cl button, #tick tr.tr, .bn"),function(el){el.onclick=function(){openRule(decodeURIComponent(el.dataset.n))}})}
 var W=760;
 function sx(t,a,b,l,r){return l+(t-a)/(b-a||1)*(r-l)}
 function eqChart(t){var z=t.filter(function(x){return x[2]!=2}).sort(function(a,b){return a[0]-b[0]});if(z.length<2)return '<div class="mut">Zu wenige abgeschlossene Trades für eine Kurve.</div>';
