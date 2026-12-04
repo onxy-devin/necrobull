@@ -403,14 +403,14 @@ HTML = r"""<!DOCTYPE html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Strategie-Dashboard</title>
 <style>
-:root{color-scheme:dark;--bg:#080a16;--s1:#0e1124;--tx:#efedff;--tx2:#9a9cc4;--grid:#232a52;--line:#5b8cff;--win:#f2c14e;--loss:#b48cff;--long:#2fd47a;--short:#ff5b6b;--sel:#1b2145}
+:root{color-scheme:dark;--bg:#03121a;--s1:#071f28;--tx:#eefaf8;--tx2:#8fb8bc;--grid:#134550;--line:#25c9d3;--win:#37e07f;--loss:#ff5468;--long:#37e07f;--short:#ff5b6b;--sel:#0e3842;--gold:#e6c06a;--vio:#9b7bff}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 header{padding:16px 20px 8px}h1{margin:0;font-size:20px}.sub{color:var(--tx2);font-size:12px;margin-top:2px}
 .warn{margin:8px 20px 0;padding:8px 12px;background:var(--s1);border:1px solid var(--grid);border-radius:8px;font-size:12px;color:var(--tx2)}
 .filter{display:flex;gap:12px;flex-wrap:wrap;align-items:center;padding:12px 20px}
 .filter label{font-size:12px;color:var(--tx2)}select,button{font:inherit;color:var(--tx);background:var(--s1);border:1px solid var(--grid);border-radius:6px;padding:4px 8px}
 .seg button{border-radius:0;margin:0 -1px 0 0}.seg button:first-child{border-radius:6px 0 0 6px}.seg button:last-child{border-radius:0 6px 6px 0;margin:0}.seg button.on{background:var(--sel);border-color:var(--line)}
-main{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;padding:0 20px 24px;align-items:start}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.45fr);gap:16px;padding:0 20px 24px;align-items:start}
 @media (max-width:1100px){main{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:600px){header,.filter{padding-left:12px;padding-right:12px}.warn{margin-left:12px;margin-right:12px}main{padding:0 12px 24px}.card{padding:8px}table{font-size:12px}}
 #sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;padding:12px 20px 0}#sum .kpi{background:var(--s1)}#sum{align-items:start}#sum .kpi b{font-size:15px;line-height:1.25}
@@ -474,18 +474,53 @@ tr.tr.hl{background:#2a2350;outline:1px solid #f2c14e}
 @keyframes pl2{70%{box-shadow:0 0 0 12px #f2c14e00}100%{box-shadow:0 0 0 0 #f2c14e00}}
 @media (prefers-reduced-motion:reduce){.pulse{animation:none}}
 th .ar{color:#f2c14e}
+
+/* v10: petrol-tuerkis, Gold und Violett als Akzente */
+body{background-color:var(--bg);background-image:radial-gradient(1100px 560px at 6% -14%,#0f6f7a66,transparent 70%),radial-gradient(760px 420px at 102% -4%,#5b35c455,transparent 70%),radial-gradient(900px 480px at 55% 118%,#0b4f5a55,transparent 70%),linear-gradient(#25c9d30d 1px,transparent 1px),linear-gradient(90deg,#25c9d30d 1px,transparent 1px);background-size:auto,auto,auto,44px 44px,44px 44px}
+h1,h2,.big{font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;font-weight:600;letter-spacing:.01em}
+h1{font-size:28px;background:linear-gradient(90deg,#fff3cc,#e6c06a 55%,#c9a24d);-webkit-background-clip:text;background-clip:text;color:transparent;display:inline-block}
+h2{font-size:18px;color:#f3e2b2}.big{font-size:21px;color:#f6e7bd}
+.card,.warn,details.warn{border:1px solid #1b5560}
+.card{background:linear-gradient(180deg,#0a2a34 0%,#071f28 55%,#061a22 100%);box-shadow:inset 0 1px 0 #e6c06a40,0 18px 50px -30px #000,0 0 40px -30px #25c9d3}
+.warn{background:#061b23}
+.kpi{background:linear-gradient(180deg,#0a2933,#071f28);border:1px solid #1b5560;box-shadow:inset 0 1px 0 #e6c06a22}
+#sum .kpi b,.kpi b{color:#f4ecd4}
+th{background:#0a2a34;color:#8fb8bc;border-bottom:1px solid #1f6a74}
+th .ar{color:var(--gold)}
+tr.rule:hover,tr.tr:hover{background:#0c3340}
+tr.rule.on{background:#0e3842;box-shadow:inset 3px 0 0 var(--gold)}
+button,select{background:#08252e;border-color:#1b5560}
+.seg button.on{background:linear-gradient(180deg,#14606b,#0e4650);border-color:var(--gold);color:#fff6dc}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.live i{background:#25c9d3;box-shadow:0 0 0 3px #25c9d344}
+.dot.l1{border-color:var(--line)}.dot.l2{border-color:var(--line);background:var(--line)}.dot.l3{border-color:var(--gold);background:var(--gold);box-shadow:0 0 0 2px #e6c06a55}
+.dir-l::before{content:"\25B2\00a0";font-size:.8em}.dir-s::before{content:"\25BC\00a0";font-size:.8em}
+.res.w{background:#37e07f22;color:#4be98b}.res.l{background:#ff546822;color:#ff7a8a}.res.o{background:#9b7bff2a;color:#c3adff}
+.vb.v0,.vb.v1{border-color:#6a4fd0;color:#c9b8ff;background:#9b7bff12}.vb.v3{border-color:var(--gold);color:var(--tx);background:#e6c06a12}
+tr.tr.hl{background:#2a2160;outline:1px solid var(--gold)}
+.hero{border:1px solid #2a6f78;background:radial-gradient(90% 140% at 0% 0%,#0f5560 0%,#07202a 55%,#0a0b2a 100%);box-shadow:inset 0 1px 0 #e6c06a55,0 0 90px -34px #25c9d3,0 0 70px -40px #7b55ff}
+.hk{color:#a8d0d2;letter-spacing:.02em}
+.hp{background:linear-gradient(180deg,#fff6d6 0%,#e6c06a 60%,#c9a24d 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.pulse{background:var(--gold);animation:pl4 2.2s infinite}
+@keyframes pl4{70%{box-shadow:0 0 0 12px #e6c06a00}100%{box-shadow:0 0 0 0 #e6c06a00}}
+@media (prefers-reduced-motion:reduce){.pulse{animation:none}}
+.hmb{background:#ff5b6b}.hmb i{background:#37e07f}
+.sumc .bar{opacity:.28}
+details.warn summary{color:#f3e2b2}
+.tl{max-height:380px}
+#tip{background:#071f28;border-color:var(--gold)}
 </style></head><body>
 <header><h1>Strategie-Dashboard</h1><div class="sub" id="meta"></div></header>
 <div class="warn">Paper-Trading: simulierte Trades auf gespeicherten Kursen. Kein echtes Geld, keine Anlageberatung. Bei vielen getesteten Regeln sieht immer eine durch Zufall gut aus.</div>
 <details class="warn" id="help"><summary>So liest du diese Seite</summary><ul>
 <li><b>Regel</b>: eine feste Handelsidee, die der Computer auf den gespeicherten Kursen durchspielt. Links wählst du eine aus, rechts siehst du ihre Trades.</li>
-<li><b>Long / Short</b>: Long gewinnt, wenn der Kurs steigt. Short gewinnt, wenn er fällt. <b class="dir-l">Grün</b> steht für Long, <b class="dir-s">Rot</b> für Short.</li>
-<li><b>Gold und Violett</b>: <b class="pos">Gold</b> heißt Gewinn oder Kurs steigt, <b class="neg">Violett</b> heißt Verlust oder Kurs fällt. So verwechselst du das Ergebnis nie mit der Richtung.</li>
+<li><b>Long / Short</b>: Long gewinnt, wenn der Kurs steigt. Short gewinnt, wenn er fällt. Long steht für ▲, Short für ▼.</li>
+<li><b>Grün und Rot beim Ergebnis</b>: <b class="pos">Grün</b> heißt Gewinn oder Kurs steigt, <b class="neg">Rot</b> heißt Verlust oder Kurs fällt. Die Richtung zeigt der Pfeil vor dem Wort: <b class="dir-l">Long</b> und <b class="dir-s">Short</b>.</li>
 <li><b>Stop und Ziel</b>: Der Stop ist die Verlustgrenze, das Ziel die Gewinnmarke (doppelt so weit weg wie der Stop). Was zuerst erreicht wird, beendet den Trade.</li>
 <li><b>R</b>: dein Einsatz pro Trade. Ein Stop kostet -1 R, ein Ziel bringt etwa +2 R. Alles nach Gebühren. &quot;≈ x % Kurs&quot; ist dasselbe als Kursbewegung in Prozent, ohne Hebel.</li>
 <li><b>Treffer</b>: Anteil der gewonnenen Trades. Allein sagt das wenig, wichtig ist die Summe in R.</li>
-<li><b>Punkt vor der Regel</b>: Aussagekraft. Leer = unter 10 Trades (Zufall), blauer Rand = 10 bis 29, blau gefüllt = 30 bis 99, mit Ring = ab 100.</li>
-<li><b>Chart</b>: Dunkelblauer Pfeil = Einstieg. Weißer Strich mit Punkt = Weg bis zum Ausstieg. Klick auf eine Trade-Zeile markiert ihn im Chart.</li></ul></details>
+<li><b>Punkt vor der Regel</b>: Aussagekraft. Leer = unter 10 Trades (Zufall), türkiser Rand = 10 bis 29, türkis gefüllt = 30 bis 99, golden = ab 100.</li>
+<li><b>Chart</b>: Violetter Pfeil = Einstieg. Goldener Strich mit Punkt = Weg bis zum Ausstieg. Klick auf eine Trade-Zeile markiert ihn im Chart.</li></ul></details>
 <div id="sum"></div>
 <main>
 <div class="card" id="rules"><h2>Regeln</h2><div class="hint">Klick wählt eine Regel. Klick auf eine Spaltenüberschrift sortiert. Punkt = Aussagekraft.</div>
@@ -531,7 +566,7 @@ function heroHTML(px,chg,nl,ns,us){var C=D.kerzen,n=Math.min(C.length,96),cs=C.s
  var d=cs.map(function(c,i){return(i?"L":"M")+X(i).toFixed(1)+" "+Y(c[4]).toFixed(1)}).join(""),ly=Y(cs[n-1][4]),tot=nl+ns,pl=tot?nl/tot*100:50;
  return '<div class="hero"><div><div class="hk">BTC-USDT, Kurs jetzt</div><div class="hp">'+Math.round(px).toLocaleString("de-DE")+'</div><div class="hc '+cls(chg)+'">'+(chg==null?"":(chg>=0?"▲ ":"▼ ")+num(chg,1)+" % in 24 Std")+'</div>'+
   (tot?'<div class="hm"><div class="hmb"><i style="width:'+pl+'%"></i></div><div class="hml"><span class="dir-l">'+nl+' Long</span><span class="dir-s">'+ns+' Short</span></div><div class="hmt">So stehen die offenen Trades aller Regeln. Zwischenstand zusammen <b class="'+cls(us)+'">'+num(us,1)+' R</b></div></div>':'<div class="hmt" style="margin-top:18px">Gerade ist kein Trade offen.</div>')+
-  '</div><div class="hr"><svg viewBox="0 0 '+w+' '+h+'" preserveAspectRatio="none"><defs><linearGradient id="hg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8b6cff" stop-opacity=".42"/><stop offset="1" stop-color="#8b6cff" stop-opacity="0"/></linearGradient><linearGradient id="hl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5b8cff"/><stop offset=".55" stop-color="#9a7bff"/><stop offset="1" stop-color="#f2c14e"/></linearGradient></defs><path d="'+d+'L'+w+' '+h+'L0 '+h+'Z" fill="url(#hg)"/><path d="'+d+'" fill="none" stroke="url(#hl)" stroke-width="2.4" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg><span class="pulse" style="top:'+(ly/h*100)+'%"></span><div class="hax"><span>vor 24 Std</span><span>jetzt</span></div></div></div>'}
+  '</div><div class="hr"><svg viewBox="0 0 '+w+' '+h+'" preserveAspectRatio="none"><defs><linearGradient id="hg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#25c9d3" stop-opacity=".38"/><stop offset="1" stop-color="#7b55ff" stop-opacity="0"/></linearGradient><linearGradient id="hl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#25c9d3"/><stop offset=".55" stop-color="#9b7bff"/><stop offset="1" stop-color="#e6c06a"/></linearGradient></defs><path d="'+d+'L'+w+' '+h+'L0 '+h+'Z" fill="url(#hg)"/><path d="'+d+'" fill="none" stroke="url(#hl)" stroke-width="2.4" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg><span class="pulse" style="top:'+(ly/h*100)+'%"></span><div class="hax"><span>vor 24 Std</span><span>jetzt</span></div></div></div>'}
 function renderSum(){var tot=0,opn=0,ok30=0,best=null;D.regeln.forEach(function(r){var s=stats(r.trades);tot+=s.n;opn+=s.opn;if(s.n>=30)ok30++;if(s.n>=10&&s.avg!=null&&(best==null||s.avg>best.a))best={n:r.name,a:s.avg,c:s.n}});
  var C=D.kerzen,last=C[C.length-1],px=last[4],t24=null;for(var i=C.length-1;i>=0;i--){if(C[i][0]<=last[0]-86400){t24=C[i][4];break}}var chg=t24?(px/t24-1)*100:null;
  var ot=[],nl=0,ns=0,us=0;D.regeln.forEach(function(r){r.trades.forEach(function(x){if(x[2]==2){var rk=x[6]?Math.abs(x[5]-x[6]):null,u=rk?x[1]*(px-x[5])/rk:null;ot.push({r:r.name,x:x,u:u});if(x[1]==1)nl++;else ns++;if(u!=null)us+=u}})});
@@ -553,11 +588,11 @@ function eqChart(t){var z=t.filter(function(x){return x[2]!=2}).sort(function(a,
  var g="";for(var i=0;i<=4;i++){var v=mn+(mx-mn)*i/4;g+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y(v)+'" y2="'+y(v)+'" stroke="var(--grid)"/><text x="'+(L-6)+'" y="'+(y(v)+3)+'" text-anchor="end">'+v.toFixed(1)+'</text>'}
  g+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y(0)+'" y2="'+y(0)+'" stroke="var(--tx2)" stroke-dasharray="3 3"/>';
  var d=pts.map(function(p,i){return(i?"L":"M")+sx(p[0],a,b,L,W-R).toFixed(1)+" "+y(p[1]).toFixed(1)}).join("");
- g+='<path d="'+d+'" fill="none" stroke="var(--line)" stroke-width="2"/>';
+ g+='<path d="'+d+'" fill="none" stroke="#e6c06a" stroke-width="2.2"/>';
  g+='<text x="'+L+'" y="'+(H-6)+'">'+fmt(a)+'</text><text x="'+(W-R)+'" y="'+(H-6)+'" text-anchor="end">'+fmt(b)+'</text>';
  return '<svg id="eq" viewBox="0 0 '+W+' '+H+'" data-l="'+L+'" data-r="'+R+'" data-a="'+a+'" data-b="'+b+'">'+g+'<line id="cx" y1="'+T+'" y2="'+(H-B)+'" stroke="var(--tx2)" display="none"/><rect x="'+L+'" y="0" width="'+(W-L-R)+'" height="'+H+'" fill="transparent" id="eqhit"/></svg>'}
 function candleChart(t,hrs){var C=D.kerzen,end=C[C.length-1][0]+900,from=hrs?end-hrs*3600:C[0][0];var cs=C.filter(function(c){return c[0]>=from});if(!cs.length)return"";
- var nvis=t.filter(function(x){return x[0]>=from&&x[2]!=2}).length,lab=nvis<=14;window._nvis=nvis;var H=380,L=56,R=10,T=10,B=24,a=cs[0][0],b=end,mn=1e12,mx=0;cs.forEach(function(c){mn=Math.min(mn,c[3]);mx=Math.max(mx,c[2])});var pad=(mx-mn)*0.04||1;mn-=pad;mx+=pad;
+ var nvis=t.filter(function(x){return x[0]>=from&&x[2]!=2}).length,lab=nvis<=14;window._nvis=nvis;var H=540,L=56,R=10,T=10,B=24,a=cs[0][0],b=end,mn=1e12,mx=0;cs.forEach(function(c){mn=Math.min(mn,c[3]);mx=Math.max(mx,c[2])});var pad=(mx-mn)*0.04||1;mn-=pad;mx+=pad;
  var y=function(v){return T+(mx-v)/(mx-mn)*(H-T-B)},g="";
  for(var i=0;i<=5;i++){var v=mn+(mx-mn)*i/5;g+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y(v)+'" y2="'+y(v)+'" stroke="var(--grid)"/><text x="'+(L-6)+'" y="'+(y(v)+3)+'" text-anchor="end">'+Math.round(v)+'</text>'}
  for(var i=0;i<=5;i++){var tt=a+(b-a)*i/5;g+='<text x="'+sx(tt,a,b,L,W-R)+'" y="'+(H-6)+'" text-anchor="'+(i==0?"start":i==5?"end":"middle")+'">'+fmt(tt)+'</text>'}
@@ -567,14 +602,14 @@ function candleChart(t,hrs){var C=D.kerzen,end=C[C.length-1][0]+900,from=hrs?end
  g+='<rect id="chit" x="'+L+'" y="'+T+'" width="'+(W-L-R)+'" height="'+(H-T-B)+'" fill="transparent"/>';
  t.forEach(function(x,i){if(x[0]<from)return;var cx=sx(x[0],a,b,L,W-R),cy=y(x[5]);
   if(x[2]!=2){var ex=Math.min(sx(x[0]+x[3]*60,a,b,L,W-R),W-R),ep=x[2]==1?x[7]:x[6];if(ep!=null){var ey=y(ep);
-   g+='<line x1="'+cx+'" y1="'+cy+'" x2="'+ex+'" y2="'+ey+'" stroke="#ffffff" stroke-width="1.5" marker-end="url(#ahg)" style="pointer-events:none"/>';
-   g+='<circle class="mk" data-i="'+i+'" cx="'+ex+'" cy="'+ey+'" r="3.5" fill="#ffffff" stroke="#0d1320" stroke-width="1.5" style="cursor:pointer"/>';
+   g+='<line x1="'+cx+'" y1="'+cy+'" x2="'+ex+'" y2="'+ey+'" stroke="#e6c06a" stroke-width="1.6" marker-end="url(#ahg)" style="pointer-events:none"/>';
+   g+='<circle class="mk" data-i="'+i+'" cx="'+ex+'" cy="'+ey+'" r="3.8" fill="#e6c06a" stroke="#0d1320" stroke-width="1.5" style="cursor:pointer"/>';
    if(lab)g+='<text x="'+ex+'" y="'+(ey+(ey>cy?15:-8))+'" text-anchor="middle" style="fill:'+(x[2]==1?"var(--win)":"var(--loss)")+';font-size:10px;font-weight:700;paint-order:stroke;stroke:#0d1320;stroke-width:3px;pointer-events:none">'+(x[2]==1?"Ziel":"Stop")+'</text>'}}
   var ay=cy+(x[1]==1?8:-8);
   var pt=[[0,-12],[10,0],[4,0],[4,12],[-4,12],[-4,0],[-10,0]].map(function(q){return (cx+q[0]*0.65)+","+(ay+(x[1]==1?q[1]:-q[1])*0.65)}).join(" ");
-  g+='<polygon class="mk" data-i="'+i+'" points="'+pt+'" fill="#1f3fae" stroke="#fff" stroke-width="1.2" style="cursor:pointer"/>'});
- if(st.hl!=null&&t[st.hl]&&t[st.hl][0]>=from){var hx=t[st.hl];g+='<circle cx="'+sx(hx[0],a,b,L,W-R)+'" cy="'+y(hx[5])+'" r="15" fill="none" stroke="#ffd24a" stroke-width="2" style="pointer-events:none"/>'}
- return '<svg id="pr" viewBox="0 0 '+W+' '+H+'" data-l="'+L+'" data-r="'+R+'" data-a="'+a+'" data-b="'+b+'" data-from="'+from+'"><defs><marker id="ahg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ffffff"/></marker></defs>'+g+'</svg>'}
+  g+='<polygon class="mk" data-i="'+i+'" points="'+pt+'" fill="#7b55ff" stroke="#f3e2b2" stroke-width="1.2" style="cursor:pointer"/>'});
+ if(st.hl!=null&&t[st.hl]&&t[st.hl][0]>=from){var hx=t[st.hl];g+='<circle cx="'+sx(hx[0],a,b,L,W-R)+'" cy="'+y(hx[5])+'" r="15" fill="none" stroke="#e6c06a" stroke-width="2.5" style="pointer-events:none"/>'}
+ return '<svg id="pr" viewBox="0 0 '+W+' '+H+'" data-l="'+L+'" data-r="'+R+'" data-a="'+a+'" data-b="'+b+'" data-from="'+from+'"><defs><marker id="ahg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#e6c06a"/></marker></defs>'+g+'</svg>'}
 function tip(e,h){var t=$("#tip");if(!h){t.style.display="none";return}t.innerHTML=h;t.style.display="block";t.style.left=Math.min(e.clientX+14,innerWidth-270)+"px";t.style.top=(e.clientY+14)+"px"}
 function dur(m){return m==null?"-":m>=60?(m/60).toFixed(1)+" Std":Math.round(m)+" Min"}
 function pctOf(x){if(x[4]==null||!x[6])return null;return x[4]*Math.abs(x[5]-x[6])/x[5]*100}
@@ -585,7 +620,7 @@ function renderDet(){var el=$("#det");var o=(window._rows||[]).filter(function(x
  var h='<div class="dh"><h2 class="big">'+o.name+'</h2><div class="vb v'+lv+'"><span class="dot l'+lv+'"></span>'+verdict(s.n)+'</div></div>';
  h+='<div class="kpis"><div class="kpi"><b>'+s.all+'</b><span>Trades'+(s.o?' ('+s.o+' laufen noch)':'')+'</span></div><div class="kpi"><b class="pos">'+s.w+'</b><span>gewonnen (Ziel)</span></div><div class="kpi"><b class="neg">'+s.l+'</b><span>verloren (Stop)</span></div><div class="kpi"><b>'+(s.quote==null?"-":s.quote.toFixed(0)+" %")+'</b><span>Trefferquote</span></div><div class="kpi"><b class="'+cls(s.sum)+'">'+(s.sum==null?"-":num(s.sum,1)+" R")+'</b><span>Summe'+(s.sum==null?'':' (≈ '+num(sp,1)+' % Kurs)')+'</span></div></div>';
  h+='<div class="sh"><h2>BTC-USDT in 15-Minuten-Kerzen mit Ein- und Ausstiegen</h2><div class="seg" id="segR">'+[[0,"alles"],[48,"48 Std"],[24,"24 Std"],[12,"12 Std"]].map(function(r){return '<button data-v="'+r[0]+'"'+(st.range==r[0]?' class="on"':'')+'>'+r[1]+'</button>'}).join("")+'</div></div>'+candleChart(t,st.range)+
- '<div class="legend"><span>Kerzen: <b class="pos">gold</b> = gestiegen, <b class="neg">violett</b> = gefallen</span><span><b class="dir-l">Grün</b> = Long, <b class="dir-s">Rot</b> = Short</span><span><b style="color:#5b7cf0">Dunkelblauer Pfeil</b> = Einstieg (oben Long, unten Short)</span><span><b style="color:#ffffff">Weißer Strich mit Punkt</b> = Weg bis zum Ausstieg (Ziel oder Stop)</span><span>nur blauer Pfeil = läuft noch</span>'+(window._nvis>14?'<span class="mut">Beschriftung Ziel/Stop erscheint bei 24 oder 12 Std. Maus über einen Punkt zeigt Details.</span>':'')+'</div>';
+ '<div class="legend"><span>Kerzen: <b class="pos">grün</b> = gestiegen, <b class="neg">rot</b> = gefallen</span><span>Richtung: <b class="dir-l">Long</b> (grün), <b class="dir-s">Short</b> (rot)</span><span><b style="color:#a98bff">Violetter Pfeil</b> = Einstieg (oben Long, unten Short)</span><span><b style="color:#e6c06a">Goldener Strich mit Punkt</b> = Weg bis zum Ausstieg (Ziel oder Stop)</span><span>nur violetter Pfeil = läuft noch</span>'+(window._nvis>14?'<span class="mut">Beschriftung Ziel/Stop erscheint bei 24 oder 12 Std. Maus über einen Punkt zeigt Details.</span>':'')+'</div>';
  h+='<div class="sh"><h2>Alle Trades</h2><span class="mut" style="font-size:11px">Klick auf eine Zeile markiert den Trade im Chart</span></div><div class="tl"><table><thead><tr><th>Nr.</th><th>Einstieg</th><th>Richtung</th><th>Kurs</th><th>Stop</th><th>Ziel</th><th>Ausstieg</th><th>Ergebnis</th><th>R</th><th>% Kurs</th><th>Dauer</th></tr></thead><tbody>';
  for(var i=t.length-1;i>=0;i--){var x=t[i],pc=pctOf(x);h+='<tr class="tr'+(st.hl===i?" hl":"")+'" data-i="'+i+'"><td class="mut">'+(i+1)+'</td><td>'+fmt(x[0])+'</td><td class="'+(x[1]==1?"dir-l":"dir-s")+'">'+(x[1]==1?"Long":"Short")+'</td><td>'+x[5]+'</td><td>'+(x[6]||"-")+'</td><td>'+(x[7]||"-")+'</td><td>'+(x[2]==2?"-":fmt(x[0]+x[3]*60))+'</td><td><span class="res '+(x[2]==1?"w":x[2]==0?"l":"o")+'">'+(x[2]==1?"Gewonnen":x[2]==0?"Verloren":"läuft")+'</span></td><td class="'+cls(x[4])+'">'+num(x[4])+'</td><td class="'+cls(pc)+'">'+(pc==null?"-":num(pc))+'</td><td>'+dur(x[3])+'</td></tr>'}
  h+='</tbody></table></div>';
