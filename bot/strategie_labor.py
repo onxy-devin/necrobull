@@ -648,6 +648,57 @@ details.fold>summary::marker{color:#e6c06a}
 details#rules>summary{cursor:pointer}
 details#rules[open]>summary{margin-bottom:8px}
 details.fold>summary{cursor:pointer}details.fold[open]>summary{margin-bottom:8px}.umf{align-items:start}details.fold.sec{margin-top:12px}details.fold.sec>summary{font-size:14px}details.card.fold>summary{font-size:15px}.best>summary{color:#f3e2b2}
+
+/* v27: schwarz-weiss, Gewinn gruen, Verlust rot, kleine Akzente in Blau, Violett, Gold. Logo unveraendert. */
+:root{--bg:#000;--s1:#0b0b0b;--tx:#f5f5f5;--tx2:#9b9b9b;--grid:#2b2b2b;--line:#5b8cff;--sel:#171717}
+body{background:#000;background-image:none;color:#f5f5f5}
+body::before{display:none}
+::selection{background:#9b7bff66;color:#fff}
+*{scrollbar-color:#3a3a3a #000}
+header::after{background:linear-gradient(90deg,#5b8cff00,#5b8cffcc,#9b7bffcc,#e6c06acc,#e6c06a00)}
+.warn,details.warn{background:#0b0b0b;border:1px solid #2b2b2b;border-left:3px solid #e6c06a;color:#9b9b9b}
+details.warn summary{color:#f5f5f5}
+.card{background:#0b0b0b;border:1px solid #2b2b2b;box-shadow:none}
+.card::before{background:linear-gradient(90deg,transparent,#ffffff30,transparent)}
+h2,.big,details.fold>summary,.best>summary,details.card.fold>summary{color:#fff}
+h2:not(.big)::before{color:#e6c06a;text-shadow:none}
+details.fold>summary::marker{color:#e6c06a}
+details.fold.sec{border-top:1px solid #2b2b2b}
+.kpi,#sum .kpi{background:#000;border:1px solid #2b2b2b;border-left:3px solid #5b8cff;box-shadow:none}
+.kpi b,#sum .kpi b{background:none;color:#fff;-webkit-text-fill-color:#fff}
+.kpi b.pos{color:var(--win);-webkit-text-fill-color:var(--win)}.kpi b.neg{color:var(--loss);-webkit-text-fill-color:var(--loss)}
+.kpi span{color:#9b9b9b}
+th{background:#0b0b0b;color:#9b9b9b;border-bottom:1px solid #333}
+tbody tr:nth-child(even){background:#ffffff06}
+tr.rule:hover,tr.tr:hover{background:#171717}
+tr.rule.on{background:#171717;box-shadow:inset 3px 0 0 #e6c06a}
+tr.tr.hl{background:#1b1730;outline:1px solid #9b7bff}
+button,select{background:#0b0b0b;border-color:#333;color:#f5f5f5}
+button:hover{border-color:#777}
+.seg button.on{background:#fff;color:#000;border-color:#fff}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid #5b8cff}
+.ghost{border-color:#333;color:#f5f5f5}.ghost:hover{background:#171717}
+.live i{background:#5b8cff;box-shadow:0 0 0 3px #5b8cff44}
+.dot{border-color:#777}.dot.l1{border-color:#5b8cff}.dot.l2{border-color:#5b8cff;background:#5b8cff}.dot.l3{border-color:#e6c06a;background:#e6c06a;box-shadow:0 0 0 2px #e6c06a55}
+.hero{background:#050505;border:1px solid #2b2b2b;box-shadow:inset 0 1px 0 #ffffff22}
+.hk,.hmt,.hax,.fsub,.hint,.sub{color:#9b9b9b}
+.hp{background:none;color:#fff;-webkit-text-fill-color:#fff;filter:none}
+.pulse{background:#e6c06a}
+.best{background:#050505!important;border:1px solid #e6c06a99!important;box-shadow:inset 0 1px 0 #e6c06a88!important}
+.bn{background:none;color:#fff;-webkit-text-fill-color:#fff}
+.bnew{color:#c3adff;background:#9b7bff1f;border-color:#9b7bff88}
+.chip.k,.chip.b{box-shadow:none}
+.zv{background:#ffffff08;border-left:3px solid #e6c06a;color:#bdbdbd}
+.dh{border-bottom:1px solid #2b2b2b}
+.vb{border-color:#2b2b2b}.vb.v0,.vb.v1{border-color:#9b7bff;color:#c3adff;background:#9b7bff12}.vb.v3{border-color:#e6c06a;color:#f5f5f5;background:#e6c06a12}
+.res.w{background:#37e07f22;color:#4be98b}.res.l{background:#ff546822;color:#ff7a8a}.res.o{background:#5b8cff26;color:#8fb0ff}
+.fl li,.trm td,.rkt td,.sysl div{border-bottom:1px solid #222}
+.fl b{color:#fff}
+.trm td.cdc{color:#e6c06a}.trm tr.soon td{background:#e6c06a12}
+.rkf input{background:#000;border:1px solid #333;color:#fff}
+#tip{background:#0b0b0b;border-color:#e6c06a}
+#nw .nwb{background:#0b0b0b;border:1px solid #e6c06a}
+details.mini summary{color:#bdbdbd}
 </style></head><body>
 <header><h1 class="wm" aria-label="NecroBull">Necr<span class="o"></span>Bull</h1><div class="sub" id="meta"></div></header>
 <div class="warn">Paper-Trading: simulierte Trades auf gespeicherten Kursen. Kein echtes Geld, keine Anlageberatung. Bei vielen getesteten Regeln sieht immer eine durch Zufall gut aus.</div>
@@ -707,7 +758,7 @@ function heroHTML(px,chg,nl,ns,us){var C=D.kerzen,n=Math.min(C.length,96),cs=C.s
  var d=cs.map(function(c,i){return(i?"L":"M")+X(i).toFixed(1)+" "+Y(c[4]).toFixed(1)}).join(""),ly=Y(cs[n-1][4]),tot=nl+ns,pl=tot?nl/tot*100:50;
  return '<div class="hero"><div><div class="hk">BTC-USDT, Kurs jetzt</div><div class="hp">'+Math.round(px).toLocaleString("de-DE")+'</div><div class="hc '+cls(chg)+'">'+(chg==null?"":(chg>=0?"▲ ":"▼ ")+num(chg,1)+" % in 24 Std")+'</div>'+
   (tot?'<div class="hm"><div class="hmb"><i style="width:'+pl+'%"></i></div><div class="hml"><span class="dir-l">'+nl+' Long</span><span class="dir-s">'+ns+' Short</span></div><div class="hmt">So stehen die offenen Trades aller Regeln. Zwischenstand zusammen <b class="'+cls(us)+'">'+num(us,1)+' R</b></div></div>':'<div class="hmt" style="margin-top:18px">Gerade ist kein Trade offen.</div>')+
-  '</div><div class="hr"><svg viewBox="0 0 '+w+' '+h+'" preserveAspectRatio="none"><defs><linearGradient id="hg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#25c9d3" stop-opacity=".38"/><stop offset="1" stop-color="#7b55ff" stop-opacity="0"/></linearGradient><linearGradient id="hl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#25c9d3"/><stop offset=".55" stop-color="#9b7bff"/><stop offset="1" stop-color="#e6c06a"/></linearGradient></defs><path d="'+d+'L'+w+' '+h+'L0 '+h+'Z" fill="url(#hg)"/><path d="'+d+'" fill="none" stroke="url(#hl)" stroke-width="2.4" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg><span class="pulse" style="top:'+(ly/h*100)+'%"></span><div class="hax"><span>vor 24 Std</span><span>jetzt</span></div></div></div>'}
+  '</div><div class="hr"><svg viewBox="0 0 '+w+' '+h+'" preserveAspectRatio="none"><defs><linearGradient id="hg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5b8cff" stop-opacity=".38"/><stop offset="1" stop-color="#7b55ff" stop-opacity="0"/></linearGradient><linearGradient id="hl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5b8cff"/><stop offset=".55" stop-color="#9b7bff"/><stop offset="1" stop-color="#e6c06a"/></linearGradient></defs><path d="'+d+'L'+w+' '+h+'L0 '+h+'Z" fill="url(#hg)"/><path d="'+d+'" fill="none" stroke="url(#hl)" stroke-width="2.4" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg><span class="pulse" style="top:'+(ly/h*100)+'%"></span><div class="hax"><span>vor 24 Std</span><span>jetzt</span></div></div></div>'}
 
 
 
@@ -740,7 +791,7 @@ function umfeldBox(){var f=fr(),now=Date.now()/1000,ev=(D.termine||[]).filter(fu
  if(!f)L1='<details class="card fold umc" data-fk="fund"'+fo("fund",1)+'><summary>Funding</summary><div class="mut">Funding gerade nicht abrufbar. Beim nächsten Update wird es erneut versucht.</div></details>';
  else{var day=f.r*24/f.ih,yr=day*365*100,sp="";
   if(f.h.length>=2){var z=f.h.slice(-90),mn=Math.min(0,Math.min.apply(null,z.map(function(x){return x[1]}))),mx=Math.max(0,Math.max.apply(null,z.map(function(x){return x[1]}))),rg=(mx-mn)||1e-9,X=function(i){return i/(z.length-1)*300},Y=function(v){return 6+(mx-v)/rg*44};
-   sp='<svg class="fsp" viewBox="0 0 300 56" preserveAspectRatio="none"><line x1="0" x2="300" y1="'+Y(0)+'" y2="'+Y(0)+'" stroke="#25c9d3" stroke-opacity=".35" stroke-dasharray="3 4"/><path d="M'+z.map(function(x,i){return X(i).toFixed(1)+" "+Y(x[1]).toFixed(1)}).join("L")+'" fill="none" stroke="#e6c06a" stroke-width="1.8" vector-effect="non-scaling-stroke"/></svg><div class="hax"><span>vor 30 Tagen</span><span>jetzt</span></div>'}
+   sp='<svg class="fsp" viewBox="0 0 300 56" preserveAspectRatio="none"><line x1="0" x2="300" y1="'+Y(0)+'" y2="'+Y(0)+'" stroke="#5b8cff" stroke-opacity=".35" stroke-dasharray="3 4"/><path d="M'+z.map(function(x,i){return X(i).toFixed(1)+" "+Y(x[1]).toFixed(1)}).join("L")+'" fill="none" stroke="#e6c06a" stroke-width="1.8" vector-effect="non-scaling-stroke"/></svg><div class="hax"><span>vor 30 Tagen</span><span>jetzt</span></div>'}
   var nt=new Date(f.next*1000).toLocaleTimeString("de-DE",{timeZone:"Europe/Berlin",hour:"2-digit",minute:"2-digit"});
   L1='<details class="card fold umc" data-fk="fund"'+fo("fund",1)+'><summary>Funding (BTC-USDT Perpetual)</summary><div class="fbig '+cls(f.r)+'">'+pct4(f.r)+'<small> je '+f.ih+' Std</small></div><div class="fsub">ungefähr '+pct4(day)+' pro Tag, '+(yr>0?"+":"")+yr.toFixed(0)+' % pro Jahr (reiner Rechenwert)</div>'+sp+
    '<ul class="fl"><li>Ø 7 Tage <b>'+pct4(f.a7)+'</b></li><li>Ø 30 Tage <b>'+pct4(f.a30)+'</b></li><li>Nächste Abrechnung <b><span class="cd" data-t="'+f.next+'">'+cdTxt(f.next-now)+'</span></b> ('+nt+' Uhr)</li></ul>'+
