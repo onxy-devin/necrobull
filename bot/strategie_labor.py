@@ -410,11 +410,11 @@ header{padding:16px 20px 8px}h1{margin:0;font-size:20px}.sub{color:var(--tx2);fo
 .filter{display:flex;gap:12px;flex-wrap:wrap;align-items:center;padding:12px 20px}
 .filter label{font-size:12px;color:var(--tx2)}select,button{font:inherit;color:var(--tx);background:var(--s1);border:1px solid var(--grid);border-radius:6px;padding:4px 8px}
 .seg button{border-radius:0;margin:0 -1px 0 0}.seg button:first-child{border-radius:6px 0 0 6px}.seg button:last-child{border-radius:0 6px 6px 0;margin:0}.seg button.on{background:var(--sel);border-color:var(--line)}
-main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:16px;padding:0 20px 24px;align-items:start}
+main{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;padding:0 20px 24px;align-items:start}
 @media (max-width:1100px){main{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:600px){header,.filter{padding-left:12px;padding-right:12px}.warn{margin-left:12px;margin-right:12px}main{padding:0 12px 24px}.card{padding:8px}table{font-size:12px}}
 #sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;padding:12px 20px 0}#sum .kpi{background:var(--s1)}#sum{align-items:start}#sum .kpi b{font-size:15px;line-height:1.25}
-tr.dim{opacity:.55}.dir-l{color:var(--long);font-weight:600}.dir-s{color:var(--short);font-weight:600}.badge{display:inline-block;margin-left:6px;padding:0 5px;border:1px solid var(--grid);border-radius:8px;font-size:10px;color:var(--tx2)}#rules{max-height:85vh}
+tr.dim{opacity:.55}.dir-l{color:var(--long);font-weight:600}.dir-s{color:var(--short);font-weight:600}.badge{display:inline-block;margin-left:6px;padding:0 5px;border:1px solid var(--grid);border-radius:8px;font-size:10px;color:var(--tx2)}#rules{max-height:85vh}#rules td:first-child{white-space:normal;min-width:130px;line-height:1.3}#rules th,#rules td{padding:5px 4px}
 .card{background:var(--s1);border:1px solid var(--grid);border-radius:10px;padding:12px;overflow:auto}
 h2{font-size:14px;margin:0 0 8px}table{border-collapse:collapse;width:100%;font-size:12.5px}th,td{padding:5px 6px;text-align:right;white-space:nowrap}
 th:first-child,td:first-child{text-align:left}th{color:var(--tx2);font-weight:600;cursor:pointer;border-bottom:1px solid var(--grid);position:sticky;top:0;background:var(--s1)}
