@@ -401,7 +401,7 @@ def schreiben(zeilen, ausstiege, tage, ncand):
 
 HTML = r"""<!DOCTYPE html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>NEPCON</title>
+<title>NecroBull</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http://www.w3.org/2000/svg%27%20viewBox%3D%270%200%2064%2064%27%3E%3Crect%20width%3D%2764%27%20height%3D%2764%27%20rx%3D%2714%27%20fill%3D%27%2306191f%27/%3E%3Cellipse%20cx%3D%2732%27%20cy%3D%2734%27%20rx%3D%2713%27%20ry%3D%2714%27%20fill%3D%27none%27%20stroke%3D%27%2325c9d3%27%20stroke-width%3D%276%27/%3E%3Cpath%20d%3D%27M32%206V17M32%2051V60%27%20stroke%3D%27%23e6c06a%27%20stroke-width%3D%274%27%20stroke-linecap%3D%27round%27/%3E%3C/svg%3E">
 <style>
 :root{color-scheme:dark;--bg:#03121a;--s1:#071f28;--tx:#eefaf8;--tx2:#8fb8bc;--grid:#134550;--line:#25c9d3;--win:#37e07f;--loss:#ff5468;--long:#37e07f;--short:#ff5b6b;--sel:#0e3842;--gold:#e6c06a;--vio:#9b7bff}
@@ -549,7 +549,7 @@ details.tkd{margin-top:12px}
 details.mini{margin-top:8px;font-size:12px;color:var(--tx2)}details.mini summary{cursor:pointer;color:#a8d0d2}details.mini ul{margin:6px 0 0;padding-left:18px}details.mini li{margin:4px 0}
 .vl{font-size:12px;color:var(--tx2);opacity:.85}
 
-/* v15: NEPCON */
+/* v15: NecroBull (frueher NEPCON) */
 /* v16: Wortmarke als Logo */
 header{position:relative;min-height:46px;padding-right:200px}
 h1.wm{position:absolute;right:20px;top:14px;margin:0;font-size:21px;letter-spacing:.24em;padding-left:.24em;font-weight:600;background:none;color:#f3e2b2;-webkit-text-fill-color:#f3e2b2;opacity:0;animation:lgin 1.2s ease .2s forwards}
@@ -605,8 +605,16 @@ main{grid-template-columns:minmax(0,1fr)}
 .bn:hover{filter:brightness(1.15)}
 .bnew{display:inline-block;margin:0 0 8px 14px;padding:2px 10px;border-radius:12px;font-size:12px;font-weight:700;color:#c3adff;background:#9b7bff26;border:1px solid #9b7bff88;vertical-align:6px}
 @media (max-width:600px){.bn{font-size:24px}}
+
+/* v22: NecroBull, kleinere Analysen */
+h1.wm{letter-spacing:.1em;padding-left:.1em;font-size:23px}
+@media (max-width:600px){h1.wm{letter-spacing:.06em;font-size:19px}}
+.dcols{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:22px;align-items:start}
+@media (max-width:1250px){.dcols{grid-template-columns:minmax(0,1fr)}}
+.dl,.dr{min-width:0}
+#pr,#eq{max-width:900px}
 </style></head><body>
-<header><h1 class="wm" aria-label="NEPCON">NEPC<span class="o"></span>N</h1><div class="sub" id="meta"></div></header>
+<header><h1 class="wm" aria-label="NecroBull">Necr<span class="o"></span>Bull</h1><div class="sub" id="meta"></div></header>
 <div class="warn">Paper-Trading: simulierte Trades auf gespeicherten Kursen. Kein echtes Geld, keine Anlageberatung. Bei vielen getesteten Regeln sieht immer eine durch Zufall gut aus.</div>
 <details class="warn" id="help"><summary>So liest du diese Seite</summary><ul>
 <li><b>Regel</b>: eine feste Handelsidee, die der Computer auf den gespeicherten Kursen durchspielt. Links wählst du eine aus, rechts siehst du ihre Trades.</li>
@@ -747,7 +755,7 @@ function eqChart(t){var z=t.filter(function(x){return x[2]!=2}).sort(function(a,
  g+='<text x="'+L+'" y="'+(H-6)+'">'+fmt(a)+'</text><text x="'+(W-R)+'" y="'+(H-6)+'" text-anchor="end">'+fmt(b)+'</text>';
  return '<svg id="eq" viewBox="0 0 '+W+' '+H+'" data-l="'+L+'" data-r="'+R+'" data-a="'+a+'" data-b="'+b+'">'+g+'<line id="cx" y1="'+T+'" y2="'+(H-B)+'" stroke="var(--tx2)" display="none"/><rect x="'+L+'" y="0" width="'+(W-L-R)+'" height="'+H+'" fill="transparent" id="eqhit"/></svg>'}
 function candleChart(t,hrs){var C=D.kerzen,end=C[C.length-1][0]+900,from=hrs?end-hrs*3600:C[0][0];var cs=C.filter(function(c){return c[0]>=from});if(!cs.length)return"";
- var nvis=t.filter(function(x){return x[0]>=from&&x[2]!=2}).length,lab=nvis<=14;window._nvis=nvis;var H=540,L=56,R=10,T=10,B=24,a=cs[0][0],b=end,mn=1e12,mx=0;cs.forEach(function(c){mn=Math.min(mn,c[3]);mx=Math.max(mx,c[2])});var pad=(mx-mn)*0.04||1;mn-=pad;mx+=pad;
+ var nvis=t.filter(function(x){return x[0]>=from&&x[2]!=2}).length,lab=nvis<=14;window._nvis=nvis;var H=380,L=56,R=10,T=10,B=24,a=cs[0][0],b=end,mn=1e12,mx=0;cs.forEach(function(c){mn=Math.min(mn,c[3]);mx=Math.max(mx,c[2])});var pad=(mx-mn)*0.04||1;mn-=pad;mx+=pad;
  var y=function(v){return T+(mx-v)/(mx-mn)*(H-T-B)},g="";
  for(var i=0;i<=5;i++){var v=mn+(mx-mn)*i/5;g+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y(v)+'" y2="'+y(v)+'" stroke="var(--grid)"/><text x="'+(L-6)+'" y="'+(y(v)+3)+'" text-anchor="end">'+Math.round(v)+'</text>'}
  for(var i=0;i<=5;i++){var tt=a+(b-a)*i/5;g+='<text x="'+sx(tt,a,b,L,W-R)+'" y="'+(H-6)+'" text-anchor="'+(i==0?"start":i==5?"end":"middle")+'">'+fmt(tt)+'</text>'}
@@ -779,13 +787,13 @@ function renderDet(){var el=$("#det");var o=(window._rows||[]).filter(function(x
   h+='<div class="zv">'+'<b>Stabilität:</b> 1. Hälfte des Zeitraums Ø '+num(s.h1a)+' R ('+s.h1n+' Trades), 2. Hälfte Ø '+num(s.h2a)+' R ('+s.h2n+' Trades). '+(stab(s)=="ja"?"In beiden Hälften im Plus, das spricht für die Regel.":stab(s)=="nein"?"Nicht in beiden Hälften im Plus: eher Zufall oder nur zeitweise gut.":"Pro Hälfte noch unter 5 Trades.")+'</div>'}
  var evs=(D.termine||[]).map(function(e){return e[0]}),nowS=Date.now()/1000,te=t.filter(function(x){var end=x[2]==2?nowS:x[0]+x[3]*60;return evs.some(function(e){return x[0]<=e+3600&&end>=e})}),tc=te.filter(function(x){return x[2]!=2}),ts_=tc.reduce(function(a,x){return a+x[4]},0);
  if(te.length)h+='<div class="zv"><b>US-Termine:</b> '+te.length+' Trades waren bei einem US-Termin (Inflation oder Zinsentscheid) offen oder starteten bis 60 Min danach. Summe dieser Trades <b class="'+cls(ts_)+'">'+num(ts_,1)+' R</b>'+(s.sum==null?'':', ohne sie <b class="'+cls(s.sum-ts_)+'">'+num(s.sum-ts_,1)+' R</b>')+'.</div>';
- h+='<div class="sh"><h2>BTC-USDT in 15-Minuten-Kerzen mit Ein- und Ausstiegen</h2><div class="seg" id="segR">'+[[0,"alles"],[48,"48 Std"],[24,"24 Std"],[12,"12 Std"]].map(function(r){return '<button data-v="'+r[0]+'"'+(st.range==r[0]?' class="on"':'')+'>'+r[1]+'</button>'}).join("")+'</div></div>'+candleChart(t,st.range)+
+ h+='<div class="dcols"><div class="dl"><div class="sh"><h2>BTC-USDT in 15-Minuten-Kerzen mit Ein- und Ausstiegen</h2><div class="seg" id="segR">'+[[0,"alles"],[48,"48 Std"],[24,"24 Std"],[12,"12 Std"]].map(function(r){return '<button data-v="'+r[0]+'"'+(st.range==r[0]?' class="on"':'')+'>'+r[1]+'</button>'}).join("")+'</div></div>'+candleChart(t,st.range)+
  '<div class="legend"><span>Kerzen: <b class="pos">grün</b> = gestiegen, <b class="neg">rot</b> = gefallen</span><span><b style="color:#a98bff">Violetter Pfeil</b> = Einstieg</span><span><b style="color:#e6c06a">Goldener Strich</b> = Weg bis zum Ausstieg</span>'+(window._ev?'<span>Gestrichelte Linie = US-Termin (Inflation, Zinsentscheid)</span>':'')+'</div>';
  h+='<div class="sh"><h2>Alle Trades</h2><span><span class="mut" style="font-size:11px">Klick auf eine Zeile markiert den Trade im Chart</span></span></div><div class="tl"><table><thead><tr><th>Nr.</th><th>Einstieg</th><th>Richtung</th><th>Kurs</th><th>Stop</th><th>Ziel</th><th>Ausstieg</th><th>Ergebnis</th><th>R</th><th>% Kurs</th><th>Dauer</th></tr></thead><tbody>';
  for(var i=t.length-1;i>=0;i--){var x=t[i],pc=pctOf(x);h+='<tr class="tr'+(st.hl===i?" hl":"")+'" data-i="'+i+'"><td class="mut">'+(i+1)+'</td><td>'+fmt(x[0])+'</td><td class="'+(x[1]==1?"dir-l":"dir-s")+'">'+(x[1]==1?"Long":"Short")+'</td><td>'+x[5]+'</td><td>'+(x[6]||"-")+'</td><td>'+(x[7]||"-")+'</td><td>'+(x[2]==2?"-":fmt(x[0]+x[3]*60))+'</td><td><span class="res '+(x[2]==1?"w":x[2]==0?"l":"o")+'">'+(x[2]==1?"Gewonnen":x[2]==0?"Verloren":"läuft")+'</span></td><td class="'+cls(x[4])+'">'+num(x[4])+'</td><td class="'+cls(pc)+'">'+(pc==null?"-":num(pc))+'</td><td>'+dur(x[3])+'</td></tr>'}
  h+='</tbody></table></div>';
- h+='<div class="sec"><h2>Gewinnkurve (Summe in R, nach Gebühren)</h2>'+eqChart(t)+'</div>';
- h+='<div class="sec"><h2>In Geld umrechnen, mit Hebel</h2>'+riskBox()+'</div>';
+ h+='</div><div class="dr"><div class="sec"><h2>Gewinnkurve (Summe in R, nach Gebühren)</h2>'+eqChart(t)+'</div>';
+ h+='<div class="sec"><h2>In Geld umrechnen, mit Hebel</h2>'+riskBox()+'</div></div></div>';
  el.innerHTML=h;
  var kp=$("#kap"),rp=$("#rk"),hp=$("#hb");if(kp&&rp&&hp){kp.oninput=rp.oninput=hp.oninput=function(){lsSet("kap",kp.value);lsSet("rk",rp.value);lsSet("hb",hp.value);riskOut(t,s)};riskOut(t,s)}
  Array.prototype.forEach.call(el.querySelectorAll("#segR button"),function(b){b.onclick=function(){st.range=+b.dataset.v;renderDet()}});
@@ -854,7 +862,7 @@ def okx_funding():
     """Funding-Rate von OKX (oeffentlich, kein Schluessel). Bei jedem Fehler None, dann zeigt die Seite einen Hinweis."""
     import urllib.request
     def hole(pfad):
-        req = urllib.request.Request("https://www.okx.com/api/v5/public/" + pfad, headers={"User-Agent": "nepcon-dashboard"})
+        req = urllib.request.Request("https://www.okx.com/api/v5/public/" + pfad, headers={"User-Agent": "necrobull-dashboard"})
         with urllib.request.urlopen(req, timeout=8) as r:
             return json.loads(r.read().decode("utf-8"))
     try:
