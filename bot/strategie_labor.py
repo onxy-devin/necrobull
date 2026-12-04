@@ -564,39 +564,26 @@ h1.wm .o::before{top:-.38em}h1.wm .o::after{bottom:-.38em}
 <div class="warn">Paper-Trading: simulierte Trades auf gespeicherten Kursen. Kein echtes Geld, keine Anlageberatung. Bei vielen getesteten Regeln sieht immer eine durch Zufall gut aus.</div>
 <details class="warn" id="help"><summary>So liest du diese Seite</summary><ul>
 <li><b>Regel</b>: eine feste Handelsidee, die der Computer auf den gespeicherten Kursen durchspielt. Links wählst du eine aus, rechts siehst du ihre Trades.</li>
-<li><b>Long / Short</b>: Long gewinnt, wenn der Kurs steigt. Short gewinnt, wenn er fällt. Long steht für ▲, Short für ▼.</li>
-<li><b>Grün und Rot beim Ergebnis</b>: <b class="pos">Grün</b> heißt Gewinn oder Kurs steigt, <b class="neg">Rot</b> heißt Verlust oder Kurs fällt. Die Richtung zeigt der Pfeil vor dem Wort: <b class="dir-l">Long</b> und <b class="dir-s">Short</b>.</li>
-<li><b>Stop und Ziel</b>: Der Stop ist die Verlustgrenze, das Ziel die Gewinnmarke (doppelt so weit weg wie der Stop). Was zuerst erreicht wird, beendet den Trade.</li>
-<li><b>R</b>: dein Einsatz pro Trade. Ein Stop kostet -1 R, ein Ziel bringt etwa +2 R. Alles nach Gebühren. &quot;≈ x % Kurs&quot; ist dasselbe als Kursbewegung in Prozent, ohne Hebel.</li>
-<li><b>Treffer</b>: Anteil der gewonnenen Trades. Allein sagt das wenig, wichtig ist die Summe in R.</li>
-<li><b>Punkt vor der Regel</b>: Aussagekraft. Leer = unter 10 Trades (Zufall), türkiser Rand = 10 bis 29, türkis gefüllt = 30 bis 99, golden = ab 100.</li>
-<li><b>Profit-Faktor</b>: Summe aller Gewinne geteilt durch Summe aller Verluste. Über 1 heißt: unterm Strich im Plus.</li>
-<li><b>Kandidat / Beobachten</b>: Kandidat = ab 30 Trades im Plus und in beiden Hälften des Zeitraums stabil. Beobachten = ab 10 Trades im Plus, noch nicht belegt.</li>
-<li><b>Stabil (✓ / ✗ / –)</b>: Der Zeitraum wird in zwei Hälften geteilt. ✓ = die Regel ist in beiden Hälften im Plus (mindestens 5 Trades je Hälfte). ✗ = nicht. – = noch zu wenige Trades. Wer nur in einer Hälfte gewinnt, hatte meist Glück.</li>
-<li><b>Aktualisierung</b>: GitHub rechnet alle 5 Minuten neu. Die Seite prüft jede Minute, ob es neue Daten gibt, und lädt sie selbst nach. Oben steht, was seit dem letzten Update passiert ist.</li>
-<li><b>Live-Ticker</b>: Die letzten Einstiege und Ausstiege aller Regeln, damit du siehst, was gerade passiert.</li>
-<li><b>Zukunfts-Simulation</b>: Mischt die bisherigen Trades zufällig und zeigt, wie stark das Ergebnis allein durch Glück schwankt. Keine Vorhersage.</li>
-<li><b>In Geld umgerechnet</b>: Rechnet R in USDT um, aus deinem Kapital und dem Risiko pro Trade. Zeigt auch den nötigen Hebel. Nur ein Rechenbeispiel für Paper-Trading.</li>
-<li><b>Referenz</b>: Der Durchschnitt aller Regeln. Eine gute Regel muss deutlich darüber liegen.</li>
-<li><b>Chart</b>: Violetter Pfeil = Einstieg. Goldener Strich mit Punkt = Weg bis zum Ausstieg. Klick auf eine Trade-Zeile markiert ihn im Chart.</li></ul></details>
+<li><b>Long / Short</b>: Long gewinnt, wenn der Kurs steigt (▲). Short gewinnt, wenn er fällt (▼). <b class="pos">Grün</b> = Gewinn, <b class="neg">Rot</b> = Verlust.</li>
+<li><b>Stop und Ziel</b>: Der Stop ist die Verlustgrenze, das Ziel die Gewinnmarke. Was zuerst erreicht wird, beendet den Trade.</li>
+<li><b>R</b>: dein Einsatz pro Trade. Ein Stop kostet -1 R, ein Ziel bringt etwa +2 R, jeweils nach Gebühren (0,1 % pro Trade).</li>
+<li><b>Kandidat</b>: ab 30 Trades im Plus und in beiden Hälften des Zeitraums im Plus. <b>Beobachten</b>: ab 10 Trades im Plus, noch nicht belegt. Weniger als 10 Trades zählen nicht, das ist Zufall.</li>
+<li><b>Aktualisierung</b>: alle 5 Minuten rechnet GitHub neu, die Seite lädt die Daten selbst nach.</li></ul></details>
 <div id="nw"></div>
 <div id="sum"></div>
 <main>
 <div class="card" id="rules"><h2>Regeln</h2><div class="hint">Klick wählt eine Regel. Klick auf eine Spaltenüberschrift sortiert. Punkt = Aussagekraft.</div>
 <div class="filter">
 <span class="seg" id="segD"><button data-v="0" class="on">Long + Short</button><button data-v="1">Nur Long</button><button data-v="-1">Nur Short</button></span>
-<label>Mindestens <select id="minN"><option value="0">0 Trades</option><option value="10">10 Trades</option><option value="30" selected>30 Trades</option><option value="100">100 Trades</option></select></label>
-<label><input type="checkbox" id="opn"> nur Regeln, die gerade im Trade sind</label>
-<button class="ghost" id="csvT">Tabelle als CSV</button><label>Suche <input id="q" placeholder="z. B. RSI" style="font:inherit;color:var(--tx);background:var(--s1);border:1px solid var(--grid);border-radius:6px;padding:4px 8px"></label>
 </div>
-<table id="tab"><thead><tr><th data-k="name">Regel</th><th data-k="n">Trades</th><th data-k="w">Gew. / Verl.</th><th data-k="quote">Treffer</th><th data-k="avg">Ø R</th><th data-k="sum">Summe R</th><th title="In beiden Hälften des Zeitraums im Plus?">Stabil</th></tr></thead><tbody></tbody></table><div class="mut" style="font-size:11px;margin-top:8px">R: ein Verlust ist -1, ein Gewinn etwa +2. Alle Werte nach Gebühren-Annahme. Abgeblendet und unten einsortiert: unter 10 Trades, das ist noch Zufall.</div></div>
+<table id="tab"><thead><tr><th data-k="name">Regel</th><th data-k="n">Trades</th><th data-k="quote">Treffer</th><th data-k="avg">Ø R</th><th data-k="sum">Summe R</th></tr></thead><tbody></tbody></table><div class="mut" style="font-size:11px;margin-top:8px">R: ein Verlust ist -1, ein Gewinn etwa +2. Alle Werte nach Gebühren. <span id="hid"></span></div></div>
 <div class="card" id="det"></div>
 </main>
 <div id="tip"></div>
 <script>
 var D=__DATEN__;
 var MID=(D.kerzen[0][0]+D.kerzen[D.kerzen.length-1][0])/2;
-var st={range:0,dir:0,minN:30,q:"",sort:"avg",asc:false,sel:null,hl:null,open:false,sec:{}};
+var st={range:0,dir:0,sort:"avg",asc:false,sel:null,hl:null};
 var $=function(s){return document.querySelector(s)};
 function fmt(t){return new Date(t*1000).toLocaleString("de-DE",{timeZone:"Europe/Berlin",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}
 function num(v,d){return v==null?"-":(v>0?"+":"")+v.toFixed(d==null?2:d)}
@@ -609,15 +596,15 @@ function stats(t){var z=t.filter(function(x){return x[2]!=2}).sort(function(a,b)
  var wn=function(a){return a.filter(function(x){return x[2]==1}).length};
  return {all:t.length,n:z.length,w:w,l:z.length-w,o:t.length-z.length,quote:z.length?100*w/z.length:null,avg:z.length?sum/z.length:null,sum:z.length?sum:null,dd:dd,best:best,worst:worst,dur:z.length?dur/z.length:null,mw:mw,ml:ml,
   lg:lg.length,lgw:wn(lg),sh:sh.length,shw:wn(sh),opn:t.length-z.length,gw:gw,gl:gl,h1n:h1n,h1a:h1n?h1s/h1n:null,h2n:h2n,h2a:h2n?h2s/h2n:null,lga:lg.length?lg.reduce(function(a,x){return a+x[4]},0)/lg.length:null,sha:sh.length?sh.reduce(function(a,x){return a+x[4]},0)/sh.length:null}}
-function rows(){var out=D.regeln.map(function(r){var t=sub(r);return {name:r.name,r:r,t:t,s:stats(t)}}).filter(function(o){return o.s.n>=st.minN&&o.name.toLowerCase().indexOf(st.q)>=0&&(!st.open||o.s.opn>0)});
+function rows(){var out=D.regeln.map(function(r){var t=sub(r);return {name:r.name,r:r,t:t,s:stats(t)}}).filter(function(o){return o.s.n>=10||o.name==st.sel});
  out.forEach(function(o){o.n=o.s.n;o.quote=o.s.quote;o.avg=o.s.avg;o.sum=o.s.sum;o.w=o.s.w;o.l=o.s.l});
  out.sort(function(a,b){if(st.sort!="name"&&st.sort!="n"){var ga=a.s.n>=10?1:0,gb=b.s.n>=10?1:0;if(ga!=gb)return gb-ga}var x=a[st.sort],y=b[st.sort];if(x==null)x=-1e9;if(y==null)y=-1e9;if(st.sort=="name")return st.asc?x.localeCompare(y):y.localeCompare(x);return st.asc?x-y:y-x});return out}
 function lvl(n){return n>=100?3:n>=30?2:n>=10?1:0}
 function dot(n){var l=lvl(n);return '<span class="dot l'+l+'" title="Aussagekraft: '+["zu wenig (unter 10 Trades)","gering (10 bis 29 Trades)","mittel (30 bis 99 Trades)","gut (ab 100 Trades)"][l]+'"></span>'}
 function renderTab(){var o=rows(),h="";var mxs=Math.max.apply(null,[1].concat(o.map(function(x){return Math.abs(x.s.sum||0)})));
- if(!o.length)h='<tr><td colspan="7" class="mut" style="text-align:left">Keine Regel passt zu den Filtern. Mindestanzahl senken oder die Suche leeren.</td></tr>';
- o.forEach(function(x,i){var sm=x.s.sum;h+='<tr class="rule'+(st.sel==x.name?" on":"")+(x.s.n<10?" dim":"")+'" data-i="'+i+'"><td>'+dot(x.s.n)+x.name+chip(judge(x.s))+(x.s.opn?'<span class="badge">'+x.s.opn+' offen</span>':"")+'</td><td>'+x.s.n+'</td><td><span class="pos">'+x.s.w+'</span> / <span class="neg">'+x.s.l+'</span></td><td>'+(x.s.quote==null?"-":x.s.quote.toFixed(0)+" %")+'</td><td class="'+cls(x.s.avg)+'">'+num(x.s.avg)+'</td><td class="sumc '+cls(sm)+'">'+(sm==null?"":'<span class="bar" style="width:'+Math.round(Math.abs(sm)/mxs*95)+'%;background:'+(sm>0?"var(--win)":"var(--loss)")+'"></span>')+'<i>'+num(sm,1)+'</i></td>'+stabTd(x.s)+'</tr>'});
- $("#tab tbody").innerHTML=h;window._rows=o;
+ if(!o.length)h='<tr><td colspan="5" class="mut" style="text-align:left">Noch keine Regel mit mindestens 10 Trades.</td></tr>';
+ o.forEach(function(x,i){var sm=x.s.sum;h+='<tr class="rule'+(st.sel==x.name?" on":"")+(x.s.n<10?" dim":"")+'" data-i="'+i+'"><td>'+dot(x.s.n)+x.name+chip(judge(x.s))+(x.s.opn?'<span class="badge">'+x.s.opn+' offen</span>':"")+'</td><td>'+x.s.n+'</td><td>'+(x.s.quote==null?"-":x.s.quote.toFixed(0)+" %")+'</td><td class="'+cls(x.s.avg)+'">'+num(x.s.avg)+'</td><td class="sumc '+cls(sm)+'">'+(sm==null?"":'<span class="bar" style="width:'+Math.round(Math.abs(sm)/mxs*95)+'%;background:'+(sm>0?"var(--win)":"var(--loss)")+'"></span>')+'<i>'+num(sm,1)+'</i></td></tr>'});
+ $("#tab tbody").innerHTML=h;window._rows=o;var hn=D.regeln.length-o.length;$("#hid").textContent=hn>0?hn+" weitere Regeln mit unter 10 Trades sind ausgeblendet.":"";
  Array.prototype.forEach.call(document.querySelectorAll("th[data-k]"),function(th){if(!th.dataset.l)th.dataset.l=th.textContent;th.innerHTML=th.dataset.l+(th.dataset.k==st.sort?' <span class="ar">'+(st.asc?"▲":"▼")+'</span>':"")});
  Array.prototype.forEach.call(document.querySelectorAll("tr.rule"),function(tr){tr.onclick=function(){st.sel=window._rows[+tr.dataset.i].name;st.hl=null;renderTab();renderDet();if(innerWidth<=1100)$("#det").scrollIntoView({behavior:"smooth",block:"start"})}})}
 function heroHTML(px,chg,nl,ns,us){var C=D.kerzen,n=Math.min(C.length,96),cs=C.slice(C.length-n),w=900,h=172,pt=16,pb=14,mn=1e12,mx=0;
@@ -635,46 +622,24 @@ function heroHTML(px,chg,nl,ns,us){var C=D.kerzen,n=Math.min(C.length,96),cs=C.s
 function judge(s){if(!s||s.n<10)return null;var k=(s.n>=30&&s.avg>0&&stab(s)=="ja")?"k":(s.avg>0)?"b":"";return {k:k,pf:s.gl>0?s.gw/s.gl:null}}
 function chip(j){return !j||!j.k?"":j.k=="k"?'<span class="chip k">Kandidat</span>':'<span class="chip b">Beobachten</span>'}
 
-function openRule(n){st.minN=0;$("#minN").value="0";st.dir=0;Array.prototype.forEach.call(document.querySelectorAll("#segD button"),function(b){b.classList.toggle("on",+b.dataset.v==0)});st.q="";$("#q").value="";st.open=false;$("#opn").checked=false;st.sel=n;st.hl=null;renderTab();renderDet();$("#det").scrollIntoView({behavior:"smooth",block:"start"})}
-function csvNum(v){return typeof v=="number"?String(Math.round(v*1000)/1000).replace(".",","):(v==null?"":v)}
-function fullT(ts){return new Date(ts*1000).toLocaleString("de-DE",{timeZone:"Europe/Berlin",day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"})}
-function dl(name,rows){var csv=rows.map(function(r){return r.map(function(c){c=String(csvNum(c));return /[;"\n]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c}).join(";")}).join("\r\n");var b=new Blob(["﻿"+csv],{type:"text/csv;charset=utf-8"}),a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},600)}
+function openRule(n){st.dir=0;Array.prototype.forEach.call(document.querySelectorAll("#segD button"),function(b){b.classList.toggle("on",+b.dataset.v==0)});st.sel=n;st.hl=null;renderTab();renderDet();$("#det").scrollIntoView({behavior:"smooth",block:"start"})}
 function candBox(){var js=[];D.regeln.forEach(function(r){var s=stats(r.trades),j=judge(s);if(j)js.push({name:r.name,r:r,s:s,j:j})});
  js.sort(function(a,b){return b.s.avg-a.s.avg||b.s.n-a.s.n});var nk=js.filter(function(o){return o.j.k=="k"}).length,nb=js.filter(function(o){return o.j.k=="b"}).length,pl=js.filter(function(o){return o.s.avg>0}).length;
  var k=function(b,t,c){return '<div class="kpi"><b'+(c?' class="'+c+'"':"")+'>'+b+'</b><span>'+t+'</span></div>'};
  var tsS={},tn=0;D.regeln.forEach(function(r){r.trades.forEach(function(x){if(x[2]!=2){tn++;tsS[x[0]]=1}})});var tu=Object.keys(tsS).length;
- var fz='<div class="zv" style="margin:8px 0 0"><b>Fazit:</b> '+(!js.length?"Noch keine Regel hat 10 Trades.":nk?nk+" Regel(n) erreichen die Kandidaten-Schwelle: "+js.filter(function(o){return o.j.k=="k"}).slice(0,3).map(function(o){return "<b>"+o.name+"</b>"}).join(", ")+". Trotzdem auf frischen Kursen bestätigen.":nb?"Noch keine Regel ist belegt. "+nb+" stehen auf Beobachten, am besten läuft <b>"+js[0].name+"</b> ("+js[0].s.n+" Trades, "+num(js[0].s.avg)+" R pro Trade).":"Keine Regel mit mindestens 10 Trades liegt bisher im Plus.")+'<br><span class="mut">Achtung: '+tn+' Trades, aber nur '+tu+' verschiedene Einstiegszeitpunkte. Viele Regeln lösen gleichzeitig aus, die echte Datenmenge ist kleiner.</span></div>';
+ var fz='<div class="zv" style="margin:8px 0 0"><b>Fazit:</b> '+(!js.length?"Noch keine Regel hat 10 Trades.":nk?nk+" Regel(n) erreichen die Kandidaten-Schwelle: "+js.filter(function(o){return o.j.k=="k"}).slice(0,3).map(function(o){return "<b>"+o.name+"</b>"}).join(", ")+". Trotzdem auf frischen Kursen bestätigen.":nb?"Noch keine Regel ist belegt. "+nb+" stehen auf Beobachten, am besten läuft <b>"+js[0].name+"</b> ("+js[0].s.n+" Trades, "+num(js[0].s.avg)+" R pro Trade).":"Keine Regel mit mindestens 10 Trades liegt bisher im Plus.")+'</div>';
  var h='<div class="card cand" id="cand"><h2>Kandidaten-Check: was bringt uns wirklich etwas?</h2>'+
  fz+'<div class="candk">'+k(nk,"Kandidaten",nk?"pos":"")+k(nb,"Beobachten")+k(pl+" von "+js.length,"Regeln im Plus (ab 10 Trades)")+'</div>';
  if(!js.length)return h+'<div class="mut">Noch keine Regel mit mindestens 10 Trades.</div></div>';
- h+='<table class="candt"><thead><tr><th style="text-align:left">Regel (die 6 besten, ab 10 Trades)</th><th>Trades</th><th>Treffer</th><th>Ø R</th><th>Stabil</th><th>Summe R</th></tr></thead><tbody>';
- js.slice(0,6).forEach(function(o){h+='<tr class="tr" data-n="'+encodeURIComponent(o.name)+'"><td>'+o.name+chip(o.j)+'</td><td>'+o.s.n+'</td><td>'+o.s.quote.toFixed(0)+' %</td><td class="'+cls(o.s.avg)+'">'+num(o.s.avg)+'</td>'+stabTd(o.s)+'<td class="'+cls(o.s.sum)+'">'+num(o.s.sum,1)+'</td></tr>'});
- h+='</tbody></table><details class="mini"><summary>So wird bewertet</summary><ul><li><b>Kandidat</b>: mindestens 30 Trades, im Plus und in beiden Hälften des Zeitraums im Plus.</li><li><b>Beobachten</b>: ab 10 Trades im Plus, aber noch nicht belegt.</li><li><b>Stabil</b>: ✓ = in beiden Hälften des Zeitraums im Plus (mindestens 5 Trades je Hälfte).</li><li>Weil viele Regeln getestet werden, sehen immer ein paar durch Zufall gut aus. Darum zählt erst eine größere Zahl an Trades.</li></ul></details></div>';
+ h+='<table class="candt"><thead><tr><th style="text-align:left">Regel (die 6 besten, ab 10 Trades)</th><th>Trades</th><th>Treffer</th><th>Ø R</th><th>Summe R</th></tr></thead><tbody>';
+ js.slice(0,6).forEach(function(o){h+='<tr class="tr" data-n="'+encodeURIComponent(o.name)+'"><td>'+o.name+chip(o.j)+'</td><td>'+o.s.n+'</td><td>'+o.s.quote.toFixed(0)+' %</td><td class="'+cls(o.s.avg)+'">'+num(o.s.avg)+'</td><td class="'+cls(o.s.sum)+'">'+num(o.s.sum,1)+'</td></tr>'});
+ h+='</tbody></table><div class="mut" style="font-size:11px;margin-top:8px">Kandidat: ab 30 Trades, im Plus und in beiden Zeithälften im Plus. Beobachten: ab 10 Trades im Plus. Weil viele Regeln getestet werden, sieht immer eine durch Zufall gut aus.</div></div>';
  window._js=js;return h}
 function twinBox(){return '<details class="card fold tkd" id="tkd" open><summary>Live-Ticker: die letzten Ereignisse</summary><div class="hint">Letzte Einstiege und Ausstiege aller Regeln. Klick öffnet die Regel.</div>'+tickerBox()+'</details>'}
 function stab(s){return s.h1n>=5&&s.h2n>=5?(s.h1a>0&&s.h2a>0?"ja":"nein"):"offen"}
 function stabTd(s){var v=stab(s);return '<td class="'+(v=="ja"?"pos":v=="nein"?"neg":"mut")+'" title="1. Hälfte Ø '+num(s.h1a)+' R ('+s.h1n+' Trades), 2. Hälfte Ø '+num(s.h2a)+' R ('+s.h2n+' Trades)">'+(v=="ja"?"✓":v=="nein"?"✗":"–")+'</td>'}
 var ALL=(function(){var s=0,n=0;D.regeln.forEach(function(r){r.trades.forEach(function(x){if(x[2]!=2&&x[4]!=null){s+=x[4];n++}})});return {n:n,avg:n?s/n:null}})();
-function lsGet(k,d){try{var v=localStorage.getItem("dash_"+k);return v==null||v===""?d:+v}catch(e){return d}}
-function lsSet(k,v){try{localStorage.setItem("dash_"+k,String(v))}catch(e){}}
 var DQ=(function(){var C=D.kerzen,gaps=0,miss=0;for(var i=1;i<C.length;i++){var d=C[i][0]-C[i-1][0];if(d>910){gaps++;miss+=Math.round(d/900)-1}}var lastEnd=C[C.length-1][0]+900,ref=D.ts||Date.now()/1000;return {gaps:gaps,miss:miss,n:C.length,age:Math.round((ref-lastEnd)/60),last:C[C.length-1][0]}})();
-function mulb(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
-function mc(t){var z=[];t.forEach(function(x){if(x[2]!=2&&x[4]!=null)z.push(x[4])});if(z.length<10)return null;var N=50,K=2000,sd=z.length*7919+Math.round(z.reduce(function(a,b){return a+b},0)*1000),rnd=mulb(sd),res=[],dds=[],i,k;
- for(k=0;k<K;k++){var c=0,pk=0,dd=0;for(i=0;i<N;i++){c+=z[Math.floor(rnd()*z.length)];if(c>pk)pk=c;if(c-pk<dd)dd=c-pk}res.push(c);dds.push(dd)}
- res.sort(function(a,b){return a-b});dds.sort(function(a,b){return a-b});
- return {N:N,K:K,p5:res[Math.floor(K*.05)],p50:res[Math.floor(K*.5)],p95:res[Math.floor(K*.95)],neg:res.filter(function(v){return v<0}).length/K,dd50:dds[Math.floor(K*.5)],dd5:dds[Math.floor(K*.05)]}}
-function mcBox(t){var m=mc(t);if(!m)return '<div class="mut">Ab 10 abgeschlossenen Trades möglich.</div>';
- var lo=Math.min(m.p5,0),hi=Math.max(m.p95,0),pad=(hi-lo)*.12||1;lo-=pad;hi+=pad;var X=function(v){return 10+(v-lo)/(hi-lo)*580};
- var svg='<svg viewBox="0 0 600 64" class="mcs"><line x1="'+X(0)+'" x2="'+X(0)+'" y1="6" y2="40" stroke="var(--tx2)" stroke-dasharray="3 3"/><rect x="'+X(m.p5)+'" y="18" width="'+Math.max(2,X(m.p95)-X(m.p5))+'" height="14" rx="7" fill="#25c9d3" opacity=".55"/><circle cx="'+X(m.p50)+'" cy="25" r="6" fill="#e6c06a" stroke="#0d1320" stroke-width="1.5"/><text x="'+X(m.p5)+'" y="54" text-anchor="middle">'+num(m.p5,1)+'</text><text x="'+X(m.p50)+'" y="54" text-anchor="middle" style="fill:#e6c06a">'+num(m.p50,1)+'</text><text x="'+X(m.p95)+'" y="54" text-anchor="middle">'+num(m.p95,1)+'</text><text x="'+X(0)+'" y="14" text-anchor="middle">0</text></svg>';
- return '<div class="hint" style="margin:0 0 4px">Die bisherigen Trades werden '+m.K+' Mal zufällig gemischt und '+m.N+' neue Trades gezogen. Das zeigt, wie stark das Ergebnis allein durch Glück schwankt. Es ist keine Vorhersage.</div>'+svg+
- '<ul class="mcl"><li>Mittleres Ergebnis nach '+m.N+' Trades: <b class="'+cls(m.p50)+'">'+num(m.p50,1)+' R</b>. In 9 von 10 Läufen zwischen <b class="'+cls(m.p5)+'">'+num(m.p5,1)+'</b> und <b class="'+cls(m.p95)+'">'+num(m.p95,1)+' R</b>.</li><li>Chance, danach im Minus zu sein: <b class="'+(m.neg>0.5?"neg":m.neg<0.3?"pos":"")+'">'+(m.neg*100).toFixed(0)+' %</b>.</li><li>Typischer größter Rückgang unterwegs: <b class="neg">'+num(m.dd50,1)+' R</b>, in 1 von 20 Fällen sogar <b class="neg">'+num(m.dd5,1)+' R</b>.</li></ul>'}
-function riskBox(){return '<div class="rkf"><label>Kapital (USDT) <input type="number" id="kap" min="1" step="100" value="'+lsGet("kap",1000)+'"></label><label>Risiko pro Trade (%) <input type="number" id="rk" min="0.1" max="10" step="0.1" value="'+lsGet("rk",1)+'"></label></div><div id="riskOut"></div>'}
-function riskOut(t,s){var el=$("#riskOut");if(!el)return;var kap=Math.max(1,lsGet("kap",1000)),rk=Math.max(0.05,lsGet("rk",1)),r1=kap*rk/100,sp=0,sn=0;t.forEach(function(x){if(x[6]){sp+=Math.abs(x[5]-x[6])/x[5]*100;sn++}});sp=sn?sp/sn:null;
- var u=function(v){return (v>0?"+":"")+v.toFixed(1)+" USDT"},pc=function(v){return " ("+(v>0?"+":"")+(v/kap*100).toFixed(1)+" % vom Kapital)"};
- var h='<table class="rkt"><tbody><tr><td>1 R entspricht</td><td><b>'+r1.toFixed(2)+' USDT</b></td></tr>';
- if(s.n){h+='<tr><td>Ergebnis aller bisherigen Trades</td><td class="'+cls(s.sum)+'"><b>'+u(s.sum*r1)+'</b>'+pc(s.sum*r1)+'</td></tr><tr><td>Größter Rückgang unterwegs</td><td class="neg"><b>'+u(s.dd*r1)+'</b>'+pc(s.dd*r1)+'</td></tr><tr><td>Längste Verlustserie ('+s.ml+' Trades)</td><td class="neg"><b>'+u(-s.ml*r1)+'</b>'+pc(-s.ml*r1)+'</td></tr>'}
- if(sp){var lev=rk/sp,pos=r1/(sp/100);h+='<tr><td>Ø Abstand zum Stop</td><td><b>'+sp.toFixed(2).replace(".",",")+' %</b></td></tr><tr><td>Dafür nötige Positionsgröße</td><td><b>'+Math.round(pos).toLocaleString("de-DE")+' USDT</b>, das ist <b class="'+(lev>5?"neg":"")+'">'+lev.toFixed(1).replace(".",",")+'-facher Hebel</b></td></tr>'}
- el.innerHTML=h+'</tbody></table><div class="hint" style="margin:6px 0 0">Rechenbeispiel zu Paper-Trading, keine Anlageberatung. Die Werte stehen nur in diesem Browser. Echte Gebühren und Abweichungen beim Kurs sind nur grob in R enthalten.</div>'}
 function tickerBox(){var ev=[],now=(D.ts||Date.now()/1000)+60;D.regeln.forEach(function(r){r.trades.forEach(function(x){ev.push({t:x[0],k:"in",r:r.name,x:x});if(x[2]!=2)ev.push({t:x[0]+x[3]*60,k:x[2]==1?"win":"loss",r:r.name,x:x})})});
  ev=ev.filter(function(e){return e.t<=now}).sort(function(a,b){return b.t-a.t}).slice(0,8);
  var h='<div class="tl" style="max-height:none"><table id="tick"><thead><tr><th>Zeit</th><th>Regel</th><th>Richtung</th><th>Ereignis</th></tr></thead><tbody>';
@@ -693,15 +658,10 @@ function renderSum(){var tot=0,opn=0,ok30=0,best=null;D.regeln.forEach(function(
  var ot=[],nl=0,ns=0,us=0;D.regeln.forEach(function(r){r.trades.forEach(function(x){if(x[2]==2){var rk=x[6]?Math.abs(x[5]-x[6]):null,u=rk?x[1]*(px-x[5])/rk:null;ot.push({r:r.name,x:x,u:u});if(x[1]==1)nl++;else ns++;if(u!=null)us+=u}})});
  ot.sort(function(a,b){return b.x[0]-a.x[0]});
  var k=function(b,t,c){return '<div class="kpi"><b'+(c?' class="'+c+'"':"")+'>'+b+'</b><span>'+t+'</span></div>'};
- var h=heroHTML(px,chg,nl,ns,us)+'<div class="sg">'+k(D.regeln.length,"Regeln im Test")+k(tot,"abgeschlossene Trades (alle Regeln)")+k(opn,"Trades laufen gerade",opn?"pos":"")+k(best?best.n:"-",best?"beste Regel ab 10 Trades ("+num(best.a)+" R pro Trade)":"beste Regel ab 10 Trades")+k(num(ALL.avg)+" R","Ø aller Regeln pro Trade (Referenz)",cls(ALL.avg))+'</div>';
- h+='<div class="vl">Datenbasis: OKX-Kurse aus Supabase, 15-Minuten-Kerzen, '+D.tage+' Tage. Gebühren-Annahme '+D.fee+' % pro Trade. '+(ok30?ok30+" von "+D.regeln.length+" Regeln haben mindestens 30 Trades.":"Noch keine Regel hat 30 Trades. Alle Ergebnisse sind vorläufig und können Zufall sein.")+'</div>';
- h+=candBox()+twinBox();
- if(ot.length){h+='<details class="warn" id="openD" style="margin:10px 0 0"><summary><b>Gerade offene Trades ('+ot.length+')</b>: <span class="dir-l">'+nl+' Long</span>, <span class="dir-s">'+ns+' Short</span>. Wenn alle jetzt enden würden: <b class="'+cls(us)+'">'+num(us,1)+' R</b></summary><div class="tl" style="max-height:260px;margin-top:8px"><table><thead><tr><th>Regel</th><th>Richtung</th><th>Einstieg</th><th>Kurs Einstieg</th><th>Kurs jetzt</th><th>Stop</th><th>Ziel</th><th>jetzt in R</th></tr></thead><tbody>';
-  ot.forEach(function(o,i){var x=o.x;h+='<tr class="tr" data-r="'+i+'"><td>'+o.r+'</td><td class="'+(x[1]==1?"dir-l":"dir-s")+'">'+(x[1]==1?"Long":"Short")+'</td><td>'+fmt(x[0])+'</td><td>'+x[5]+'</td><td>'+px+'</td><td>'+(x[6]||"-")+'</td><td>'+(x[7]||"-")+'</td><td class="'+cls(o.u)+'">'+num(o.u)+'</td></tr>'});
-  h+='</tbody></table></div><div class="hint" style="margin:6px 0 0">Klick auf eine Zeile öffnet die Regel. "jetzt in R" ist der aktuelle Zwischenstand (Stop = -1, Ziel etwa +2), noch nicht abgeschlossen.</div></details>'}
+ var h=heroHTML(px,chg,nl,ns,us);
+  h+=candBox()+twinBox();
  $("#sum").innerHTML=h;window._ot=ot;
- Array.prototype.forEach.call(document.querySelectorAll("#cand tr.tr, .cl button, #tick tr.tr"),function(el){el.onclick=function(){openRule(decodeURIComponent(el.dataset.n))}});
- Array.prototype.forEach.call(document.querySelectorAll("#openD tr.tr"),function(tr){tr.onclick=function(){var o=window._ot[+tr.dataset.r];st.minN=0;$("#minN").value="0";st.dir=0;Array.prototype.forEach.call(document.querySelectorAll("#segD button"),function(b){b.classList.toggle("on",+b.dataset.v==0)});st.q="";$("#q").value="";st.open=false;$("#opn").checked=false;st.sel=o.r;st.hl=null;renderTab();renderDet();$("#det").scrollIntoView({behavior:"smooth",block:"start"})}})}
+ Array.prototype.forEach.call(document.querySelectorAll("#cand tr.tr, .cl button, #tick tr.tr"),function(el){el.onclick=function(){openRule(decodeURIComponent(el.dataset.n))}})}
 var W=760;
 function sx(t,a,b,l,r){return l+(t-a)/(b-a||1)*(r-l)}
 function eqChart(t){var z=t.filter(function(x){return x[2]!=2}).sort(function(a,b){return a[0]-b[0]});if(z.length<2)return '<div class="mut">Zu wenige abgeschlossene Trades für eine Kurve.</div>';
@@ -744,24 +704,14 @@ function renderDet(){var el=$("#det");var o=(window._rows||[]).filter(function(x
  h+='<div class="kpis"><div class="kpi"><b>'+s.all+'</b><span>Trades'+(s.o?' ('+s.o+' laufen noch)':'')+'</span></div><div class="kpi"><b class="pos">'+s.w+'</b><span>gewonnen (Ziel)</span></div><div class="kpi"><b class="neg">'+s.l+'</b><span>verloren (Stop)</span></div><div class="kpi"><b>'+(s.quote==null?"-":s.quote.toFixed(0)+" %")+'</b><span>Trefferquote</span></div><div class="kpi"><b class="'+cls(s.sum)+'">'+(s.sum==null?"-":num(s.sum,1)+" R")+'</b><span>Summe'+(s.sum==null?'':' (≈ '+num(sp,1)+' % Kurs)')+'</span></div></div>';
  var j=judge(s);
  if(s.n){var pf=s.gl>0?s.gw/s.gl:null,k2=function(b,tx,c){return '<div class="kpi"><b'+(c?' class="'+c+'"':"")+'>'+b+'</b><span>'+tx+'</span></div>'};
-  h+='<div class="kpis">'+k2(pf==null?"-":pf.toFixed(2),"Profit-Faktor (über 1 = gut)",pf==null?"":pf>1?"pos":"neg")+k2(num(s.avg)+" R","Ø pro Trade",cls(s.avg))+k2(s.dd.toFixed(1)+" R","größter Rückgang","neg")+'</div>';
-  h+='<div class="zv">'+(!j?"Unter 10 Trades ist noch keine Einordnung möglich.":j.k=="k"?"<b>Kandidat:</b> Im Plus und in beiden Hälften stabil. Trotzdem auf frischen Kursen bestätigen.":j.k=="b"?"<b>Beobachten:</b> Bisher im Plus, aber mit "+s.n+" Trades noch nicht belegt.":"<b>Kein Beleg:</b> Diese Regel liegt bisher nicht im Plus.")+'<br><b>Stabilität:</b> 1. Hälfte des Zeitraums Ø '+num(s.h1a)+' R ('+s.h1n+' Trades), 2. Hälfte Ø '+num(s.h2a)+' R ('+s.h2n+' Trades). '+(stab(s)=="ja"?"In beiden Hälften im Plus, das spricht für die Regel.":stab(s)=="nein"?"Nicht in beiden Hälften im Plus: eher Zufall oder nur zeitweise gut.":"Pro Hälfte noch unter 5 Trades.")+'<br><b>Zum Vergleich:</b> Alle Regeln zusammen liegen im Schnitt bei '+num(ALL.avg)+' R pro Trade, diese Regel bei '+num(s.avg)+' R.</div>'}
+  h+='<div class="zv">'+(!j?"Unter 10 Trades ist noch keine Einordnung möglich.":j.k=="k"?"<b>Kandidat:</b> Im Plus und in beiden Hälften stabil. Trotzdem auf frischen Kursen bestätigen.":j.k=="b"?"<b>Beobachten:</b> Bisher im Plus, aber mit "+s.n+" Trades noch nicht belegt.":"<b>Kein Beleg:</b> Diese Regel liegt bisher nicht im Plus.")+'<br><b>Stabilität:</b> 1. Hälfte des Zeitraums Ø '+num(s.h1a)+' R ('+s.h1n+' Trades), 2. Hälfte Ø '+num(s.h2a)+' R ('+s.h2n+' Trades). '+(stab(s)=="ja"?"In beiden Hälften im Plus, das spricht für die Regel.":stab(s)=="nein"?"Nicht in beiden Hälften im Plus: eher Zufall oder nur zeitweise gut.":"Pro Hälfte noch unter 5 Trades.")+'</div>'}
  h+='<div class="sh"><h2>BTC-USDT in 15-Minuten-Kerzen mit Ein- und Ausstiegen</h2><div class="seg" id="segR">'+[[0,"alles"],[48,"48 Std"],[24,"24 Std"],[12,"12 Std"]].map(function(r){return '<button data-v="'+r[0]+'"'+(st.range==r[0]?' class="on"':'')+'>'+r[1]+'</button>'}).join("")+'</div></div>'+candleChart(t,st.range)+
- '<div class="legend"><span>Kerzen: <b class="pos">grün</b> = gestiegen, <b class="neg">rot</b> = gefallen</span><span>Richtung: <b class="dir-l">Long</b> (grün), <b class="dir-s">Short</b> (rot)</span><span><b style="color:#a98bff">Violetter Pfeil</b> = Einstieg (oben Long, unten Short)</span><span><b style="color:#e6c06a">Goldener Strich mit Punkt</b> = Weg bis zum Ausstieg (Ziel oder Stop)</span><span>nur violetter Pfeil = läuft noch</span>'+(window._nvis>14?'<span class="mut">Beschriftung Ziel/Stop erscheint bei 24 oder 12 Std. Maus über einen Punkt zeigt Details.</span>':'')+'</div>';
- h+='<div class="sh"><h2>Alle Trades</h2><span><span class="mut" style="font-size:11px">Klick auf eine Zeile markiert den Trade im Chart</span> <button class="ghost" id="csvR">CSV speichern</button></span></div><div class="tl"><table><thead><tr><th>Nr.</th><th>Einstieg</th><th>Richtung</th><th>Kurs</th><th>Stop</th><th>Ziel</th><th>Ausstieg</th><th>Ergebnis</th><th>R</th><th>% Kurs</th><th>Dauer</th></tr></thead><tbody>';
+ '<div class="legend"><span>Kerzen: <b class="pos">grün</b> = gestiegen, <b class="neg">rot</b> = gefallen</span><span><b style="color:#a98bff">Violetter Pfeil</b> = Einstieg</span><span><b style="color:#e6c06a">Goldener Strich</b> = Weg bis zum Ausstieg</span></div>';
+ h+='<div class="sh"><h2>Alle Trades</h2><span><span class="mut" style="font-size:11px">Klick auf eine Zeile markiert den Trade im Chart</span></span></div><div class="tl"><table><thead><tr><th>Nr.</th><th>Einstieg</th><th>Richtung</th><th>Kurs</th><th>Stop</th><th>Ziel</th><th>Ausstieg</th><th>Ergebnis</th><th>R</th><th>% Kurs</th><th>Dauer</th></tr></thead><tbody>';
  for(var i=t.length-1;i>=0;i--){var x=t[i],pc=pctOf(x);h+='<tr class="tr'+(st.hl===i?" hl":"")+'" data-i="'+i+'"><td class="mut">'+(i+1)+'</td><td>'+fmt(x[0])+'</td><td class="'+(x[1]==1?"dir-l":"dir-s")+'">'+(x[1]==1?"Long":"Short")+'</td><td>'+x[5]+'</td><td>'+(x[6]||"-")+'</td><td>'+(x[7]||"-")+'</td><td>'+(x[2]==2?"-":fmt(x[0]+x[3]*60))+'</td><td><span class="res '+(x[2]==1?"w":x[2]==0?"l":"o")+'">'+(x[2]==1?"Gewonnen":x[2]==0?"Verloren":"läuft")+'</span></td><td class="'+cls(x[4])+'">'+num(x[4])+'</td><td class="'+cls(pc)+'">'+(pc==null?"-":num(pc))+'</td><td>'+dur(x[3])+'</td></tr>'}
  h+='</tbody></table></div>';
  h+='<div class="sec"><h2>Gewinnkurve (Summe in R, nach Gebühren)</h2>'+eqChart(t)+'</div>';
-   h+='<details class="fold sec" data-k="mc"'+(st.sec.mc?" open":"")+'><summary>Zukunfts-Simulation: wie stark schwankt das Ergebnis?</summary>'+mcBox(t)+'</details>';
- h+='<details class="fold sec" data-k="rk"'+(st.sec.rk?" open":"")+'><summary>In Geld umgerechnet</summary>'+riskBox()+'</details>';
- if(s.n){h+='<div class="ana sec"><b>Zusammenfassung</b><ul>'+
- '<li>Long: '+s.lg+' Trades ('+s.lgw+' gewonnen, '+(s.lg-s.lgw)+' verloren). Short: '+s.sh+' Trades ('+s.shw+' gewonnen, '+(s.sh-s.shw)+' verloren). Ø Long <b class="'+cls(s.lga)+'">'+num(s.lga)+' R</b>, Ø Short <b class="'+cls(s.sha)+'">'+num(s.sha)+' R</b>.</li>'+
- '<li>Ø Ergebnis <b class="'+cls(s.avg)+'">'+num(s.avg)+' R</b> pro Trade. Bester Trade '+num(s.best)+' R, schlechtester '+num(s.worst)+' R.</li>'+
- '<li>Längste Gewinnserie '+s.mw+', längste Verlustserie '+s.ml+'. Größter Rückgang der Gewinnkurve '+s.dd.toFixed(1)+' R. Ø Dauer '+dur(s.dur)+'.</li></ul></div>'}
  el.innerHTML=h;
- Array.prototype.forEach.call(el.querySelectorAll("details.fold[data-k]"),function(d){d.ontoggle=function(){st.sec[d.dataset.k]=d.open}});
- var kp=$("#kap"),rp=$("#rk");if(kp&&rp){kp.oninput=rp.oninput=function(){lsSet("kap",kp.value);lsSet("rk",rp.value);riskOut(t,s)};riskOut(t,s)}
- var cb=$("#csvR");if(cb)cb.onclick=function(){var r=[["Nr","Einstieg","Richtung","Kurs","Stop","Ziel","Ausstieg","Ergebnis","R","% Kurs","Dauer Min"]];t.forEach(function(x,i){var pc=pctOf(x);r.push([i+1,fullT(x[0]),x[1]==1?"Long":"Short",x[5],x[6],x[7],x[2]==2?"":fullT(x[0]+x[3]*60),x[2]==1?"Gewonnen":x[2]==0?"Verloren":"läuft",x[4],pc,x[2]==2?"":x[3]])});dl((o.name.replace(/[^A-Za-z0-9]+/g,"_"))+"_trades.csv",r)};
  Array.prototype.forEach.call(el.querySelectorAll("#segR button"),function(b){b.onclick=function(){st.range=+b.dataset.v;renderDet()}});
  Array.prototype.forEach.call(el.querySelectorAll(".mk"),function(m){var x=t[+m.dataset.i];var txt=function(){return "<b>"+(x[1]==1?"Long":"Short")+"</b> Einstieg "+fmt(x[0])+"<br>Kurs "+x[5]+(x[6]?"<br>Stop "+x[6]+" / Ziel "+x[7]:"")+"<br>"+(x[2]==1?"Gewonnen, Ausstieg "+fmt(x[0]+x[3]*60):x[2]==0?"Verloren, Ausstieg "+fmt(x[0]+x[3]*60):"noch offen")+(x[4]!=null?"<br>Ergebnis "+num(x[4])+" R":"")};
   m.onmousemove=function(e){tip(e,txt())};m.onmouseleave=function(e){tip(e,null)}});
@@ -777,13 +727,10 @@ function tick(){var now=Date.now()/1000;if(D.ts){var m=Math.round((now-D.ts)/60)
  var rem=Math.round(D.ts+300-now),nx=$("#nx");nx.textContent=rem>0?"Neue Daten in etwa "+Math.floor(rem/60)+":"+("0"+rem%60).slice(-2)+". Die Seite lädt sie selbst nach.":rem>-240?"Neue Berechnung läuft gerade. Die Seite lädt sie selbst nach.":"Neue Berechnung verspätet sich (GitHub braucht manchmal länger).";nx.className=rem<=-240?"stale":""}}
 tick();setInterval(tick,1000);
 Array.prototype.forEach.call(document.querySelectorAll("#segD button"),function(b){b.onclick=function(){st.dir=+b.dataset.v;Array.prototype.forEach.call(document.querySelectorAll("#segD button"),function(x){x.classList.toggle("on",x===b)});renderTab();renderDet()}});
-$("#csvT").onclick=function(){var r=[["Regel","Trades","Gewonnen","Verloren","Trefferquote %","Ø R","Summe R","Profit-Faktor"]];(window._rows||[]).forEach(function(o){var j=judge(o.s);r.push([o.name,o.s.n,o.s.w,o.s.l,o.s.quote,o.s.avg,o.s.sum,j&&j.pf!=null?j.pf:""])});dl("regeln.csv",r)};
-$("#minN").onchange=function(){st.minN=+this.value;renderTab();renderDet()};$("#opn").onchange=function(){st.open=this.checked;renderTab();renderDet()};$("#q").oninput=function(){st.q=this.value.toLowerCase();renderTab();renderDet()};
 Array.prototype.forEach.call(document.querySelectorAll("th[data-k]"),function(th){th.onclick=function(){var k=th.dataset.k;if(st.sort==k)st.asc=!st.asc;else{st.sort=k;st.asc=(k=="name")}renderTab()}});
-try{var sv0=JSON.parse(sessionStorage.getItem("dash")||"null");if(sv0){st.sel=sv0.sel;st.range=sv0.range||0;st.dir=sv0.dir||0;st.q=sv0.q||"";st.minN=sv0.minN==null?30:sv0.minN;st.open=!!sv0.open;$("#opn").checked=st.open;$("#q").value=st.q;$("#minN").value=String(st.minN);Array.prototype.forEach.call(document.querySelectorAll("#segD button"),function(b){b.classList.toggle("on",+b.dataset.v==st.dir)})}}catch(e){}
-if(!rows().length){st.minN=0;$("#minN").value="0";}
+try{var sv0=JSON.parse(sessionStorage.getItem("dash")||"null");if(sv0){st.sel=sv0.sel;st.range=sv0.range||0;st.dir=sv0.dir||0;Array.prototype.forEach.call(document.querySelectorAll("#segD button"),function(b){b.classList.toggle("on",+b.dataset.v==st.dir)})}}catch(e){}
 renderSum();renderTab();if(!st.sel&&window._rows&&window._rows.length){st.sel=window._rows[0].name;renderTab()}renderDet();
-function saveSt(){try{sessionStorage.setItem("dash",JSON.stringify({sel:st.sel,range:st.range,dir:st.dir,q:st.q,minN:st.minN,open:st.open}))}catch(e){}}
+function saveSt(){try{sessionStorage.setItem("dash",JSON.stringify({sel:st.sel,range:st.range,dir:st.dir}))}catch(e){}}
 function checkNew(){fetch(location.href.split("#")[0],{cache:"no-store"}).then(function(r){return r.text()}).then(function(tx){var m=tx.match(/"ts":(\d+)/);if(m&&D.ts&&+m[1]>D.ts){saveSt();location.reload()}}).catch(function(){})}
 if(location.protocol=="file:"||location.protocol=="app:"){setInterval(function(){saveSt();location.reload()},300000)}else{setInterval(checkNew,60000);setInterval(function(){saveSt();location.reload()},1800000)}
 newSince();
