@@ -15,6 +15,9 @@ MIN_RISIKO_PCT = 0.15                # darunter fressen Gebuehren den Gewinn
 KERZE = 900                          # 15-Minuten-Kerzen
 MAX_STUNDEN = 24                     # nach 24 Std ohne Stop/Ziel zaehlt der Trade als offen
 NY = ZoneInfo("America/New_York")
+import time, konten as K
+RESET_ISO = "2026-12-05T03:15:00+01:00"      # ab hier zaehlt alles neu (Reset aller Bot-Konten und Statistiken)
+RESET_TS = int(datetime.fromisoformat(RESET_ISO).timestamp())
 
 
 def kerzen(ticks):
@@ -944,6 +947,7 @@ header::after{background:linear-gradient(90deg,#25c9d300,#25c9d3cc,#8eeaf0aa,#25
 <span class="seg" id="segD"><button data-v="0" class="on">Long + Short</button><button data-v="1">Nur Long</button><button data-v="-1">Nur Short</button></span>
 </div>
 <div class="tabs2"><table id="tab"><thead><tr><th data-k="name">Regel</th><th data-k="n">Trades</th><th data-k="w">Gewonnen</th><th data-k="l">Verloren</th><th data-k="quote">Treffer</th><th data-k="avg">Ø pro Trade</th><th data-k="sum">Gesamt</th></tr></thead><tbody></tbody></table><table id="tab2"><thead><tr><th data-k="name">Regel</th><th data-k="n">Trades</th><th data-k="w">Gewonnen</th><th data-k="l">Verloren</th><th data-k="quote">Treffer</th><th data-k="avg">Ø pro Trade</th><th data-k="sum">Gesamt</th></tr></thead><tbody></tbody></table></div><div class="mut" style="font-size:11px;margin-top:8px">Prozent vom Kapital, wenn du pro Trade 1 % riskierst: ein Verlust ist etwa -1 %, ein Gewinn etwa +2 %. Alle Werte nach Gebühren.</div></details>
+<details class="card fold" id="kon" data-fk="kon"><summary>Konten: jeder Bot mit 1.000 $</summary><style>#konb table{width:100%;border-collapse:collapse}#konb th,#konb td{padding:5px 8px;text-align:left;border-bottom:1px solid #1f1f1f;font-size:12px;vertical-align:middle}#konb th{color:#9b9b9b;font-weight:500;white-space:nowrap}#konb .kkp{display:flex;flex-wrap:wrap;gap:14px;margin:10px 0}#konb .kkp .kpi span{display:block;color:#9b9b9b;font-size:11px}#konb .kkp .kpi b{font-size:18px}#konb .seg{margin:8px 0}#konb tr.krow:hover{background:#101a1c}</style><div id="konb"></div></details>
 <details class="card fold" id="lern" data-fk="lern"><summary>Lernen aus Fehlern</summary><style>#lernb table{width:100%;border-collapse:collapse}#lernb th,#lernb td{padding:5px 8px;text-align:left;border-bottom:1px solid #1f1f1f;font-size:12px;vertical-align:top}#lernb th{color:#9b9b9b;font-weight:500}</style><div id="lernb"></div></details>
 <div class="card" id="det"></div>
 </main>
@@ -1155,6 +1159,47 @@ var f=document.getElementById("fts");if(f&&D.stand)f.textContent="Stand "+D.stan
  h+='<div class="tabs2"><table><thead><tr><th>Regel</th><th>Stops</th><th>Häufigster Fehler</th><th>Aktiver Filter</th><th>Ø R vorher</th><th>Ø R mit Lernen</th><th>Trades</th></tr></thead><tbody>';
  L.rows.forEach(function(x){h+='<tr><td>'+e(x.n)+'</td><td>'+x.stops+'</td><td>'+e(x.top||"-")+'</td><td>'+(x.filter?e(x.filter):"-")+'</td><td>'+r(x.r0)+'</td><td>'+r(x.r1)+'</td><td>'+x.n0+(x.n0!=x.n1?" → "+x.n1:"")+'</td></tr>'});
  h+='</tbody></table></div>';el.innerHTML=h;box.open=!!fo("lern",0)})();
+(function(){var box=document.getElementById("kon"),el=document.getElementById("konb"),K=D.konten;if(!box||!el)return;
+ if(!K){box.style.display="none";return}
+ var mode="orig",sel=null,sk="g",sd=-1;
+ function e(t){return String(t).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+ function fm(v,p){p=p==null?2:p;return Math.abs(v).toLocaleString("de-DE",{minimumFractionDigits:p,maximumFractionDigits:p})}
+ function usd(v){return v==null?"-":(v<0?"-":"")+"$"+fm(v)}
+ function sg(v,s){return v==null?"-":(v>0?"+":v<0?"-":"")+(s||"")+fm(v)}
+ function cl(v){return v>0?"pos":v<0?"neg":""}
+ function zt(t){return new Date(t*1000).toLocaleString("de-DE",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}
+ function spark(k,st){if(!k||k.length<2)return"";var w=110,h=26,mn=Math.min(st,Math.min.apply(null,k.map(function(p){return p[1]}))),mx=Math.max(st,Math.max.apply(null,k.map(function(p){return p[1]})));if(mx==mn){mx+=1;mn-=1}
+  var pts=k.map(function(p,i){return(i/(k.length-1)*w).toFixed(1)+","+(h-(p[1]-mn)/(mx-mn)*h).toFixed(1)}).join(" "),y0=(h-(st-mn)/(mx-mn)*h).toFixed(1),last=k[k.length-1][1];
+  return '<svg width="'+w+'" height="'+h+'" viewBox="0 0 '+w+' '+h+'"><line x1="0" x2="'+w+'" y1="'+y0+'" y2="'+y0+'" stroke="#444" stroke-dasharray="2 2"/><polyline fill="none" stroke="'+(last>=st?"#3ddc84":"#ff5c5c")+'" stroke-width="1.5" points="'+pts+'"/></svg>'}
+ var GR=["Stop","Ziel","Zeit"];
+ function render(){var A=(K[mode]||[]).slice(),st=K.start,P=K.param;
+  A.sort(function(a,b){var x=a[sk],y=b[sk];if(sk=="n"){return sd*String(x).localeCompare(String(y))}x=x==null?-1e9:x;y=y==null?-1e9:y;return sd*(x-y)});
+  var plus=A.filter(function(a){return a.nt>0&&a.p>0}).length,minus=A.filter(function(a){return a.nt>0&&a.p<0}).length,leer=A.filter(function(a){return a.nt==0}).length,sum=A.reduce(function(s,a){return s+a.g},0),geb=A.reduce(function(s,a){return s+a.geb},0),ntr=A.reduce(function(s,a){return s+a.nt},0);
+  var h='<div class="hint">Jeder Bot startet mit <b>'+usd(st)+'</b> (Paper-Trading, Spielgeld) und handelt nur seine eigene Regel. Alles zählt ab dem Reset am <b>'+new Date(K.reset*1000).toLocaleString("de-DE",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"})+'</b>.</div>';
+  h+='<div class="seg" id="kseg"><button data-m="orig"'+(mode=="orig"?' class="on"':'')+'>Original-Regeln</button><button data-m="lern"'+(mode=="lern"?' class="on"':'')+'>Mit Lernen aus Fehlern</button></div>';
+  h+='<div class="kpis kkp"><div class="kpi"><span>Bots im Plus</span><b class="pos">'+plus+'</b></div><div class="kpi"><span>Bots im Minus</span><b class="neg">'+minus+'</b></div><div class="kpi"><span>Ohne Trade</span><b>'+leer+'</b></div><div class="kpi"><span>Summe Guthaben</span><b class="'+cl(sum-st*A.length)+'">'+usd(sum)+'</b><small> von '+usd(st*A.length)+'</small></div><div class="kpi"><span>Trades gesamt</span><b>'+ntr+'</b></div><div class="kpi"><span>Gebühren gesamt</span><b>'+usd(geb)+'</b></div></div>';
+  h+='<details class="warn" open><summary>Regeln der Konten (wie bei einem echten Bot)</summary><ul>'
+   +'<li><b>Start:</b> '+usd(st)+' je Bot. Gewinne und Verluste werden in USDT berechnet, das Guthaben wächst oder schrumpft (Zinseszins).</li>'
+   +'<li><b>Maximaler Verlust pro Trade:</b> '+P.risiko+' % des aktuellen Guthabens bei Stop (am Start '+usd(st*P.risiko/100)+'). Die Positionsgröße wird daraus berechnet: Größe = erlaubter Verlust ÷ Abstand zum Stop.</li>'
+   +'<li><b>Maximaler Einsatz:</b> höchstens '+P.einsatz+' % des Guthabens als Positionswert (kein Hebel). Ist das Limit kleiner als die Risiko-Größe, gilt das Limit, der echte Verlust ist dann kleiner.</li>'
+   +'<li><b>Gebühr:</b> '+P.gebuehr+' % je Seite (Annahme), Ausstieg zum echten Kurs (kann schlechter als der Stop sein, Lücken und Slippage möglich).</li>'
+   +'<li><b>Schutz:</b> nur eine Position je Bot, nach '+P.tagesverlust+' % Tagesverlust keine neuen Trades mehr an dem Tag, höchstens '+P.maxtrades+' Trades pro Tag, Zeitausstieg nach '+P.stunden+' Std, Positionen unter '+usd(P.minpos)+' werden nicht eröffnet. Funding bleibt unberücksichtigt.</li>'
+   +'<li><b>Regel bleibt Regel:</b> Jeder Bot nimmt nur die Signale seiner eigenen Regel. Das Lernen kann Signale nur streichen.</li></ul></details>';
+  var cols=[["n","Bot"],["g","Guthaben"],["p","Gewinn/Verlust"],["pc","%"],["nt","Trades"],["tr","Treffer"],["pf","Profitfaktor"],["dd","Max. Rückgang"],["geb","Gebühren"]];
+  h+='<div class="tabs2"><table id="ktab"><thead><tr><th>#</th>'+cols.map(function(c){return '<th data-s="'+c[0]+'" style="cursor:pointer">'+c[1]+(sk==c[0]?(sd<0?" ↓":" ↑"):"")+'</th>'}).join("")+'<th>Verlauf</th></tr></thead><tbody>';
+  A.forEach(function(a,i){h+='<tr class="krow" data-n="'+encodeURIComponent(a.n)+'" style="cursor:pointer"><td>'+(i+1)+'</td><td>'+e(a.n)+(a.off?' <small>(Position offen)</small>':'')+'</td><td><b>'+usd(a.g)+'</b></td><td class="'+cl(a.p)+'">'+sg(a.p,"$")+'</td><td class="'+cl(a.pc)+'">'+sg(a.pc)+' %</td><td>'+a.nt+(a.nt?' <small>('+a.w+' / '+a.l+')</small>':'')+'</td><td>'+(a.tr==null?"-":fm(a.tr,0)+" %")+'</td><td>'+(a.pfi?"∞":a.pf==null?"-":fm(a.pf))+'</td><td>'+(a.nt?fm(a.dd)+" %":"-")+'</td><td>'+usd(a.geb)+'</td><td>'+spark(a.k,st)+'</td></tr>';
+   if(sel==a.n){h+='<tr><td></td><td colspan="11">'+detail(a)+'</td></tr>'}});
+  h+='</tbody></table></div>';el.innerHTML=h;
+  Array.prototype.forEach.call(el.querySelectorAll("#kseg button"),function(b){b.onclick=function(){mode=b.getAttribute("data-m");render()}});
+  Array.prototype.forEach.call(el.querySelectorAll("#ktab th[data-s]"),function(t){t.onclick=function(){var k=t.getAttribute("data-s");if(sk==k)sd=-sd;else{sk=k;sd=k=="n"?1:-1}render()}});
+  Array.prototype.forEach.call(el.querySelectorAll("tr.krow"),function(r){r.onclick=function(){var n=decodeURIComponent(r.getAttribute("data-n"));sel=sel==n?null:n;render()}})}
+ function detail(a){var P=K.param,h='<div class="hint"><b>'+e(a.n)+'</b>: Ø Gewinn '+(a.sg==null?"-":usd(a.sg))+' · Ø Verlust '+(a.sv==null?"-":usd(a.sv))+' · größter Verlust '+(a.gv?usd(a.gv):"-")+' · Zeitausstiege '+a.zt+' · übersprungen: '+(Object.keys(a.sk).filter(function(k){return a.sk[k]}).map(function(k){return k+" "+a.sk[k]}).join(", ")||"nichts")+'</div>';
+  if(a.off)h+='<div class="hint">Offene Position: '+(a.off.richtung=="LONG"?"Long":"Short")+' seit '+zt(a.off.t)+', Einstieg '+fm(a.off.einstieg,1)+', Stop '+fm(a.off.stop,1)+', Ziel '+fm(a.off.ziel,1)+', Kurs '+fm(a.off.kurs,1)+', Einsatz '+usd(a.off.position)+', aktuell <span class="'+cl(a.off.pnl)+'">'+sg(a.off.pnl,"$")+'</span> (nach Eröffnungsgebühr).</div>';
+  if(!a.t.length)return h+'<div class="mut">Noch kein beendeter Trade.</div>';
+  h+='<div class="tl" style="max-height:340px;overflow:auto"><table><thead><tr><th>Einstieg</th><th>Richtung</th><th>Einstiegskurs</th><th>Ausstiegskurs</th><th>Grund</th><th>Einsatz</th><th>Gewinn/Verlust</th><th>Gebühr</th><th>% vom Konto</th><th>Guthaben danach</th></tr></thead><tbody>';
+  a.t.slice().reverse().forEach(function(x){h+='<tr><td>'+zt(x[0])+'</td><td><span class="'+(x[1]>0?"dir-l":"dir-s")+'">'+(x[1]>0?"Long":"Short")+'</span></td><td>'+fm(x[2],1)+'</td><td>'+fm(x[3],1)+'</td><td>'+GR[x[8]]+'</td><td>'+usd(x[5])+'</td><td class="'+cl(x[6])+'">'+sg(x[6],"$")+'</td><td>'+usd(x[7])+'</td><td class="'+cl(x[10])+'">'+sg(x[10])+' %</td><td>'+usd(x[9])+'</td></tr>'});
+  return h+'</tbody></table></div>'}
+ render();box.open=!!fo("kon",1)})();
 </script>
 <script>
 (function(){var it=document.getElementById("intro"),h=document.documentElement;if(!it)return;
@@ -1244,7 +1289,7 @@ def okx_funding():
 
 
 
-def webseite(alle, ticks, zeiten, k, tage, ausstiege=None, lernen=None):
+def webseite(alle, ticks, zeiten, k, tage, ausstiege=None, lernen=None, konten=None):
     """Schreibt Strategie-Dashboard.html (eine einzige Datei, funktioniert offline) und eine Obsidian-Note dazu."""
     regeln = []
     for name, trades in alle:
@@ -1261,6 +1306,8 @@ def webseite(alle, ticks, zeiten, k, tage, ausstiege=None, lernen=None):
              "kerzen": [[int(x[0]) - KERZE, round(x[1], 1), round(x[2], 1), round(x[3], 1), round(x[4], 1)] for x in k], "regeln": regeln}
     daten["stop_atr"] = STOP_ATR; daten["ziel_atr"] = ZIEL_ATR
     daten["lernen"] = lernen
+    daten["konten"] = konten
+    daten["reset"] = RESET_TS
     daten["termine"] = termine(); daten["funding"] = okx_funding()
     daten["ausstiege"] = [[n, st, zi, s["n"], round(s["quote"], 1) if s.get("quote") is not None else None,
                            round(s["erwartung"], 3) if s.get("erwartung") is not None else None] for n, st, zi, s in (ausstiege or [])]
@@ -1275,16 +1322,16 @@ def webseite(alle, ticks, zeiten, k, tage, ausstiege=None, lernen=None):
     (ordner / "Strategie-Dashboard.md").write_text("\n".join(note), encoding="utf-8")
 
 
-def lerne_alle(k, ticks, zeiten, d, tage):
+def lerne_alle(k, ticks, zeiten, d, tage, start=60):
     """Fehler-Analyse und Lernen fuer jede Regel (siehe lernen_fehler.py). Eine kaputte Regel stoppt die anderen nicht."""
     try:
         import lernen_fehler as LF
     except Exception as e:
-        print("Lernen nicht verfuegbar:", e); return None
+        print("Lernen nicht verfuegbar:", e); return None, []
     erg = []
     for name, regel in STRATEGIEN:
         try:
-            erg.append(LF.lerne(name, regel, d, k, ticks, zeiten, teste, E, L.ausgang, L.FEE_PCT, STOP_ATR, ZIEL_ATR))
+            erg.append(LF.lerne(name, regel, d, k, ticks, zeiten, teste, E, L.ausgang, L.FEE_PCT, STOP_ATR, ZIEL_ATR, start=start))
         except Exception as e:
             print("Lernen uebersprungen: %s (%s)" % (name, e))
     rows, mit, besser = [], 0, 0
@@ -1314,7 +1361,7 @@ def lerne_alle(k, ticks, zeiten, d, tage):
         lern_notiz(rows, fazit, tage)
     except Exception as e:
         print("Lern-Protokoll nicht geschrieben:", e)
-    return out
+    return out, erg
 
 
 def lern_notiz(rows, fazit, tage):
@@ -1350,35 +1397,106 @@ def lern_notiz(rows, fazit, tage):
     (ordner / "Lern-Protokoll.md").write_text("\n".join(z), encoding="utf-8")
 
 
+def konten_alle(alle, lern_erg, ticks, zeiten):
+    """Ein Papier-Konto (1.000 USDT) je Bot, einmal mit Original-Regel und einmal mit Lernen aus Fehlern."""
+    def kompakt(name, r):
+        return dict(n=name, g=r["guthaben"], p=r["pnl"], pc=r["pct"], nt=r["n"], w=r["gewonnen"], l=r["verloren"], tr=r["treffer"],
+                    pf=r["pf"], pfi=r["pf_unendlich"], dd=r["dd"], geb=r["gebuehren"], sg=r["schnitt_g"], sv=r["schnitt_v"],
+                    gv=r["groesster_verlust"], zt=sum(1 for x in r["trades"] if x[8] == 2), off=r["offen"], sk=r["uebersprungen"],
+                    k=K.kurve_klein(r["kurve"] + ([[int(ticks[-1][0]), r["guthaben"]]] if r["offen"] else [])), t=r["trades"][-60:])
+    orig, lern = [], []
+    for name, trades in alle:
+        try:
+            orig.append(kompakt(name, K.simuliere(trades, ticks, zeiten, RESET_TS)))
+        except Exception as e:
+            print("Konto uebersprungen: %s (%s)" % (name, e))
+    for r in lern_erg:
+        try:
+            lern.append(kompakt(r["name"], K.simuliere(r["lern"], ticks, zeiten, RESET_TS)))
+        except Exception as e:
+            print("Lern-Konto uebersprungen: %s (%s)" % (r["name"], e))
+    param = dict(risiko=K.RISIKO_PCT, einsatz=K.MAX_EINSATZ_PCT, gebuehr=K.GEBUEHR_SEITE_PCT, tagesverlust=K.TAGESVERLUST_PCT,
+                 maxtrades=K.MAX_TRADES_TAG, stunden=K.MAX_STUNDEN, minpos=K.MIN_POSITION)
+    return dict(reset=RESET_TS, start=K.START_KAPITAL, param=param, orig=orig, lern=lern)
+
+
+def konten_notiz(konten):
+    """Obsidian-Notiz Bot-Konten (wird bei jedem Lauf neu geschrieben)."""
+    ordner = L.VAULT / "Lernen" / "Auswertung"; ordner.mkdir(parents=True, exist_ok=True)
+    P, st = konten["param"], konten["start"]
+    jetzt = datetime.now(L.TZ).strftime("%d.%m.%Y %H:%M")
+    z = ["---", "tags: [lernen, strategie-labor, konten]", "datum: %s" % datetime.now(L.TZ).strftime("%Y-%m-%d"), "---",
+         "# Bot-Konten (jeder Bot mit 1.000 $)", "",
+         "Teil von [[00 Start hier]] - [[Strategie-Vergleich]] - [[Strategie-Dashboard-Online]] - [[Lernen aus Fehlern]]", "",
+         "Paper Trading mit Spielgeld, keine Anlageberatung. Stand %s. Alles zaehlt ab dem **Reset am %s**." %
+         (jetzt, datetime.fromtimestamp(konten["reset"], L.TZ).strftime("%d.%m.%Y %H:%M")), "",
+         "## Regeln der Konten (wie bei einem echten Bot)", "",
+         "- **Start:** %.0f USDT je Bot. Gewinne und Verluste werden in USDT berechnet, das Guthaben waechst oder schrumpft (Zinseszins)." % st,
+         "- **Maximaler Verlust pro Trade:** %.1f %% des aktuellen Guthabens bei Stop (am Start %.2f USDT). Die Positionsgroesse wird daraus berechnet: Groesse = erlaubter Verlust / Abstand zum Stop." % (P["risiko"], st * P["risiko"] / 100.0),
+         "- **Maximaler Einsatz:** hoechstens %.0f %% des Guthabens als Positionswert, kein Hebel. Ist das Limit kleiner als die Risiko-Groesse, gilt das Limit (der echte Verlust ist dann kleiner)." % P["einsatz"],
+         "- **Gebuehr:** %.2f %% je Seite (Annahme, bitte mit echten OKX-Gebuehren abgleichen). Ausstieg zum echten Kurs, kann schlechter als der Stop sein." % P["gebuehr"],
+         "- **Schutz:** nur eine Position je Bot, nach %.0f %% Tagesverlust keine neuen Trades an dem Tag, hoechstens %d Trades pro Tag, Zeitausstieg nach %d Std, Positionen unter %.0f USDT werden nicht eroeffnet. Funding wird nicht beruecksichtigt." % (P["tagesverlust"], P["maxtrades"], P["stunden"], P["minpos"]),
+         "- **Regel bleibt Regel:** Jeder Bot nimmt nur die Signale seiner eigenen Regel. Das Lernen kann Signale nur streichen.",
+         "- Die Einstellungen stehen oben in `bot/konten.py` und lassen sich dort aendern. Eine Aenderung gilt rueckwirkend fuer alle Konten, weil alles bei jedem Lauf neu berechnet wird.", ""]
+    for titel, key in (("Original-Regeln", "orig"), ("Mit Lernen aus Fehlern", "lern")):
+        A = sorted(konten[key], key=lambda a: -a["g"])
+        plus = sum(1 for a in A if a["nt"] and a["p"] > 0); minus = sum(1 for a in A if a["nt"] and a["p"] < 0); leer = sum(1 for a in A if not a["nt"])
+        z += ["## %s" % titel, "",
+              "%d Bots: **%d im Plus**, **%d im Minus**, %d ohne Trade. Summe der Guthaben **%.2f** von %.2f USDT. Gebuehren gesamt %.2f USDT." %
+              (len(A), plus, minus, leer, sum(a["g"] for a in A), st * len(A), sum(a["geb"] for a in A)), "",
+              "| # | Bot | Guthaben | Gewinn/Verlust | % | Trades (Gew./Verl.) | Treffer | Profitfaktor | Max. Rueckgang | Gebuehren | Offen |",
+              "|---|---|---|---|---|---|---|---|---|---|---|"]
+        for i, a in enumerate(A, 1):
+            z.append("| %d | %s | %.2f | %+.2f | %+.2f %% | %d (%d / %d) | %s | %s | %s | %.2f | %s |" % (
+                i, a["n"], a["g"], a["p"], a["pc"], a["nt"], a["w"], a["l"],
+                "-" if a["tr"] is None else "%.0f %%" % a["tr"], "inf" if a["pfi"] else "-" if a["pf"] is None else "%.2f" % a["pf"],
+                "-" if not a["nt"] else "%.1f %%" % a["dd"], a["geb"], "ja" if a["off"] else "-"))
+        z.append("")
+    z += ["## Wichtig beim Lesen", "",
+          "- Am Anfang haben die Bots nur wenige Trades. Unter 30 Trades sind Gewinn und Verlust Zufall, ab etwa 100 Trades wird es aussagekraeftig.",
+          "- Bei 53 Bots liegt immer einer vorne, auch bei reinem Zufall. Die Zufalls-Kontrollgruppe zeigt, wie das aussieht.",
+          "- Ein Bot im Plus nach wenigen Tagen ist kein Beweis. Erst wiederholt ueber Wochen und in verschiedenen Marktphasen.",
+          "- Einzelne Trades jedes Bots stehen im Online-Dashboard (Klick auf die Zeile).", ""]
+    (ordner / "Bot-Konten.md").write_text("\n".join(z), encoding="utf-8")
+
+
 def main():
-    ticks = L.lade_ticks()
+    n_tage = max(7, int((time.time() - RESET_TS) / 86400.0) + 4)       # Einschwingzeit der Indikatoren vor dem Reset
+    ticks = L.lade_ticks(n_tage)
     if len(ticks) < 24 * 60:
         print("Zu wenig Kurse (%d)." % len(ticks)); return
     zeiten = [t for t, _ in ticks]
     k = kerzen(ticks)
     d = vorbereiten(k)
+    ST = max(60, next((i for i, x in enumerate(k) if x[0] >= RESET_TS), len(k)))     # erste Kerze nach dem Reset
     alle = []
     ns = L.lade_wachter()
     for mind in (1.0, 4.0):
-        alle.append(("Waechter aktuell (Mindestgewinn %.0f %%)" % mind, L.backtest(ns, ticks, mind)))
+        alle.append(("Waechter aktuell (Mindestgewinn %.0f %%)" % mind, [x for x in L.backtest(ns, ticks, mind) if x["t"] >= RESET_TS]))
     for name, regel in STRATEGIEN:
         try:
-            alle.append((name, teste(k, ticks, zeiten, regel, d=d)))
+            alle.append((name, teste(k, ticks, zeiten, regel, start=ST, d=d)))
         except Exception as e:                       # eine kaputte Regel darf die anderen nicht stoppen
             print("Regel uebersprungen: %s (%s)" % (name, e))
     zeilen = [(n, L.statistik(t)) for n, t in alle]
     ausstiege = []
     for name, regel in AUSSTIEG_REGELN:
         for st, zi in AUSSTIEGE:
-            ausstiege.append((name, st, zi, L.statistik(teste(k, ticks, zeiten, regel, stop_atr=st, ziel_atr=zi, d=d))))
-    tage = (zeiten[-1] - zeiten[0]) / 86400.0
-    lernen_dash = lerne_alle(k, ticks, zeiten, d, tage)
+            ausstiege.append((name, st, zi, L.statistik(teste(k, ticks, zeiten, regel, start=ST, stop_atr=st, ziel_atr=zi, d=d))))
+    tage = max(0.0, (zeiten[-1] - RESET_TS) / 86400.0)
+    lernen_dash, lern_erg = lerne_alle(k, ticks, zeiten, d, tage, start=ST)
+    konten = None
+    try:
+        konten = konten_alle(alle, lern_erg, ticks, zeiten)
+        konten_notiz(konten)
+    except Exception as e:
+        print("Konten nicht berechnet:", e)
     schreiben(zeilen, ausstiege, tage, len(k))
     try:
-        webseite(alle, ticks, zeiten, k, tage, ausstiege, lernen_dash)
+        webseite(alle, ticks, zeiten, k, tage, ausstiege, lernen_dash, konten)
     except Exception as e:
         print("Dashboard nicht geschrieben: %s" % e)
-    print("Strategie-Vergleich + Dashboard geschrieben (%d Regeln, %d Ausstiegs-Tests, %d Kerzen)." % (len(zeilen), len(ausstiege), len(k)))
+    print("Strategie-Vergleich + Dashboard geschrieben (%d Regeln, %d Ausstiegs-Tests, %d Kerzen, Reset %s)." % (len(zeilen), len(ausstiege), len(k), RESET_ISO))
 
 
 if __name__ == "__main__":

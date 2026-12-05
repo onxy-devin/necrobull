@@ -98,10 +98,10 @@ def diagnose(x, best_pct, schlecht_pct, ziel_pct):
     return "normaler Verlust"
 
 
-def lerne(name, regel, d, k, ticks, zeiten, teste, E, ausgang, fee, stop_atr, ziel_atr):
+def lerne(name, regel, d, k, ticks, zeiten, teste, E, ausgang, fee, stop_atr, ziel_atr, start=60):
     """Fuehrt fuer eine Strategie Fehler-Analyse und Walk-forward-Lernen aus.
     teste(...) und ausgang(...) kommen aus dem Labor. Gibt ein Dict fuer Dashboard und Obsidian zurueck."""
-    basis = teste(k, ticks, zeiten, regel, d=d)
+    basis = teste(k, ticks, zeiten, regel, d=d, start=start)
     pos = {t: i for i, t in enumerate(d["t"])}
     hist, ends = [], []
     for x in basis:
@@ -132,7 +132,7 @@ def lerne(name, regel, d, k, ticks, zeiten, teste, E, ausgang, fee, stop_atr, zi
                 return None                   # nur streichen, nie etwas hinzufuegen oder aendern
         return r
 
-    lern_trades = teste(k, ticks, zeiten, gelernt, d=d)
+    lern_trades = teste(k, ticks, zeiten, gelernt, d=d, start=start)
     # Fehler-Analyse der Stop-Trades
     arten, beispiele = {}, []
     for x in fertig:
