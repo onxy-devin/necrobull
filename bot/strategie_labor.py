@@ -919,6 +919,8 @@ header::after{background:linear-gradient(90deg,#25c9d300,#25c9d3cc,#8eeaf0aa,#25
 .chip.k{color:#8eeaf0;background:#25c9d314;border:1px solid #25c9d366}
 .chip.b{color:#25c9d3;background:#25c9d324;border:1px solid #25c9d3aa}
 .vb.v0,.vb.v1{border-color:#25c9d3;color:#8eeaf0;background:#25c9d312}
+
+.rkf{align-items:flex-start}.rkf label{flex:1 1 130px;min-width:110px}.rkf input{width:100%;box-sizing:border-box;font-size:15px;padding:7px 10px}.rkf input.bad{border-color:var(--loss,#ff5468)}.rkf small{display:none;color:var(--loss,#ff5468);font-size:11px;line-height:1.3}.rkt td .mut{font-size:11px}
 </style></head><body>
 <script>(function(){var h=document.documentElement,s=0;try{s=sessionStorage.getItem("intro")}catch(e){}if(s||(window.matchMedia&&matchMedia("(prefers-reduced-motion:reduce)").matches))h.className+=" ni";else h.className+=" iv"})()</script>
 <div id="intro"><div id="ibg"></div></div>
@@ -998,16 +1000,26 @@ var ALL=(function(){var s=0,n=0;D.regeln.forEach(function(r){r.trades.forEach(fu
 var DQ=(function(){var C=D.kerzen,gaps=0,miss=0;for(var i=1;i<C.length;i++){var d=C[i][0]-C[i-1][0];if(d>910){gaps++;miss+=Math.round(d/900)-1}}var lastEnd=C[C.length-1][0]+900,ref=D.ts||Date.now()/1000;return {gaps:gaps,miss:miss,n:C.length,age:Math.round((ref-lastEnd)/60),last:C[C.length-1][0]}})();
 function lsGet(k,d){try{var v=localStorage.getItem("dash_"+k);return v==null||v===""?d:+v}catch(e){return d}}
 function lsSet(k,v){try{localStorage.setItem("dash_"+k,String(v))}catch(e){}}
-function riskBox(){return '<div class="rkf"><label>Kapital (USDT) <input type="number" id="kap" min="1" step="100" value="'+lsGet("kap",1000)+'"></label><label>Risiko pro Trade (%) <input type="number" id="rk" min="0.1" max="10" step="0.1" value="'+lsGet("rk",1)+'"></label><label>Hebel (x) <input type="number" id="hb" min="1" max="125" step="1" value="'+lsGet("hb",5)+'"></label></div><div id="riskOut"></div>'}
-function riskOut(t,s){var el=$("#riskOut");if(!el)return;var kap=Math.max(1,lsGet("kap",1000)),rk=Math.max(0.05,lsGet("rk",1)),hb=Math.max(1,Math.min(125,lsGet("hb",5))),r1=kap*rk/100,sp=0,sn=0,mx=0,over=0;
- t.forEach(function(x){if(x[6]){var d=Math.abs(x[5]-x[6])/x[5]*100;sp+=d;sn++;if(d>mx)mx=d}});sp=sn?sp/sn:null;var liq=100/hb;t.forEach(function(x){if(x[6]&&Math.abs(x[5]-x[6])/x[5]*100>=liq)over++});
- var u=function(v){return (v>0?"+":"")+v.toFixed(1).replace(".",",")+" USDT"},pc=function(v){return " ("+(v>0?"+":"")+(v/kap*100).toFixed(1).replace(".",",")+" % vom Kapital)"},f1=function(v){return v.toFixed(1).replace(".",",")};
- var h='<table class="rkt"><tbody><tr><td>Dein Einsatz pro Trade</td><td><b>'+r1.toFixed(2).replace(".",",")+' USDT</b></td></tr>';
+function pn(v,d){var x=parseFloat(String(v==null?"":v).replace(/\s/g,"").replace(",","."));return isFinite(x)?x:d}
+function rkVal(id,def,lo,hi){var raw=lsGetS(id,def),x=pn(raw,NaN);return {raw:raw,x:x,ok:isFinite(x)&&x>=lo&&x<=hi,v:Math.min(hi,Math.max(lo,isFinite(x)?x:def))}}
+function lsGetS(k,d){try{var v=localStorage.getItem("dash_"+k);return v==null?String(d):v}catch(e){return String(d)}}
+function riskBox(){var fm=function(v){return String(v).replace(".",",")};return '<div class="rkf"><label>Kapital (USDT)<input type="text" inputmode="decimal" autocomplete="off" id="kap" value="'+fm(lsGetS("kap",1000))+'"><small id="kapE"></small></label><label>Risiko pro Trade (%)<input type="text" inputmode="decimal" autocomplete="off" id="rk" value="'+fm(lsGetS("rk",1))+'"><small id="rkE"></small></label><label>Hebel (x)<input type="text" inputmode="decimal" autocomplete="off" id="hb" value="'+fm(lsGetS("hb",5))+'"><small id="hbE"></small></label></div><div id="riskOut"></div>'}
+function riskOut(t,s){var el=$("#riskOut");if(!el)return;var K=rkVal("kap",1000,1,1e9),R=rkVal("rk",1,0.1,10),H=rkVal("hb",5,1,125);
+ var er=function(id,o,txt){var e=$("#"+id+"E");if(e){e.textContent=o.ok?"":txt;e.style.display=o.ok?"none":"block"}var i=$("#"+id);if(i)i.classList.toggle("bad",!o.ok)};
+ er("kap",K,"Bitte eine Zahl ab 1 eingeben.");er("rk",R,"Erlaubt: 0,1 bis 10.");er("hb",H,"Erlaubt: 1 bis 125.");
+ var kap=K.v,rk=R.v,hb=H.v,r1=kap*rk/100,sp=0,sn=0,over=0;
+ t.forEach(function(x){if(x[6]){sp+=Math.abs(x[5]-x[6])/x[5]*100;sn++}});sp=sn?sp/sn:null;var liq=100/hb;t.forEach(function(x){if(x[6]&&Math.abs(x[5]-x[6])/x[5]*100>=liq)over++});
+ var u=function(v){return (v>0?"+":"")+v.toFixed(1).replace(".",",")+" USDT"},pc=function(v){return " ("+(v>0?"+":"")+(v/kap*100).toFixed(1).replace(".",",")+" % vom Kapital)"},f1=function(v){return v.toFixed(1).replace(".",",")},ts=function(v){return Math.round(v).toLocaleString("de-DE")};
+ var h='<table class="rkt"><tbody><tr><td>Dein Einsatz pro Trade (Verlust, wenn der Stop greift)</td><td><b>'+r1.toFixed(2).replace(".",",")+' USDT</b></td></tr>';
  if(s.n){h+='<tr><td>Ergebnis aller bisherigen Trades</td><td class="'+cls(s.sum)+'"><b>'+u(s.sum*r1)+'</b>'+pc(s.sum*r1)+'</td></tr><tr><td>Größter Rückgang unterwegs</td><td class="neg"><b>'+u(s.dd*r1)+'</b>'+pc(s.dd*r1)+'</td></tr>'}
- if(sp){var pos=r1/(sp/100),mg=pos/hb,lev=pos/kap,F=fr(),fd="";if(F&&s.n){var rate=F.a30!=null?F.a30:F.r,fsum=0;t.forEach(function(x){if(x[2]!=2)fsum+=-x[1]*pos*rate*x[3]/(F.ih*60)});fd='<tr><td>Funding auf die bisherigen Trades (geschätzt)</td><td class="'+cls(fsum)+'"><b>'+u(fsum)+'</b></td></tr><tr><td>Ergebnis nach Funding</td><td class="'+cls(s.sum*r1+fsum)+'"><b>'+u(s.sum*r1+fsum)+'</b>'+pc(s.sum*r1+fsum)+'</td></tr>'}h+='<tr><td>Positionsgröße pro Trade</td><td><b>'+Math.round(pos).toLocaleString("de-DE")+' USDT</b></td></tr>'+
-  '<tr><td>Gebundenes Kapital bei '+hb+'-fachem Hebel</td><td class="'+(mg>kap?"neg":"")+'"><b>'+Math.round(mg).toLocaleString("de-DE")+' USDT</b>'+(mg>kap?'<br><span class="neg">Reicht nicht. Mehr Hebel oder weniger Risiko.</span>':'')+'</td></tr>'+
-  '<tr><td>Liquidation ungefähr bei</td><td><b>'+f1(liq)+' % Gegenbewegung</b>'+(over?'<br><span class="neg">Bei '+over+' von '+sn+' Trades liegt der Stop dahinter.</span>':'')+'</td></tr>'+fd}
- el.innerHTML=h+'</tbody></table><div class="hint" style="margin:6px 0 0">Rechenbeispiel zu Paper-Trading, keine Anlageberatung. Der Hebel ändert nicht das Ergebnis, nur das gebundene Kapital und die Liquidation (grob gerechnet). Funding: Ø-Satz der letzten 30 Tage, grob auf die Haltedauer verteilt.</div>'}
+ if(sp){var pos=r1/(sp/100),mg=pos/hb,lev=pos/kap,need=Math.ceil(lev*10)/10,F=fr(),fd="";
+  if(F&&s.n){var rate=F.a30!=null?F.a30:F.r,fsum=0;t.forEach(function(x){if(x[2]!=2)fsum+=-x[1]*pos*rate*x[3]/(F.ih*60)});fd='<tr><td>Funding auf die bisherigen Trades (geschätzt)</td><td class="'+cls(fsum)+'"><b>'+u(fsum)+'</b></td></tr><tr><td>Ergebnis nach Funding</td><td class="'+cls(s.sum*r1+fsum)+'"><b>'+u(s.sum*r1+fsum)+'</b>'+pc(s.sum*r1+fsum)+'</td></tr>'}
+  h+='<tr><td>Durchschnittlicher Abstand zum Stop</td><td><b>'+f1(sp)+' % Kursbewegung</b></td></tr><tr><td>Positionsgröße pro Trade</td><td><b>'+ts(pos)+' USDT</b></td></tr>'+
+  '<tr><td>Mindestens nötiger Hebel</td><td><b>'+(need<=1?"kein Hebel nötig":f1(need)+"x")+'</b></td></tr>'+
+  '<tr><td>Gebundenes Kapital bei '+f1(hb)+'-fachem Hebel</td><td class="'+(mg>kap?"neg":"")+'"><b>'+ts(mg)+' USDT</b>'+(mg>kap?'<br><span class="neg">Dein Kapital reicht nicht. Nimm mindestens '+f1(need)+'x Hebel oder weniger Risiko.</span>':'<br><span class="mut">Das sind '+f1(mg/kap*100)+' % deines Kapitals.</span>')+'</td></tr>'+
+  '<tr><td>Liquidation ungefähr bei</td><td><b>'+f1(liq)+' % Gegenbewegung</b>'+(over?'<br><span class="neg">Bei '+over+' von '+sn+' Trades liegt der Stop dahinter. Der Stop würde nicht mehr greifen.</span>':'<br><span class="mut">Alle Stops liegen davor.</span>')+'</td></tr>'+fd}
+ else h+='<tr><td colspan="2" class="mut">Für diese Strategie gibt es noch keinen Trade mit Stop. Positionsgröße und Hebel lassen sich erst danach rechnen.</td></tr>';
+ el.innerHTML=h+'</tbody></table><div class="hint" style="margin:6px 0 0">Rechenbeispiel zu Paper-Trading, keine Anlageberatung. Der Hebel ändert nicht den Gewinn in Prozent, sondern nur, wie viel Kapital gebunden ist und wo die Liquidation liegt (grob gerechnet). Funding: Ø-Satz der letzten 30 Tage, grob auf die Haltedauer verteilt.</div>'}
 function fr(){var f=D.funding;if(!f||f.rate==null)return null;var h=(f.hist||[]).slice().sort(function(a,b){return a[0]-b[0]}),ih=f.ih||8,avg=function(n){var z=h.slice(-n);return z.length?z.reduce(function(a,x){return a+x[1]},0)/z.length:null};return {r:f.rate,ih:ih,next:f.next,h:h,a7:avg(Math.round(7*24/ih)),a30:avg(Math.round(30*24/ih))}}
 function pct4(v){return v==null?"-":(v>0?"+":"")+(v*100).toFixed(4).replace(".",",")+" %"}
 function cdTxt(s){if(s<=-3600)return "vorbei";if(s<=0)return "läuft gerade";var d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);return "in "+(d?d+" Tg "+h+" Std":h?h+" Std "+m+" Min":m+" Min")}
@@ -1112,7 +1124,7 @@ function renderDet(){var el=$("#det");var o=(window._rows||[]).filter(function(x
  for(var i=t.length-1;i>=0;i--){var x=t[i],pc=pctOf(x);h+='<tr class="tr'+(st.hl===i?" hl":"")+'" data-i="'+i+'"><td class="mut">'+(i+1)+'</td><td>'+fmt(x[0])+'</td><td class="'+(x[1]==1?"dir-l":"dir-s")+'">'+(x[1]==1?"Long":"Short")+'</td><td>'+x[5]+'</td><td>'+(x[6]||"-")+'</td><td>'+(x[7]||"-")+'</td><td>'+(x[2]==2?"-":fmt(x[0]+x[3]*60))+'</td><td><span class="res '+(x[2]==1?"w":x[2]==0?"l":"o")+'">'+(x[2]==1?"Gewonnen":x[2]==0?"Verloren":"läuft")+'</span></td><td class="'+cls(x[4])+'">'+(x[4]==null?"-":num(x[4])+" %")+'</td><td class="'+cls(pc)+'">'+(pc==null?"-":num(pc)+" %")+'</td><td>'+dur(x[3])+'</td></tr>'}
  h+='</tbody></table></div></details>';
  el.innerHTML=h;
- var kp=$("#kap"),rp=$("#rk"),hp=$("#hb");if(kp&&rp&&hp){kp.oninput=rp.oninput=hp.oninput=function(){lsSet("kap",kp.value);lsSet("rk",rp.value);lsSet("hb",hp.value);riskOut(t,s)};riskOut(t,s)}
+ var kp=$("#kap"),rp=$("#rk"),hp=$("#hb");if(kp&&rp&&hp){kp.oninput=rp.oninput=hp.oninput=function(){lsSet("kap",kp.value.trim());lsSet("rk",rp.value.trim());lsSet("hb",hp.value.trim());riskOut(t,s)};riskOut(t,s)}
  Array.prototype.forEach.call(el.querySelectorAll("#segR button"),function(b){b.onclick=function(){st.range=+b.dataset.v;renderDet()}});
  Array.prototype.forEach.call(el.querySelectorAll(".mk"),function(m){var x=t[+m.dataset.i];var txt=function(){return "<b>"+(x[1]==1?"Long":"Short")+"</b> Einstieg "+fmt(x[0])+"<br>Kurs "+x[5]+(x[6]?"<br>Stop "+x[6]+" / Ziel "+x[7]:"")+"<br>"+(x[2]==1?"Gewonnen, Ausstieg "+fmt(x[0]+x[3]*60):x[2]==0?"Verloren, Ausstieg "+fmt(x[0]+x[3]*60):"noch offen")+(x[4]!=null?"<br>Ergebnis "+num(x[4])+" %":"")};
   m.onmousemove=function(e){tip(e,txt())};m.onmouseleave=function(e){tip(e,null)}});
