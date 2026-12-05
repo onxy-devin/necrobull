@@ -699,7 +699,20 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
 #tip{background:#0b0b0b;border-color:#e6c06a}
 #nw .nwb{background:#0b0b0b;border:1px solid #e6c06a}
 details.mini summary{color:#bdbdbd}
+
+/* v28: Start-Animation: Logo gross, zoomt raus bis oben rechts */
+#intro{position:fixed;inset:0;z-index:1000;cursor:pointer;animation:introOut .01s 7s forwards}
+@keyframes introOut{to{visibility:hidden;pointer-events:none}}
+#ibg{position:absolute;inset:0;background:radial-gradient(60% 50% at 50% 50%,#14122a 0%,#050505 60%,#000 100%)}
+#il{position:fixed!important;right:auto!important;margin:0!important;animation:none!important;opacity:0;transform-origin:0 0;will-change:transform,opacity;white-space:nowrap}
+#il2{position:fixed;height:2px;border-radius:1px;background:linear-gradient(90deg,#5b8cff00,#5b8cff,#9b7bff,#e6c06a,#e6c06a00);opacity:0}
+.ni #intro{display:none}
+.iv h1.wm{animation:none;opacity:0}.id h1.wm{animation:none;opacity:1}
+@media (prefers-reduced-motion:reduce){#intro{display:none}.iv h1.wm{opacity:1}}
 </style></head><body>
+<script>(function(){var h=document.documentElement,s=0;try{s=sessionStorage.getItem("intro")}catch(e){}if(s||(window.matchMedia&&matchMedia("(prefers-reduced-motion:reduce)").matches))h.className+=" ni";else h.className+=" iv"})()</script>
+<div id="intro"><div id="ibg"></div></div>
+
 <header><h1 class="wm" aria-label="NecroBull">Necr<span class="o"></span>Bull</h1><div class="sub" id="meta"></div></header>
 <div class="warn">Paper-Trading: simulierte Trades auf gespeicherten Kursen. Kein echtes Geld, keine Anlageberatung. Bei vielen getesteten Regeln sieht immer eine durch Zufall gut aus.</div>
 <details class="warn" id="help"><summary>So liest du diese Seite</summary><ul>
@@ -911,7 +924,31 @@ function saveSt(){try{sessionStorage.setItem("dash",JSON.stringify({sel:st.sel,r
 function checkNew(){fetch(location.href.split("#")[0],{cache:"no-store"}).then(function(r){return r.text()}).then(function(tx){var m=tx.match(/"ts":(\d+)/);if(m&&D.ts&&+m[1]>D.ts){saveSt();location.reload()}}).catch(function(){})}
 if(location.protocol=="file:"||location.protocol=="app:"){setInterval(function(){saveSt();location.reload()},300000)}else{setInterval(checkNew,60000);setInterval(function(){saveSt();location.reload()},1800000)}
 newSince();
-</script></body></html>
+</script>
+<script>
+(function(){var it=document.getElementById("intro"),h=document.documentElement;if(!it)return;
+ function fin(){if(it.parentNode)it.parentNode.removeChild(it);h.className=h.className.replace(/\biv\b/,"id")}
+ if(/\bni\b/.test(h.className)){fin();return}
+ try{sessionStorage.setItem("intro","1")}catch(e){}
+ try{
+  var real=document.querySelector("h1.wm"),R=real.getBoundingClientRect(),W=innerWidth,H=innerHeight;
+  var cl=real.cloneNode(true);cl.id="il";cl.removeAttribute("aria-label");cl.setAttribute("aria-hidden","true");
+  cl.style.left=R.left+"px";cl.style.top=R.top+"px";it.appendChild(cl);
+  var s=Math.min(W*0.6/R.width,7),tx=(W-R.width*s)/2-R.left,ty=(H-R.height*s)/2-R.top,S="translate("+tx+"px,"+ty+"px) scale("+s+")";
+  var ln=document.createElement("div");ln.id="il2";ln.style.width=R.width*s+"px";ln.style.left=(W-R.width*s)/2+"px";ln.style.top=(ty+R.top+R.height*s+22)+"px";it.appendChild(ln);
+  var D=3400,anims=[];
+  anims.push(cl.animate([{transform:S,opacity:0,offset:0},{transform:S,opacity:1,offset:.2},{transform:S,opacity:1,offset:.42,easing:"cubic-bezier(.7,0,.18,1)"},{transform:"translate(0px,0px) scale(1)",opacity:1,offset:1}],{duration:D,fill:"forwards"}));
+  anims.push(ln.animate([{opacity:0,offset:0},{opacity:1,offset:.28},{opacity:1,offset:.42},{opacity:0,offset:.56},{opacity:0,offset:1}],{duration:D,fill:"forwards"}));
+  anims.push(document.getElementById("ibg").animate([{opacity:1,offset:0},{opacity:1,offset:.5},{opacity:0,offset:1}],{duration:D,fill:"forwards",easing:"ease-in"}));
+  var done=false;function end(){if(done)return;done=true;fin()}
+  anims[0].onfinish=end;
+  function skip(){anims.forEach(function(a){try{a.finish()}catch(e){}});end()}
+  it.addEventListener("pointerdown",skip);document.addEventListener("keydown",skip,{once:true});
+  setTimeout(end,D+1500);
+ }catch(e){fin()}
+})();
+</script>
+</body></html>
 
 """
 
