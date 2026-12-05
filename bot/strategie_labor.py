@@ -265,99 +265,6 @@ def nur(regel, richtung):
     return f
 
 
-
-# ---------------------------------------------------------------- Neue Regeln (Recherche Dez 2026: Turtle, Keltner, ADX/EMA-Trend, Zeitreihen-Momentum, Kontrollgruppe)
-def _adx(d, n=14):
-    if "adx" in d:
-        return d["adx"]
-    h, l, c = d["h"], d["l"], d["c"]
-    m = len(c); out = [0.0] * m
-    if m <= 2 * n:
-        d["adx"] = out; return out
-    pdm, mdm, tr = [0.0] * m, [0.0] * m, [0.0] * m
-    for i in range(1, m):
-        up, dn = h[i] - h[i - 1], l[i - 1] - l[i]
-        pdm[i] = up if up > dn and up > 0 else 0.0
-        mdm[i] = dn if dn > up and dn > 0 else 0.0
-        tr[i] = max(h[i] - l[i], abs(h[i] - c[i - 1]), abs(l[i] - c[i - 1]))
-    sp, sm, st = sum(pdm[1:n + 1]), sum(mdm[1:n + 1]), sum(tr[1:n + 1])
-    dx = [0.0] * m
-    for i in range(n + 1, m):
-        sp = sp - sp / n + pdm[i]; sm = sm - sm / n + mdm[i]; st = st - st / n + tr[i]
-        pi, mi = (100 * sp / st, 100 * sm / st) if st else (0, 0)
-        dx[i] = 100 * abs(pi - mi) / (pi + mi) if pi + mi else 0.0
-    a = sum(dx[n + 1:2 * n + 1]) / n
-    for i in range(2 * n, m):
-        a = (a * (n - 1) + dx[i]) / n if i > 2 * n else a
-        out[i] = a
-    d["adx"] = out
-    return out
-
-
-def turtle_filter(n, filt, adx_min):
-    """Donchian-Ausbruch mit EMA-Trendfilter und ADX-Staerke (Turtle-Idee, wie in Open-Source-Skripten fuer BTC 4H)."""
-    def f(d, i):
-        if i < n + 2 or _adx(d)[i] < adx_min:
-            return None
-        hh, ll, e = max(d["h"][i - n:i]), min(d["l"][i - n:i]), E(d, filt)[i]
-        if d["c"][i] > hh and d["c"][i] > e: return "LONG"
-        if d["c"][i] < ll and d["c"][i] < e: return "SHORT"
-    return f
-
-
-def keltner_ausbruch(d, i):
-    e, a = E(d, 20)[i], d["atr"][i]
-    e0, a0 = E(d, 20)[i - 1], d["atr"][i - 1]
-    if d["c"][i] > e + 2 * a and d["c"][i - 1] <= e0 + 2 * a0: return "LONG"
-    if d["c"][i] < e - 2 * a and d["c"][i - 1] >= e0 - 2 * a0: return "SHORT"
-
-
-def ema_trend_ruecksetzer(d, i):
-    """EMA50/200-Ausrichtung + ADX, Einstieg wenn der Kurs nach Beruehrung der EMA50 wieder weggeht."""
-    e50, e200 = E(d, 50)[i], E(d, 200)[i]
-    if i < 210 or _adx(d)[i] < 20:
-        return None
-    if e50 > e200 and d["l"][i - 1] <= E(d, 50)[i - 1] and d["c"][i] > e50 and d["c"][i] > d["o"][i]: return "LONG"
-    if e50 < e200 and d["h"][i - 1] >= E(d, 50)[i - 1] and d["c"][i] < e50 and d["c"][i] < d["o"][i]: return "SHORT"
-
-
-def momentum(look, schwelle):
-    def f(d, i):
-        if i < look + 2: return None
-        r1 = 100 * (d["c"][i] / d["c"][i - look] - 1); r0 = 100 * (d["c"][i - 1] / d["c"][i - 1 - look] - 1)
-        if r1 > schwelle and r0 <= schwelle: return "LONG"
-        if r1 < -schwelle and r0 >= -schwelle: return "SHORT"
-    return f
-
-
-def supertrend_wechsel(d, i):
-    """Vereinfachter Supertrend (ATR 10 x 3): Richtungswechsel des Trailing-Bandes."""
-    if "st" not in d:
-        h, l, c, a = d["h"], d["l"], d["c"], d["atr"]
-        up_b, lo_b, rich = [0.0] * len(c), [0.0] * len(c), [1] * len(c)
-        for j in range(len(c)):
-            m = (h[j] + l[j]) / 2
-            ub, lb = m + 3 * a[j], m - 3 * a[j]
-            if j:
-                if not (ub < up_b[j - 1] or c[j - 1] > up_b[j - 1]): ub = up_b[j - 1]
-                if not (lb > lo_b[j - 1] or c[j - 1] < lo_b[j - 1]): lb = lo_b[j - 1]
-                rich[j] = rich[j - 1]
-                if rich[j] == 1 and c[j] < lb: rich[j] = -1
-                elif rich[j] == -1 and c[j] > ub: rich[j] = 1
-            up_b[j], lo_b[j] = ub, lb
-        d["st"] = rich
-    s = d["st"]
-    if s[i] == 1 and s[i - 1] == -1: return "LONG"
-    if s[i] == -1 and s[i - 1] == 1: return "SHORT"
-
-
-def zufall_kontrolle(d, i):
-    """Kontrollgruppe: Zufallsrichtung etwa alle 4 Stunden. Alles, was nicht klar besser ist, hat keinen belegten Vorteil."""
-    b = int(d["t"][i] // KERZE)
-    if b % 16: return None
-    return "LONG" if ((b * 2654435761) % 4294967296) / 4294967296.0 < 0.5 else "SHORT"
-
-
 STRATEGIEN = [
     # Gruppe: Trend folgen (Kreuzungen)
     ("EMA-Kreuzung 5/13", ema_kreuzung(5, 13)),
@@ -407,15 +314,6 @@ STRATEGIEN = [
     ("Ausbruch 20, nur SHORT", nur(donchian(20), "SHORT")),
     ("RSI 30/70, nur LONG", nur(rsi_umkehr("rsi", 30, 70), "LONG")),
     ("RSI 30/70, nur SHORT", nur(rsi_umkehr("rsi", 30, 70), "SHORT")),
-    # --- neu (Recherche): Turtle-/Keltner-/Supertrend-/Momentum-Regeln und Zufalls-Kontrollgruppe
-    ("Turtle 20 + EMA 100 + ADX 20", turtle_filter(20, 100, 20)),
-    ("Turtle 55 + EMA 200 + ADX 20", turtle_filter(55, 200, 20)),
-    ("Keltner-Ausbruch (EMA 20 +/- 2 ATR)", keltner_ausbruch),
-    ("EMA 50/200 Trend + Ruecksetzer + ADX", ema_trend_ruecksetzer),
-    ("Supertrend (ATR 10 x 3) Wechsel", supertrend_wechsel),
-    ("Momentum 6 Std (1,5 %)", momentum(24, 1.5)),
-    ("Momentum 24 Std (3 %)", momentum(96, 3.0)),
-    ("Zufall (Kontrollgruppe)", zufall_kontrolle),
 ]
 
 # Ausstiegs-Test: dieselben 3 Regeln mit verschiedenen Stop/Ziel-Abstaenden (in ATR)
@@ -930,7 +828,7 @@ header::after{background:linear-gradient(90deg,#25c9d300,#25c9d3cc,#8eeaf0aa,#25
 <li><b>Regel</b>: eine feste Handelsidee, die der Computer auf den gespeicherten Kursen durchspielt. Links wählst du eine aus, rechts siehst du ihre Trades.</li>
 <li><b>Long / Short</b>: Long gewinnt, wenn der Kurs steigt (▲). Short gewinnt, wenn er fällt (▼). <b class="pos">Grün</b> = Gewinn, <b class="neg">Rot</b> = Verlust.</li>
 <li><b>Stop und Ziel</b>: Der Stop ist die Verlustgrenze, das Ziel die Gewinnmarke. Was zuerst erreicht wird, beendet den Trade.</li>
-<li><b>R</b>: dein Einsatz pro Trade. Ein Stop kostet -1 R, ein Ziel bringt etwa +2 R, jeweils nach Gebühren (0,1 % pro Trade).</li>
+<li><b>Prozent (%)</b>: Gewinn oder Verlust in Prozent deines Kapitals, wenn du bei jedem Trade 1 % davon riskierst. Ein Stop kostet etwa -1 %, ein Ziel bringt etwa +2 %, jeweils nach Gebühren (0,1 % pro Trade).</li>
 <li><b>Aktualisierung</b>: alle 5 Minuten rechnet GitHub neu, die Seite lädt die Daten selbst nach.</li></ul></details>
 <div id="nw"></div>
 <div id="sum"></div>
@@ -939,7 +837,7 @@ header::after{background:linear-gradient(90deg,#25c9d300,#25c9d3cc,#8eeaf0aa,#25
 <div class="filter">
 <span class="seg" id="segD"><button data-v="0" class="on">Long + Short</button><button data-v="1">Nur Long</button><button data-v="-1">Nur Short</button></span>
 </div>
-<div class="tabs2"><table id="tab"><thead><tr><th data-k="name">Regel</th><th data-k="n">Trades</th><th data-k="w">Gewonnen</th><th data-k="l">Verloren</th><th data-k="quote">Treffer</th><th data-k="avg">Ø R</th><th data-k="sum">Summe R</th></tr></thead><tbody></tbody></table><table id="tab2"><thead><tr><th data-k="name">Regel</th><th data-k="n">Trades</th><th data-k="w">Gewonnen</th><th data-k="l">Verloren</th><th data-k="quote">Treffer</th><th data-k="avg">Ø R</th><th data-k="sum">Summe R</th></tr></thead><tbody></tbody></table></div><div class="mut" style="font-size:11px;margin-top:8px">R: ein Verlust ist -1, ein Gewinn etwa +2. Alle Werte nach Gebühren.</div></details>
+<div class="tabs2"><table id="tab"><thead><tr><th data-k="name">Regel</th><th data-k="n">Trades</th><th data-k="w">Gewonnen</th><th data-k="l">Verloren</th><th data-k="quote">Treffer</th><th data-k="avg">Ø pro Trade</th><th data-k="sum">Gesamt</th></tr></thead><tbody></tbody></table><table id="tab2"><thead><tr><th data-k="name">Regel</th><th data-k="n">Trades</th><th data-k="w">Gewonnen</th><th data-k="l">Verloren</th><th data-k="quote">Treffer</th><th data-k="avg">Ø pro Trade</th><th data-k="sum">Gesamt</th></tr></thead><tbody></tbody></table></div><div class="mut" style="font-size:11px;margin-top:8px">Prozent vom Kapital, wenn du pro Trade 1 % riskierst: ein Verlust ist etwa -1 %, ein Gewinn etwa +2 %. Alle Werte nach Gebühren.</div></details>
 <div class="card" id="det"></div>
 </main>
 <footer id="ft"><div><b>NecroBull</b> · Paper-Trading mit simulierten Trades auf BTC-USDT · Keine Anlageberatung</div><div>Kursdaten und Funding: OKX · Berechnung alle 5 Minuten · <span id="fts"></span></div></footer>
@@ -968,7 +866,7 @@ function rows(){var out=D.regeln.map(function(r){var t=sub(r);return {name:r.nam
  out.sort(function(a,b){if(st.sort!="name"&&st.sort!="n"){var ga=a.s.n>=10?1:0,gb=b.s.n>=10?1:0;if(ga!=gb)return gb-ga}var x=a[st.sort],y=b[st.sort];if(x==null)x=-1e9;if(y==null)y=-1e9;if(st.sort=="name")return st.asc?x.localeCompare(y):y.localeCompare(x);return st.asc?x-y:y-x});return out}
 function lvl(n){return n>=100?3:n>=30?2:n>=10?1:0}
 function dot(n){var l=lvl(n);return '<span class="dot l'+l+'" title="Aussagekraft: '+["zu wenig (unter 10 Trades)","gering (10 bis 29 Trades)","mittel (30 bis 99 Trades)","gut (ab 100 Trades)"][l]+'"></span>'}
-function rowH(x,i,mxs){var sm=x.s.sum;return '<tr class="rule'+(st.sel==x.name?" on":"")+(x.s.n<10?" dim":"")+'" data-i="'+i+'"><td>'+dot(x.s.n)+x.name+(x.s.opn?'<span class="badge">'+x.s.opn+' offen</span>':"")+'</td><td>'+x.s.n+'</td><td class="pos">'+x.s.w+'</td><td class="neg">'+x.s.l+'</td><td>'+(x.s.quote==null?"-":x.s.quote.toFixed(0)+" %")+'</td><td class="'+cls(x.s.avg)+'">'+num(x.s.avg)+'</td><td class="sumc '+cls(sm)+'">'+(sm==null?"":'<span class="bar" style="width:'+Math.round(Math.abs(sm)/mxs*95)+'%;background:'+(sm>0?"var(--win)":"var(--loss)")+'"></span>')+'<i>'+num(sm,1)+'</i></td></tr>'}
+function rowH(x,i,mxs){var sm=x.s.sum;return '<tr class="rule'+(st.sel==x.name?" on":"")+(x.s.n<10?" dim":"")+'" data-i="'+i+'"><td>'+dot(x.s.n)+x.name+(x.s.opn?'<span class="badge">'+x.s.opn+' offen</span>':"")+'</td><td>'+x.s.n+'</td><td class="pos">'+x.s.w+'</td><td class="neg">'+x.s.l+'</td><td>'+(x.s.quote==null?"-":x.s.quote.toFixed(0)+" %")+'</td><td class="'+cls(x.s.avg)+'">'+(x.s.avg==null?"-":num(x.s.avg)+" %")+'</td><td class="sumc '+cls(sm)+'">'+(sm==null?"":'<span class="bar" style="width:'+Math.round(Math.abs(sm)/mxs*95)+'%;background:'+(sm>0?"var(--win)":"var(--loss)")+'"></span>')+'<i>'+(sm==null?"-":num(sm,1)+" %")+'</i></td></tr>'}
 function renderTab(){var o=rows(),mxs=Math.max.apply(null,[1].concat(o.map(function(x){return Math.abs(x.s.sum||0)})));
  var two=innerWidth>=1250&&o.length>12,half=two?Math.ceil(o.length/2):o.length,h1="",h2="";window._two=innerWidth>=1250;
  o.forEach(function(x,i){var r=rowH(x,i,mxs);if(i<half)h1+=r;else h2+=r});
@@ -982,7 +880,7 @@ function heroHTML(px,chg,nl,ns,us){var C=D.kerzen,n=Math.min(C.length,96),cs=C.s
  var X=function(i){return i/(n-1||1)*w},Y=function(v){return pt+(mx-v)/(mx-mn)*(h-pt-pb)};
  var d=cs.map(function(c,i){return(i?"L":"M")+X(i).toFixed(1)+" "+Y(c[4]).toFixed(1)}).join(""),ly=Y(cs[n-1][4]),tot=nl+ns,pl=tot?nl/tot*100:50;
  return '<div class="hero"><div><div class="hk">BTC-USDT, Kurs jetzt</div><div class="hp">'+Math.round(px).toLocaleString("de-DE")+'</div><div class="hc '+cls(chg)+'">'+(chg==null?"":(chg>=0?"▲ ":"▼ ")+num(chg,1)+" % in 24 Std")+'</div>'+
-  (tot?'<div class="hm"><div class="hmb"><i style="width:'+pl+'%"></i></div><div class="hml"><span class="dir-l">'+nl+' Long</span><span class="dir-s">'+ns+' Short</span></div><div class="hmt">So stehen die offenen Trades aller Regeln. Zwischenstand zusammen <b class="'+cls(us)+'">'+num(us,1)+' R</b></div></div>':'<div class="hmt" style="margin-top:18px">Gerade ist kein Trade offen.</div>')+
+  (tot?'<div class="hm"><div class="hmb"><i style="width:'+pl+'%"></i></div><div class="hml"><span class="dir-l">'+nl+' Long</span><span class="dir-s">'+ns+' Short</span></div><div class="hmt">So stehen die offenen Trades aller Regeln. Zwischenstand zusammen <b class="'+cls(us)+'">'+num(us,1)+' %</b></div></div>':'<div class="hmt" style="margin-top:18px">Gerade ist kein Trade offen.</div>')+
   '</div><div class="hr"><svg viewBox="0 0 '+w+' '+h+'" preserveAspectRatio="none"><defs><linearGradient id="hg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#25c9d3" stop-opacity=".38"/><stop offset="1" stop-color="#25c9d3" stop-opacity="0"/></linearGradient><linearGradient id="hl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#25c9d3"/><stop offset=".55" stop-color="#25c9d3"/><stop offset="1" stop-color="#25c9d3"/></linearGradient></defs><path d="'+d+'L'+w+' '+h+'L0 '+h+'Z" fill="url(#hg)"/><path d="'+d+'" fill="none" stroke="url(#hl)" stroke-width="2.4" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg><span class="pulse" style="top:'+(ly/h*100)+'%"></span><div class="hax"><span>vor 24 Std</span><span>jetzt</span></div></div></div>'}
 
 
@@ -993,7 +891,7 @@ function heroHTML(px,chg,nl,ns,us){var C=D.kerzen,n=Math.min(C.length,96),cs=C.s
 function openRule(n){st.dir=0;Array.prototype.forEach.call(document.querySelectorAll("#segD button"),function(b){b.classList.toggle("on",+b.dataset.v==0)});st.sel=n;st.hl=null;renderTab();renderDet();$("#det").scrollIntoView({behavior:"smooth",block:"start"})}
 function twinBox(){return '<details class="card fold tkd" id="tkd" data-fk="tkd"'+fo("tkd",0)+'><summary>Letzte Ereignisse (Live-Ticker)</summary><div class="hint">Letzte Einstiege und Ausstiege aller Regeln. Klick öffnet die Regel.</div>'+tickerBox()+'</details>'}
 function stab(s){return s.h1n>=5&&s.h2n>=5?(s.h1a>0&&s.h2a>0?"ja":"nein"):"offen"}
-function stabTd(s){var v=stab(s);return '<td class="'+(v=="ja"?"pos":v=="nein"?"neg":"mut")+'" title="1. Hälfte Ø '+num(s.h1a)+' R ('+s.h1n+' Trades), 2. Hälfte Ø '+num(s.h2a)+' R ('+s.h2n+' Trades)">'+(v=="ja"?"✓":v=="nein"?"✗":"–")+'</td>'}
+function stabTd(s){var v=stab(s);return '<td class="'+(v=="ja"?"pos":v=="nein"?"neg":"mut")+'" title="1. Hälfte Ø '+num(s.h1a)+' % ('+s.h1n+' Trades), 2. Hälfte Ø '+num(s.h2a)+' % ('+s.h2n+' Trades)">'+(v=="ja"?"✓":v=="nein"?"✗":"–")+'</td>'}
 var ALL=(function(){var s=0,n=0;D.regeln.forEach(function(r){r.trades.forEach(function(x){if(x[2]!=2&&x[4]!=null){s+=x[4];n++}})});return {n:n,avg:n?s/n:null}})();
 var DQ=(function(){var C=D.kerzen,gaps=0,miss=0;for(var i=1;i<C.length;i++){var d=C[i][0]-C[i-1][0];if(d>910){gaps++;miss+=Math.round(d/900)-1}}var lastEnd=C[C.length-1][0]+900,ref=D.ts||Date.now()/1000;return {gaps:gaps,miss:miss,n:C.length,age:Math.round((ref-lastEnd)/60),last:C[C.length-1][0]}})();
 function lsGet(k,d){try{var v=localStorage.getItem("dash_"+k);return v==null||v===""?d:+v}catch(e){return d}}
@@ -1002,7 +900,7 @@ function riskBox(){return '<div class="rkf"><label>Kapital (USDT) <input type="n
 function riskOut(t,s){var el=$("#riskOut");if(!el)return;var kap=Math.max(1,lsGet("kap",1000)),rk=Math.max(0.05,lsGet("rk",1)),hb=Math.max(1,Math.min(125,lsGet("hb",5))),r1=kap*rk/100,sp=0,sn=0,mx=0,over=0;
  t.forEach(function(x){if(x[6]){var d=Math.abs(x[5]-x[6])/x[5]*100;sp+=d;sn++;if(d>mx)mx=d}});sp=sn?sp/sn:null;var liq=100/hb;t.forEach(function(x){if(x[6]&&Math.abs(x[5]-x[6])/x[5]*100>=liq)over++});
  var u=function(v){return (v>0?"+":"")+v.toFixed(1).replace(".",",")+" USDT"},pc=function(v){return " ("+(v>0?"+":"")+(v/kap*100).toFixed(1).replace(".",",")+" % vom Kapital)"},f1=function(v){return v.toFixed(1).replace(".",",")};
- var h='<table class="rkt"><tbody><tr><td>1 R entspricht</td><td><b>'+r1.toFixed(2).replace(".",",")+' USDT</b></td></tr>';
+ var h='<table class="rkt"><tbody><tr><td>Dein Einsatz pro Trade</td><td><b>'+r1.toFixed(2).replace(".",",")+' USDT</b></td></tr>';
  if(s.n){h+='<tr><td>Ergebnis aller bisherigen Trades</td><td class="'+cls(s.sum)+'"><b>'+u(s.sum*r1)+'</b>'+pc(s.sum*r1)+'</td></tr><tr><td>Größter Rückgang unterwegs</td><td class="neg"><b>'+u(s.dd*r1)+'</b>'+pc(s.dd*r1)+'</td></tr>'}
  if(sp){var pos=r1/(sp/100),mg=pos/hb,lev=pos/kap,F=fr(),fd="";if(F&&s.n){var rate=F.a30!=null?F.a30:F.r,fsum=0;t.forEach(function(x){if(x[2]!=2)fsum+=-x[1]*pos*rate*x[3]/(F.ih*60)});fd='<tr><td>Funding auf die bisherigen Trades (geschätzt)</td><td class="'+cls(fsum)+'"><b>'+u(fsum)+'</b></td></tr><tr><td>Ergebnis nach Funding</td><td class="'+cls(s.sum*r1+fsum)+'"><b>'+u(s.sum*r1+fsum)+'</b>'+pc(s.sum*r1+fsum)+'</td></tr>'}h+='<tr><td>Positionsgröße pro Trade</td><td><b>'+Math.round(pos).toLocaleString("de-DE")+' USDT</b></td></tr>'+
   '<tr><td>Gebundenes Kapital bei '+hb+'-fachem Hebel</td><td class="'+(mg>kap?"neg":"")+'"><b>'+Math.round(mg).toLocaleString("de-DE")+' USDT</b>'+(mg>kap?'<br><span class="neg">Reicht nicht. Mehr Hebel oder weniger Risiko.</span>':'')+'</td></tr>'+
@@ -1030,21 +928,21 @@ function bestBox(){var js=[];D.regeln.forEach(function(r){var s=stats(r.trades);
  if(bn&&bn.ts==D.ts)ch=bn.prev||null;else if(bn&&bn.name!==b.n)ch=bn.name;
  try{sessionStorage.setItem("best",JSON.stringify({name:b.n,ts:D.ts,prev:ch}))}catch(e){}
  var k=function(v,t,c){return '<div class="kpi"><b'+(c?' class="'+c+'"':"")+'>'+v+'</b><span>'+t+'</span></div>'};
- var nx=js.slice(1,3).map(function(o,i){return (i+2)+'. <b>'+o.n+'</b> ('+num(o.s.avg)+' R)'}).join(", ");
+ var nx=js.slice(1,3).map(function(o,i){return (i+2)+'. <b>'+o.n+'</b> ('+num(o.s.avg)+' %)'}).join(", ");
  return '<details class="card fold best" data-fk="best"'+fo("best",1)+'><summary>Beste Strategie aktuell</summary><div class="bn" data-n="'+encodeURIComponent(b.n)+'" title="Klick öffnet die Details">'+b.n+'</div>'+(ch?'<div class="bnew">Neu an der Spitze. Vorher: '+ch+'</div>':'')+
-  '<div class="kpis">'+k(num(s.avg)+" R","Ø pro Trade",cls(s.avg))+k(num(s.sum,1)+" R","Summe",cls(s.sum))+k(s.n,"Trades beendet")+k(s.w,"gewonnen","pos")+k(s.l,"verloren","neg")+k(s.quote.toFixed(0)+" %","Treffer")+'</div>'+
-  '<div class="hint">Beste Regel nach Ø R pro Trade, gezählt ab 10 beendeten Trades. Wird mit jedem Update neu bestimmt (alle 5 Minuten). Stand '+D.stand+'.'+(nx?' Dahinter: '+nx+'.':'')+'</div></details>'}
+  '<div class="kpis">'+k(num(s.avg)+" %","Ø pro Trade",cls(s.avg))+k(num(s.sum,1)+" %","Gesamt",cls(s.sum))+k(s.n,"Trades beendet")+k(s.w,"gewonnen","pos")+k(s.l,"verloren","neg")+k(s.quote.toFixed(0)+" %","Treffer")+'</div>'+
+  '<div class="hint">Beste Regel nach Ø Gewinn pro Trade (in %), gezählt ab 10 beendeten Trades. Wird mit jedem Update neu bestimmt (alle 5 Minuten). Stand '+D.stand+'.'+(nx?' Dahinter: '+nx+'.':'')+'</div></details>'}
 function tickerBox(){var ev=[],now=(D.ts||Date.now()/1000)+60;D.regeln.forEach(function(r){r.trades.forEach(function(x){ev.push({t:x[0],k:"in",r:r.name,x:x});if(x[2]!=2)ev.push({t:x[0]+x[3]*60,k:x[2]==1?"win":"loss",r:r.name,x:x})})});
  ev=ev.filter(function(e){return e.t<=now}).sort(function(a,b){return b.t-a.t}).slice(0,8);
  var h='<div class="tl" style="max-height:none"><table id="tick"><thead><tr><th>Zeit</th><th>Regel</th><th>Richtung</th><th>Ereignis</th></tr></thead><tbody>';
- ev.forEach(function(e){var x=e.x;h+='<tr class="tr" data-n="'+encodeURIComponent(e.r)+'"><td>'+fmt(e.t)+'</td><td>'+e.r+'</td><td class="'+(x[1]==1?"dir-l":"dir-s")+'">'+(x[1]==1?"Long":"Short")+'</td><td>'+(e.k=="in"?'Einstieg bei '+x[5]:e.k=="win"?'<span class="pos">Ziel erreicht '+num(x[4])+' R</span>':'<span class="neg">Stop '+num(x[4])+' R</span>')+'</td></tr>'});
+ ev.forEach(function(e){var x=e.x;h+='<tr class="tr" data-n="'+encodeURIComponent(e.r)+'"><td>'+fmt(e.t)+'</td><td>'+e.r+'</td><td class="'+(x[1]==1?"dir-l":"dir-s")+'">'+(x[1]==1?"Long":"Short")+'</td><td>'+(e.k=="in"?'Einstieg bei '+x[5]:e.k=="win"?'<span class="pos">Ziel erreicht '+num(x[4])+' %</span>':'<span class="neg">Stop '+num(x[4])+' %</span>')+'</td></tr>'});
  return h+'</tbody></table></div>'}
 function keyOf(r,x){return r+"|"+x[0]+"|"+x[1]}
 function snapNow(){var cl={},op={};D.regeln.forEach(function(r){r.trades.forEach(function(x){if(x[2]==2)op[keyOf(r.name,x)]=1;else cl[keyOf(r.name,x)]=x[4]+"|"+x[2]})});return {ts:D.ts||0,cl:cl,op:op}}
 function newSince(){var nw=$("#nw");if(!nw)return;var snap=snapNow(),prev=null,msg=null;try{prev=JSON.parse(sessionStorage.getItem("snap")||"null");msg=JSON.parse(sessionStorage.getItem("nwmsg")||"null")}catch(e){}
  if(prev&&prev.ts==snap.ts&&msg&&msg.ts==snap.ts){nw.innerHTML=msg.h;wireNw();return}
  if(prev&&prev.ts&&prev.ts!=snap.ts){var no=0,nc=0,wn=0,sm=0,k;for(k in snap.op)if(!prev.op[k]&&!prev.cl[k])no++;for(k in snap.cl)if(prev.cl[k]===undefined){nc++;var p=snap.cl[k].split("|");sm+=parseFloat(p[0]);if(p[1]=="1")wn++}
-  if(no||nc){var h='<div class="nwb"><div><b>Neu seit dem letzten Update (vor '+Math.max(1,Math.round((snap.ts-prev.ts)/60))+' Min):</b> '+(no?no+" neue Einstiege. ":"")+(nc?nc+' Trades beendet ('+wn+' Ziel, '+(nc-wn)+' Stop, zusammen <b class="'+cls(sm)+'">'+num(sm,1)+' R</b>).':"")+'</div><button id="nwx" class="ghost">OK</button></div>';nw.innerHTML=h;try{sessionStorage.setItem("nwmsg",JSON.stringify({ts:snap.ts,h:h}))}catch(e){}wireNw()}}
+  if(no||nc){var h='<div class="nwb"><div><b>Neu seit dem letzten Update (vor '+Math.max(1,Math.round((snap.ts-prev.ts)/60))+' Min):</b> '+(no?no+" neue Einstiege. ":"")+(nc?nc+' Trades beendet ('+wn+' Ziel, '+(nc-wn)+' Stop, zusammen <b class="'+cls(sm)+'">'+num(sm,1)+' %</b>).':"")+'</div><button id="nwx" class="ghost">OK</button></div>';nw.innerHTML=h;try{sessionStorage.setItem("nwmsg",JSON.stringify({ts:snap.ts,h:h}))}catch(e){}wireNw()}}
  try{sessionStorage.setItem("snap",JSON.stringify(snap))}catch(e){}}
 function wireNw(){var b=$("#nwx");if(b)b.onclick=function(){$("#nw").innerHTML="";try{sessionStorage.removeItem("nwmsg")}catch(e){}}}
 function renderSum(){var tot=0,opn=0,ok30=0,best=null;D.regeln.forEach(function(r){var s=stats(r.trades);tot+=s.n;opn+=s.opn;if(s.n>=30)ok30++;if(s.n>=10&&s.avg!=null&&(best==null||s.avg>best.a))best={n:r.name,a:s.avg,c:s.n}});
@@ -1062,7 +960,7 @@ function eqChart(t){var z=t.filter(function(x){return x[2]!=2}).sort(function(a,
  var c=0,pts=[[z[0][0],0]];z.forEach(function(x){c+=x[4];pts.push([x[0],c])});window._eq=pts;
  var H=190,L=44,R=10,T=10,B=22,a=pts[0][0],b=pts[pts.length-1][0],mn=Math.min.apply(null,pts.map(function(p){return p[1]}).concat([0])),mx=Math.max.apply(null,pts.map(function(p){return p[1]}).concat([0]));
  if(mx==mn){mx+=1;mn-=1}var y=function(v){return T+(mx-v)/(mx-mn)*(H-T-B)};
- var g="";for(var i=0;i<=4;i++){var v=mn+(mx-mn)*i/4;g+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y(v)+'" y2="'+y(v)+'" stroke="var(--grid)"/><text x="'+(L-6)+'" y="'+(y(v)+3)+'" text-anchor="end">'+v.toFixed(1)+'</text>'}
+ var g="";for(var i=0;i<=4;i++){var v=mn+(mx-mn)*i/4;g+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y(v)+'" y2="'+y(v)+'" stroke="var(--grid)"/><text x="'+(L-6)+'" y="'+(y(v)+3)+'" text-anchor="end">'+v.toFixed(1)+' %</text>'}
  g+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y(0)+'" y2="'+y(0)+'" stroke="var(--tx2)" stroke-dasharray="3 3"/>';
  var d=pts.map(function(p,i){return(i?"L":"M")+sx(p[0],a,b,L,W-R).toFixed(1)+" "+y(p[1]).toFixed(1)}).join("");
  g+='<path d="'+d+'" fill="none" stroke="#f5f5f7" stroke-width="2.2"/>';
@@ -1097,31 +995,31 @@ function renderDet(){var el=$("#det");var o=(window._rows||[]).filter(function(x
  var nvs=$("#nvs");if(nvs)nvs.textContent="Gewählt: "+o.name;
  var s=o.s,t=o.t.slice().sort(function(a,b){return a[0]-b[0]});window._t=t;var lv=lvl(s.n),sp=0;t.forEach(function(x){var p=pctOf(x);if(x[2]!=2&&p!=null)sp+=p});
  var h='<div class="dh"><h2 class="big">'+o.name+'</h2><div class="vb v'+lv+'"><span class="dot l'+lv+'"></span>'+verdict(s.n)+'</div></div>';
- h+='<div class="kpis"><div class="kpi"><b>'+s.all+'</b><span>Trades'+(s.o?' ('+s.o+' laufen noch)':'')+'</span></div><div class="kpi"><b class="pos">'+s.w+'</b><span>gewonnen (Ziel)</span></div><div class="kpi"><b class="neg">'+s.l+'</b><span>verloren (Stop)</span></div><div class="kpi"><b>'+(s.quote==null?"-":s.quote.toFixed(0)+" %")+'</b><span>Trefferquote</span></div><div class="kpi"><b class="'+cls(s.sum)+'">'+(s.sum==null?"-":num(s.sum,1)+" R")+'</b><span>Summe'+(s.sum==null?'':' (≈ '+num(sp,1)+' % Kurs)')+'</span></div></div>';
+ h+='<div class="kpis"><div class="kpi"><b>'+s.all+'</b><span>Trades'+(s.o?' ('+s.o+' laufen noch)':'')+'</span></div><div class="kpi"><b class="pos">'+s.w+'</b><span>gewonnen (Ziel)</span></div><div class="kpi"><b class="neg">'+s.l+'</b><span>verloren (Stop)</span></div><div class="kpi"><b>'+(s.quote==null?"-":s.quote.toFixed(0)+" %")+'</b><span>Trefferquote</span></div><div class="kpi"><b class="'+cls(s.sum)+'">'+(s.sum==null?"-":num(s.sum,1)+" %")+'</b><span>Gewinn gesamt</span></div></div>';
  var zs="";
  if(s.n){var pf=s.gl>0?s.gw/s.gl:null,k2=function(b,tx,c){return '<div class="kpi"><b'+(c?' class="'+c+'"':"")+'>'+b+'</b><span>'+tx+'</span></div>'};
-  zs+='<div class="zv">'+'<b>Stabilität:</b> 1. Hälfte des Zeitraums Ø '+num(s.h1a)+' R ('+s.h1n+' Trades), 2. Hälfte Ø '+num(s.h2a)+' R ('+s.h2n+' Trades). '+(stab(s)=="ja"?"In beiden Hälften im Plus, das spricht für die Regel.":stab(s)=="nein"?"Nicht in beiden Hälften im Plus: eher Zufall oder nur zeitweise gut.":"Pro Hälfte noch unter 5 Trades.")+'</div>'}
+  zs+='<div class="zv">'+'<b>Stabilität:</b> 1. Hälfte des Zeitraums Ø '+num(s.h1a)+' % ('+s.h1n+' Trades), 2. Hälfte Ø '+num(s.h2a)+' % ('+s.h2n+' Trades). '+(stab(s)=="ja"?"In beiden Hälften im Plus, das spricht für die Regel.":stab(s)=="nein"?"Nicht in beiden Hälften im Plus: eher Zufall oder nur zeitweise gut.":"Pro Hälfte noch unter 5 Trades.")+'</div>'}
  var evs=(D.termine||[]).map(function(e){return e[0]}),nowS=Date.now()/1000,te=t.filter(function(x){var end=x[2]==2?nowS:x[0]+x[3]*60;return evs.some(function(e){return x[0]<=e+3600&&end>=e})}),tc=te.filter(function(x){return x[2]!=2}),ts_=tc.reduce(function(a,x){return a+x[4]},0);
- if(te.length)zs+='<div class="zv"><b>US-Termine:</b> '+te.length+' Trades waren bei einem US-Termin (Inflation oder Zinsentscheid) offen oder starteten bis 60 Min danach. Summe dieser Trades <b class="'+cls(ts_)+'">'+num(ts_,1)+' R</b>'+(s.sum==null?'':', ohne sie <b class="'+cls(s.sum-ts_)+'">'+num(s.sum-ts_,1)+' R</b>')+'.</div>';
+ if(te.length)zs+='<div class="zv"><b>US-Termine:</b> '+te.length+' Trades waren bei einem US-Termin (Inflation oder Zinsentscheid) offen oder starteten bis 60 Min danach. Summe dieser Trades <b class="'+cls(ts_)+'">'+num(ts_,1)+' %</b>'+(s.sum==null?'':', ohne sie <b class="'+cls(s.sum-ts_)+'">'+num(s.sum-ts_,1)+' %</b>')+'.</div>';
  if(zs)h+='<details class="fold sec" data-fk="zv"'+fo("zv",1)+'><summary>Stabilität und US-Termine</summary>'+zs+'</details>';
  h+='<div class="dcols"><div class="dl"><details class="fold sec" data-fk="chart"'+fo("chart",1)+'><summary>BTC-USDT in 15-Minuten-Kerzen mit Ein- und Ausstiegen</summary><div class="sh"><div class="seg" id="segR">'+[[0,"alles"],[48,"48 Std"],[24,"24 Std"],[12,"12 Std"]].map(function(r){return '<button data-v="'+r[0]+'"'+(st.range==r[0]?' class="on"':'')+'>'+r[1]+'</button>'}).join("")+'</div></div>'+candleChart(t,st.range)+
  '<div class="legend"><span>Kerzen: <b class="pos">grün</b> = gestiegen, <b class="neg">rot</b> = gefallen</span><span><b style="color:#8eeaf0">Türkiser Pfeil</b> = Einstieg</span><span><b style="color:#f5f5f7">Weißer Strich</b> = Weg bis zum Ausstieg</span>'+(window._ev?'<span>Gestrichelte Linie = US-Termin (Inflation, Zinsentscheid)</span>':'')+'</div></details>';
- h+='</div><div class="dr"><details class="fold sec" data-fk="eq"'+fo("eq",1)+'><summary>Gewinnkurve (Summe in R, nach Gebühren)</summary>'+eqChart(t)+'</details>';
+ h+='</div><div class="dr"><details class="fold sec" data-fk="eq"'+fo("eq",1)+'><summary>Gewinnkurve (in % vom Kapital, nach Gebühren)</summary>'+eqChart(t)+'</details>';
  h+='<details class="fold sec" data-fk="risk"'+fo("risk",1)+'><summary>Positionsrechner: Kapital, Risiko, Hebel</summary>'+riskBox()+'</details></div></div>';
- h+='<details class="fold sec" data-fk="trades"'+fo("trades",1)+'><summary>Alle Trades</summary><div class="hint">Klick auf eine Zeile markiert den Trade im Chart.</div><div class="tl"><table><thead><tr><th>Nr.</th><th>Einstieg</th><th>Richtung</th><th>Kurs</th><th>Stop</th><th>Ziel</th><th>Ausstieg</th><th>Ergebnis</th><th>R</th><th>% Kurs</th><th>Dauer</th></tr></thead><tbody>';
- for(var i=t.length-1;i>=0;i--){var x=t[i],pc=pctOf(x);h+='<tr class="tr'+(st.hl===i?" hl":"")+'" data-i="'+i+'"><td class="mut">'+(i+1)+'</td><td>'+fmt(x[0])+'</td><td class="'+(x[1]==1?"dir-l":"dir-s")+'">'+(x[1]==1?"Long":"Short")+'</td><td>'+x[5]+'</td><td>'+(x[6]||"-")+'</td><td>'+(x[7]||"-")+'</td><td>'+(x[2]==2?"-":fmt(x[0]+x[3]*60))+'</td><td><span class="res '+(x[2]==1?"w":x[2]==0?"l":"o")+'">'+(x[2]==1?"Gewonnen":x[2]==0?"Verloren":"läuft")+'</span></td><td class="'+cls(x[4])+'">'+num(x[4])+'</td><td class="'+cls(pc)+'">'+(pc==null?"-":num(pc))+'</td><td>'+dur(x[3])+'</td></tr>'}
+ h+='<details class="fold sec" data-fk="trades"'+fo("trades",1)+'><summary>Alle Trades</summary><div class="hint">Klick auf eine Zeile markiert den Trade im Chart.</div><div class="tl"><table><thead><tr><th>Nr.</th><th>Einstieg</th><th>Richtung</th><th>Kurs</th><th>Stop</th><th>Ziel</th><th>Ausstieg</th><th>Ergebnis</th><th>Gewinn / Verlust</th><th>Kurs bewegt</th><th>Dauer</th></tr></thead><tbody>';
+ for(var i=t.length-1;i>=0;i--){var x=t[i],pc=pctOf(x);h+='<tr class="tr'+(st.hl===i?" hl":"")+'" data-i="'+i+'"><td class="mut">'+(i+1)+'</td><td>'+fmt(x[0])+'</td><td class="'+(x[1]==1?"dir-l":"dir-s")+'">'+(x[1]==1?"Long":"Short")+'</td><td>'+x[5]+'</td><td>'+(x[6]||"-")+'</td><td>'+(x[7]||"-")+'</td><td>'+(x[2]==2?"-":fmt(x[0]+x[3]*60))+'</td><td><span class="res '+(x[2]==1?"w":x[2]==0?"l":"o")+'">'+(x[2]==1?"Gewonnen":x[2]==0?"Verloren":"läuft")+'</span></td><td class="'+cls(x[4])+'">'+(x[4]==null?"-":num(x[4])+" %")+'</td><td class="'+cls(pc)+'">'+(pc==null?"-":num(pc)+" %")+'</td><td>'+dur(x[3])+'</td></tr>'}
  h+='</tbody></table></div></details>';
  el.innerHTML=h;
  var kp=$("#kap"),rp=$("#rk"),hp=$("#hb");if(kp&&rp&&hp){kp.oninput=rp.oninput=hp.oninput=function(){lsSet("kap",kp.value);lsSet("rk",rp.value);lsSet("hb",hp.value);riskOut(t,s)};riskOut(t,s)}
  Array.prototype.forEach.call(el.querySelectorAll("#segR button"),function(b){b.onclick=function(){st.range=+b.dataset.v;renderDet()}});
- Array.prototype.forEach.call(el.querySelectorAll(".mk"),function(m){var x=t[+m.dataset.i];var txt=function(){return "<b>"+(x[1]==1?"Long":"Short")+"</b> Einstieg "+fmt(x[0])+"<br>Kurs "+x[5]+(x[6]?"<br>Stop "+x[6]+" / Ziel "+x[7]:"")+"<br>"+(x[2]==1?"Gewonnen, Ausstieg "+fmt(x[0]+x[3]*60):x[2]==0?"Verloren, Ausstieg "+fmt(x[0]+x[3]*60):"noch offen")+(x[4]!=null?"<br>Ergebnis "+num(x[4])+" R":"")};
+ Array.prototype.forEach.call(el.querySelectorAll(".mk"),function(m){var x=t[+m.dataset.i];var txt=function(){return "<b>"+(x[1]==1?"Long":"Short")+"</b> Einstieg "+fmt(x[0])+"<br>Kurs "+x[5]+(x[6]?"<br>Stop "+x[6]+" / Ziel "+x[7]:"")+"<br>"+(x[2]==1?"Gewonnen, Ausstieg "+fmt(x[0]+x[3]*60):x[2]==0?"Verloren, Ausstieg "+fmt(x[0]+x[3]*60):"noch offen")+(x[4]!=null?"<br>Ergebnis "+num(x[4])+" %":"")};
   m.onmousemove=function(e){tip(e,txt())};m.onmouseleave=function(e){tip(e,null)}});
  Array.prototype.forEach.call(el.querySelectorAll("tr.tr"),function(tr){tr.onclick=function(){var i=+tr.dataset.i,x=t[i];st.hl=(st.hl===i?null:i);var end=D.kerzen[D.kerzen.length-1][0]+900;if(st.hl!=null&&st.range&&x[0]<end-st.range*3600)st.range=0;renderDet();var pr=$("#pr");if(pr&&st.hl!=null)pr.scrollIntoView({behavior:"smooth",block:"nearest"})}});
  var ch=$("#chit");if(ch){ch.onmousemove=function(e){var sv=$("#pr"),r=sv.getBoundingClientRect(),k=W/r.width,px=(e.clientX-r.left)*k,L=+sv.dataset.l,R=+sv.dataset.r,a=+sv.dataset.a,b=+sv.dataset.b,tt=a+(px-L)/(W-L-R)*(b-a),bd=1e18,bc=null;
   D.kerzen.forEach(function(c){var d=Math.abs(c[0]+450-tt);if(d<bd){bd=d;bc=c}});if(bc)tip(e,"<b>"+fmt(bc[0])+"</b><br>Eröffnung "+bc[1]+"<br>Hoch "+bc[2]+"<br>Tief "+bc[3]+"<br>Schluss "+bc[4])};ch.onmouseleave=function(e){tip(e,null)}}
  var hit=$("#eqhit");if(hit){hit.onmousemove=function(e){var sv=$("#eq"),r=sv.getBoundingClientRect(),k=W/r.width,px=(e.clientX-r.left)*k,L=+sv.dataset.l,R=+sv.dataset.r,a=+sv.dataset.a,b=+sv.dataset.b,tt=a+(px-L)/(W-L-R)*(b-a),best=0,bd=1e18;
   window._eq.forEach(function(p,i){var d=Math.abs(p[0]-tt);if(d<bd){bd=d;best=i}});var p=window._eq[best],cx=sx(p[0],a,b,L,W-R);$("#cx").setAttribute("x1",cx);$("#cx").setAttribute("x2",cx);$("#cx").setAttribute("display","");
-  tip(e,fmt(p[0])+"<br>Summe <b>"+num(p[1])+" R</b> nach "+best+" Trades")};hit.onmouseleave=function(e){$("#cx").setAttribute("display","none");tip(e,null)}}}
+  tip(e,fmt(p[0])+"<br>Gewinn gesamt <b>"+num(p[1])+" %</b> nach "+best+" Trades")};hit.onmouseleave=function(e){$("#cx").setAttribute("display","none");tip(e,null)}}}
 $("#meta").innerHTML='<span class="live"><i></i>Stand '+D.stand+' <span id="age"></span></span><span id="nx"></span> <span id="dq"></span>';
 $("#dq").innerHTML=(DQ.age>30?'<span class="stale">Letzter Kurs vor '+DQ.age+' Min, läuft der Kursspeicher?</span> ':'')+(DQ.gaps?'<span class="stale">Kursdaten mit '+DQ.gaps+' Lücken</span>':"");
 function tick(){var now=Date.now()/1000;Array.prototype.forEach.call(document.querySelectorAll(".cd"),function(c){c.textContent=cdTxt(+c.dataset.t-now)});if(D.ts){var m=Math.round((now-D.ts)/60),a=$("#age");a.textContent="(vor "+(m<1?"weniger als 1":m)+" Min berechnet)";a.className=m>15?"stale":"";if(m>15)a.textContent="(vor "+m+" Min berechnet, älter als erwartet)";
