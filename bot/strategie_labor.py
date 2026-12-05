@@ -944,6 +944,7 @@ header::after{background:linear-gradient(90deg,#25c9d300,#25c9d3cc,#8eeaf0aa,#25
 <span class="seg" id="segD"><button data-v="0" class="on">Long + Short</button><button data-v="1">Nur Long</button><button data-v="-1">Nur Short</button></span>
 </div>
 <div class="tabs2"><table id="tab"><thead><tr><th data-k="name">Regel</th><th data-k="n">Trades</th><th data-k="w">Gewonnen</th><th data-k="l">Verloren</th><th data-k="quote">Treffer</th><th data-k="avg">Ø pro Trade</th><th data-k="sum">Gesamt</th></tr></thead><tbody></tbody></table><table id="tab2"><thead><tr><th data-k="name">Regel</th><th data-k="n">Trades</th><th data-k="w">Gewonnen</th><th data-k="l">Verloren</th><th data-k="quote">Treffer</th><th data-k="avg">Ø pro Trade</th><th data-k="sum">Gesamt</th></tr></thead><tbody></tbody></table></div><div class="mut" style="font-size:11px;margin-top:8px">Prozent vom Kapital, wenn du pro Trade 1 % riskierst: ein Verlust ist etwa -1 %, ein Gewinn etwa +2 %. Alle Werte nach Gebühren.</div></details>
+<details class="card fold" id="lern" data-fk="lern"><summary>Lernen aus Fehlern</summary><style>#lernb table{width:100%;border-collapse:collapse}#lernb th,#lernb td{padding:5px 8px;text-align:left;border-bottom:1px solid #1f1f1f;font-size:12px;vertical-align:top}#lernb th{color:#9b9b9b;font-weight:500}</style><div id="lernb"></div></details>
 <div class="card" id="det"></div>
 </main>
 <footer id="ft"><div><b>NecroBull</b> · Paper-Trading mit simulierten Trades auf BTC-USDT · Keine Anlageberatung</div><div>Kursdaten und Funding: OKX · Berechnung alle 5 Minuten · <span id="fts"></span></div></footer>
@@ -1145,6 +1146,15 @@ newSince();
  
  (function(){var b=document.getElementById("nvp");if(!b||!D.ts)return;function u(){var p=Math.max(0,Math.min(1,(Date.now()/1000-D.ts)/300));b.style.width=(p*100).toFixed(1)+"%"}u();setInterval(u,1000)})();
 var f=document.getElementById("fts");if(f&&D.stand)f.textContent="Stand "+D.stand})();
+(function(){var box=document.getElementById("lern"),el=document.getElementById("lernb"),L=D.lernen;if(!box||!el)return;
+ if(!L||!L.rows||!L.rows.length){box.style.display="none";return}
+ function e(t){return String(t).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+ function r(v){return v==null?"-":(v>0?"+":"")+v.toFixed(2)}
+ var h='<div class="hint">Jede Regel behält ihre Einstiegsregel. Das Lernen darf nur Signale streichen, wenn ein Fehler-Muster oft genug und deutlich vorkommt (mindestens '+L.min_n+' Trades im Muster, klar schlechter als der Rest). Geprüft wird ehrlich: Ein Signal nutzt nur Trades, die vorher beendet waren. Die Original-Regel läuft zum Vergleich daneben. Ø R = durchschnittliches Ergebnis pro Trade in R nach Gebühren.</div>';
+ h+='<div class="hint"><b>'+e(L.fazit)+'</b></div>';
+ h+='<div class="tabs2"><table><thead><tr><th>Regel</th><th>Stops</th><th>Häufigster Fehler</th><th>Aktiver Filter</th><th>Ø R vorher</th><th>Ø R mit Lernen</th><th>Trades</th></tr></thead><tbody>';
+ L.rows.forEach(function(x){h+='<tr><td>'+e(x.n)+'</td><td>'+x.stops+'</td><td>'+e(x.top||"-")+'</td><td>'+(x.filter?e(x.filter):"-")+'</td><td>'+r(x.r0)+'</td><td>'+r(x.r1)+'</td><td>'+x.n0+(x.n0!=x.n1?" → "+x.n1:"")+'</td></tr>'});
+ h+='</tbody></table></div>';el.innerHTML=h;box.open=!!fo("lern",0)})();
 </script>
 <script>
 (function(){var it=document.getElementById("intro"),h=document.documentElement;if(!it)return;
@@ -1234,7 +1244,7 @@ def okx_funding():
 
 
 
-def webseite(alle, ticks, zeiten, k, tage, ausstiege=None):
+def webseite(alle, ticks, zeiten, k, tage, ausstiege=None, lernen=None):
     """Schreibt Strategie-Dashboard.html (eine einzige Datei, funktioniert offline) und eine Obsidian-Note dazu."""
     regeln = []
     for name, trades in alle:
@@ -1250,6 +1260,7 @@ def webseite(alle, ticks, zeiten, k, tage, ausstiege=None):
     daten = {"ts": int(datetime.now(L.TZ).timestamp()), "stand": datetime.now(L.TZ).strftime("%d.%m.%Y %H:%M"), "tage": round(tage, 1), "fee": L.FEE_PCT,
              "kerzen": [[int(x[0]) - KERZE, round(x[1], 1), round(x[2], 1), round(x[3], 1), round(x[4], 1)] for x in k], "regeln": regeln}
     daten["stop_atr"] = STOP_ATR; daten["ziel_atr"] = ZIEL_ATR
+    daten["lernen"] = lernen
     daten["termine"] = termine(); daten["funding"] = okx_funding()
     daten["ausstiege"] = [[n, st, zi, s["n"], round(s["quote"], 1) if s.get("quote") is not None else None,
                            round(s["erwartung"], 3) if s.get("erwartung") is not None else None] for n, st, zi, s in (ausstiege or [])]
@@ -1262,6 +1273,81 @@ def webseite(alle, ticks, zeiten, k, tage, ausstiege=None):
             "Sie wird jede Nacht um 00:50 neu geschrieben.", "",
             "<iframe src=\"Strategie-Dashboard.html\" style=\"width:100%;height:85vh;border:0\"></iframe>", ""]
     (ordner / "Strategie-Dashboard.md").write_text("\n".join(note), encoding="utf-8")
+
+
+def lerne_alle(k, ticks, zeiten, d, tage):
+    """Fehler-Analyse und Lernen fuer jede Regel (siehe lernen_fehler.py). Eine kaputte Regel stoppt die anderen nicht."""
+    try:
+        import lernen_fehler as LF
+    except Exception as e:
+        print("Lernen nicht verfuegbar:", e); return None
+    erg = []
+    for name, regel in STRATEGIEN:
+        try:
+            erg.append(LF.lerne(name, regel, d, k, ticks, zeiten, teste, E, L.ausgang, L.FEE_PCT, STOP_ATR, ZIEL_ATR))
+        except Exception as e:
+            print("Lernen uebersprungen: %s (%s)" % (name, e))
+    rows, mit, besser = [], 0, 0
+    for r in erg:
+        s0, s1 = L.statistik(r["basis"]), L.statistik(r["lern"])
+        ftxt = "; ".join("%s: %s (%d Trades, %.0f %% Stop)" % (f["merkmal"], f["wert"], f["n"], f["stop_quote"]) for f in r["filter"])
+        top = max(r["arten"].items(), key=lambda kv: kv[1]) if r["arten"] else None
+        rows.append(dict(n=r["name"], stops=r["stops"], top="%s (%d)" % top if top else "", filter=ftxt,
+                         r0=None if s0["erwartung"] is None else round(s0["erwartung"], 3),
+                         r1=None if s1["erwartung"] is None else round(s1["erwartung"], 3),
+                         n0=s0["n"], n1=s1["n"], beispiele=r["beispiele"], arten=r["arten"], filter_roh=r["filter"]))
+        if r["filter"]:
+            mit += 1
+            if s0["erwartung"] is not None and s1["erwartung"] is not None and s1["erwartung"] > s0["erwartung"]:
+                besser += 1
+    rows.sort(key=lambda x: (0 if x["filter"] else 1, -x["stops"], x["n"]))
+    zuf = next((x for x in rows if x["n"].startswith("Zufall")), None)
+    fazit = "Heute haben %d von %d Regeln einen aktiven Filter gelernt. Bei %d davon ist das Ergebnis mit Lernen besser als ohne." % (mit, len(rows), besser)
+    if zuf and zuf["r0"] is not None and zuf["r1"] is not None:
+        fazit += " Kontrollgruppe Zufall: %+.2f R vorher, %+.2f R mit Lernen (verbessert sich der Zufall genauso, ist es kein echtes Lernen)." % (zuf["r0"], zuf["r1"])
+    gesamt = sum(x["n0"] for x in rows)
+    if gesamt < 30 * max(1, len(rows)) / 3.0:
+        fazit += " Noch wenig Trades: Aussagen sind unsicher."
+    out = dict(rows=[{k_: v for k_, v in x.items() if k_ in ("n", "stops", "top", "filter", "r0", "r1", "n0", "n1")} for x in rows],
+               fazit=fazit, min_n=LF.MIN_N)
+    try:
+        lern_notiz(rows, fazit, tage)
+    except Exception as e:
+        print("Lern-Protokoll nicht geschrieben:", e)
+    return out
+
+
+def lern_notiz(rows, fazit, tage):
+    ordner = L.VAULT / "Lernen" / "Auswertung"; ordner.mkdir(parents=True, exist_ok=True)
+    z = ["---", "tags: [lernen, strategie-labor, fehler]", "datum: %s" % datetime.now(L.TZ).strftime("%Y-%m-%d"), "---",
+         "# Lern-Protokoll (Fehler-Analyse der Regeln)", "",
+         "Teil von [[Strategie-Vergleich]] - [[Strategie-Dashboard]] - [[Strategie-Recherche 2026-12-05]]", "",
+         "Wird bei jedem Labor-Lauf neu geschrieben. Paper Trading, keine Anlageberatung. Datenbasis: %.1f Tage." % tage, "",
+         "## So lernen die Regeln", "",
+         "- Jede Regel behaelt ihre **eigene Einstiegsregel unveraendert**. Das Lernen darf nur Signale **streichen**, nie etwas hinzufuegen oder die Regel umbauen.",
+         "- Jeder Stop-Trade wird eingeordnet: sofort gegen uns, war schon nah am Ziel, gegen den Trend, zu spaet nach einem Lauf, normaler Verlust. Ein einzelner Stop ist noch kein Fehler.",
+         "- Ein Muster (z. B. gegen den Trend, hohe Schwankung, bestimmte Tageszeit) zaehlt erst als Fehler, wenn es **oft** vorkommt (mind. 10 Trades), **deutlich** schlechter ist als der Rest und das Ergebnis klar negativ ist. Dann wird dieses Muster uebersprungen. Hoechstens 2 Filter je Regel, mindestens 40 % der Signale bleiben.",
+         "- Ehrlich geprueft: Ein Signal nutzt nur Trades, die davor beendet waren (Walk-forward). Die Original-Regel laeuft zum Vergleich daneben.",
+         "- Wird ein Muster spaeter wieder unauffaellig, faellt der Filter von selbst weg.", "",
+         "## Ergebnis", "", fazit, "",
+         "| Regel | Stops | Haeufigster Fehler | Aktiver Filter | Ø R vorher | Ø R mit Lernen | Trades |", "|---|---|---|---|---|---|---|"]
+    def r(v):
+        return "-" if v is None else "%+.2f" % v
+    for x in rows:
+        z.append("| %s | %d | %s | %s | %s | %s | %s |" % (x["n"], x["stops"], x["top"] or "-", x["filter"] or "-", r(x["r0"]), r(x["r1"]),
+                 "%d" % x["n0"] if x["n0"] == x["n1"] else "%d → %d" % (x["n0"], x["n1"])))
+    gesamt = {}
+    for x in rows:
+        for a, n in x["arten"].items():
+            gesamt[a] = gesamt.get(a, 0) + n
+    z += ["", "## Wie Stops insgesamt zustande kamen", ""]
+    tot = sum(gesamt.values()) or 1
+    for a, n in sorted(gesamt.items(), key=lambda kv: -kv[1]):
+        z.append("- %s: %d (%.0f %%)" % (a, n, 100.0 * n / tot))
+    z += ["", "## Wichtig", "",
+          "- Viele Regeln und viele Muster gleichzeitig: Ein Filter kann allein durch Zufall gut aussehen. Darum laeuft die Zufalls-Kontrollgruppe mit.",
+          "- Erst ab etwa 100 Trades pro Regel ist eine Aussage brauchbar. Gute Zahlen in kurzer Zeit sind kein Beweis fuer die Zukunft.", ""]
+    (ordner / "Lern-Protokoll.md").write_text("\n".join(z), encoding="utf-8")
 
 
 def main():
@@ -1286,9 +1372,10 @@ def main():
         for st, zi in AUSSTIEGE:
             ausstiege.append((name, st, zi, L.statistik(teste(k, ticks, zeiten, regel, stop_atr=st, ziel_atr=zi, d=d))))
     tage = (zeiten[-1] - zeiten[0]) / 86400.0
+    lernen_dash = lerne_alle(k, ticks, zeiten, d, tage)
     schreiben(zeilen, ausstiege, tage, len(k))
     try:
-        webseite(alle, ticks, zeiten, k, tage, ausstiege)
+        webseite(alle, ticks, zeiten, k, tage, ausstiege, lernen_dash)
     except Exception as e:
         print("Dashboard nicht geschrieben: %s" % e)
     print("Strategie-Vergleich + Dashboard geschrieben (%d Regeln, %d Ausstiegs-Tests, %d Kerzen)." % (len(zeilen), len(ausstiege), len(k)))
