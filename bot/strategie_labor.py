@@ -265,6 +265,99 @@ def nur(regel, richtung):
     return f
 
 
+
+# ---------------------------------------------------------------- Neue Regeln (Recherche Dez 2026: Turtle, Keltner, ADX/EMA-Trend, Zeitreihen-Momentum, Kontrollgruppe)
+def _adx(d, n=14):
+    if "adx" in d:
+        return d["adx"]
+    h, l, c = d["h"], d["l"], d["c"]
+    m = len(c); out = [0.0] * m
+    if m <= 2 * n:
+        d["adx"] = out; return out
+    pdm, mdm, tr = [0.0] * m, [0.0] * m, [0.0] * m
+    for i in range(1, m):
+        up, dn = h[i] - h[i - 1], l[i - 1] - l[i]
+        pdm[i] = up if up > dn and up > 0 else 0.0
+        mdm[i] = dn if dn > up and dn > 0 else 0.0
+        tr[i] = max(h[i] - l[i], abs(h[i] - c[i - 1]), abs(l[i] - c[i - 1]))
+    sp, sm, st = sum(pdm[1:n + 1]), sum(mdm[1:n + 1]), sum(tr[1:n + 1])
+    dx = [0.0] * m
+    for i in range(n + 1, m):
+        sp = sp - sp / n + pdm[i]; sm = sm - sm / n + mdm[i]; st = st - st / n + tr[i]
+        pi, mi = (100 * sp / st, 100 * sm / st) if st else (0, 0)
+        dx[i] = 100 * abs(pi - mi) / (pi + mi) if pi + mi else 0.0
+    a = sum(dx[n + 1:2 * n + 1]) / n
+    for i in range(2 * n, m):
+        a = (a * (n - 1) + dx[i]) / n if i > 2 * n else a
+        out[i] = a
+    d["adx"] = out
+    return out
+
+
+def turtle_filter(n, filt, adx_min):
+    """Donchian-Ausbruch mit EMA-Trendfilter und ADX-Staerke (Turtle-Idee, wie in Open-Source-Skripten fuer BTC 4H)."""
+    def f(d, i):
+        if i < n + 2 or _adx(d)[i] < adx_min:
+            return None
+        hh, ll, e = max(d["h"][i - n:i]), min(d["l"][i - n:i]), E(d, filt)[i]
+        if d["c"][i] > hh and d["c"][i] > e: return "LONG"
+        if d["c"][i] < ll and d["c"][i] < e: return "SHORT"
+    return f
+
+
+def keltner_ausbruch(d, i):
+    e, a = E(d, 20)[i], d["atr"][i]
+    e0, a0 = E(d, 20)[i - 1], d["atr"][i - 1]
+    if d["c"][i] > e + 2 * a and d["c"][i - 1] <= e0 + 2 * a0: return "LONG"
+    if d["c"][i] < e - 2 * a and d["c"][i - 1] >= e0 - 2 * a0: return "SHORT"
+
+
+def ema_trend_ruecksetzer(d, i):
+    """EMA50/200-Ausrichtung + ADX, Einstieg wenn der Kurs nach Beruehrung der EMA50 wieder weggeht."""
+    e50, e200 = E(d, 50)[i], E(d, 200)[i]
+    if i < 210 or _adx(d)[i] < 20:
+        return None
+    if e50 > e200 and d["l"][i - 1] <= E(d, 50)[i - 1] and d["c"][i] > e50 and d["c"][i] > d["o"][i]: return "LONG"
+    if e50 < e200 and d["h"][i - 1] >= E(d, 50)[i - 1] and d["c"][i] < e50 and d["c"][i] < d["o"][i]: return "SHORT"
+
+
+def momentum(look, schwelle):
+    def f(d, i):
+        if i < look + 2: return None
+        r1 = 100 * (d["c"][i] / d["c"][i - look] - 1); r0 = 100 * (d["c"][i - 1] / d["c"][i - 1 - look] - 1)
+        if r1 > schwelle and r0 <= schwelle: return "LONG"
+        if r1 < -schwelle and r0 >= -schwelle: return "SHORT"
+    return f
+
+
+def supertrend_wechsel(d, i):
+    """Vereinfachter Supertrend (ATR 10 x 3): Richtungswechsel des Trailing-Bandes."""
+    if "st" not in d:
+        h, l, c, a = d["h"], d["l"], d["c"], d["atr"]
+        up_b, lo_b, rich = [0.0] * len(c), [0.0] * len(c), [1] * len(c)
+        for j in range(len(c)):
+            m = (h[j] + l[j]) / 2
+            ub, lb = m + 3 * a[j], m - 3 * a[j]
+            if j:
+                if not (ub < up_b[j - 1] or c[j - 1] > up_b[j - 1]): ub = up_b[j - 1]
+                if not (lb > lo_b[j - 1] or c[j - 1] < lo_b[j - 1]): lb = lo_b[j - 1]
+                rich[j] = rich[j - 1]
+                if rich[j] == 1 and c[j] < lb: rich[j] = -1
+                elif rich[j] == -1 and c[j] > ub: rich[j] = 1
+            up_b[j], lo_b[j] = ub, lb
+        d["st"] = rich
+    s = d["st"]
+    if s[i] == 1 and s[i - 1] == -1: return "LONG"
+    if s[i] == -1 and s[i - 1] == 1: return "SHORT"
+
+
+def zufall_kontrolle(d, i):
+    """Kontrollgruppe: Zufallsrichtung etwa alle 4 Stunden. Alles, was nicht klar besser ist, hat keinen belegten Vorteil."""
+    b = int(d["t"][i] // KERZE)
+    if b % 16: return None
+    return "LONG" if ((b * 2654435761) % 4294967296) / 4294967296.0 < 0.5 else "SHORT"
+
+
 STRATEGIEN = [
     # Gruppe: Trend folgen (Kreuzungen)
     ("EMA-Kreuzung 5/13", ema_kreuzung(5, 13)),
@@ -314,6 +407,15 @@ STRATEGIEN = [
     ("Ausbruch 20, nur SHORT", nur(donchian(20), "SHORT")),
     ("RSI 30/70, nur LONG", nur(rsi_umkehr("rsi", 30, 70), "LONG")),
     ("RSI 30/70, nur SHORT", nur(rsi_umkehr("rsi", 30, 70), "SHORT")),
+    # --- neu (Recherche): Turtle-/Keltner-/Supertrend-/Momentum-Regeln und Zufalls-Kontrollgruppe
+    ("Turtle 20 + EMA 100 + ADX 20", turtle_filter(20, 100, 20)),
+    ("Turtle 55 + EMA 200 + ADX 20", turtle_filter(55, 200, 20)),
+    ("Keltner-Ausbruch (EMA 20 +/- 2 ATR)", keltner_ausbruch),
+    ("EMA 50/200 Trend + Ruecksetzer + ADX", ema_trend_ruecksetzer),
+    ("Supertrend (ATR 10 x 3) Wechsel", supertrend_wechsel),
+    ("Momentum 6 Std (1,5 %)", momentum(24, 1.5)),
+    ("Momentum 24 Std (3 %)", momentum(96, 3.0)),
+    ("Zufall (Kontrollgruppe)", zufall_kontrolle),
 ]
 
 # Ausstiegs-Test: dieselben 3 Regeln mit verschiedenen Stop/Ziel-Abstaenden (in ATR)
