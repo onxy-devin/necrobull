@@ -12,9 +12,10 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 START_KAPITAL = 1000.0     # USDT je Bot
-RISIKO_PCT = 1.0           # max. Verlust pro Trade in % des aktuellen Guthabens (bei Stop)
+RISIKO_PCT = 2.5           # max. Verlust pro Trade in % des aktuellen Guthabens (bei Stop); Devin: 2 bis 3 %, Mitte = 2,5
 MAX_EINSATZ_PCT = 50.0     # max. Positionswert in % des aktuellen Guthabens (kein Hebel)
-GEBUEHR_SEITE_PCT = 0.05   # ANNAHME: je Seite in % des Positionswerts (hin und zurueck 0,10 %)
+GEBUEHR_SEITE_PCT = 0.05   # je Seite in % des Positionswerts = OKX-Standard-Taker fuer BTC-USDT-Perpetual (Spot-Taker waere 0,10 %)
+SLIPPAGE_SEITE_PCT = 0.02  # ANNAHME: Marktkurs-Abweichung je Seite zu unseren Ungunsten (Einstieg und Ausstieg)
 TAGESVERLUST_PCT = 3.0     # ab diesem Tagesverlust (in % vom Tagesstart-Guthaben) keine neuen Trades mehr an dem Tag
 MAX_TRADES_TAG = 10        # hoechstens so viele neue Trades pro Tag
 MAX_STUNDEN = 24           # Zeitausstieg: nach so vielen Stunden wird zum Marktkurs geschlossen
@@ -81,12 +82,13 @@ def simuliere(trades, ticks, zeiten, reset_ts, start=None):
         menge = pos / ein
         tag_n += 1
         if grund == "offen":
-            roh = menge * (letzter - ein) * lang
+            roh = menge * (letzter * (1 - lang * SLIPPAGE_SEITE_PCT / 100.0) - ein * (1 + lang * SLIPPAGE_SEITE_PCT / 100.0)) * lang
             offen = dict(t=int(x["t"]), richtung=x["richtung"], einstieg=round(ein, 1), stop=round(x["stop"], 1), ziel=round(x["ziel"], 1),
                          kurs=round(letzter, 1), position=round(pos, 2), pnl=round(roh - pos * GEBUEHR_SEITE_PCT / 100.0, 2))
             break
         gebuehr = pos * GEBUEHR_SEITE_PCT / 100.0 + menge * p_aus * GEBUEHR_SEITE_PCT / 100.0
-        netto = menge * (p_aus - ein) * lang - gebuehr
+        slip = SLIPPAGE_SEITE_PCT / 100.0
+        netto = menge * (p_aus * (1 - lang * slip) - ein * (1 + lang * slip)) * lang - gebuehr
         gebuehren += gebuehr
         vorher = eq; eq += netto
         spitze = max(spitze, eq); dd_max = max(dd_max, (spitze - eq) / spitze * 100.0)

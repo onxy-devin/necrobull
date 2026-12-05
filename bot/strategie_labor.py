@@ -1177,17 +1177,18 @@ var f=document.getElementById("fts");if(f&&D.stand)f.textContent="Stand "+D.stan
   var plus=A.filter(function(a){return a.nt>0&&a.p>0}).length,minus=A.filter(function(a){return a.nt>0&&a.p<0}).length,leer=A.filter(function(a){return a.nt==0}).length,sum=A.reduce(function(s,a){return s+a.g},0),geb=A.reduce(function(s,a){return s+a.geb},0),ntr=A.reduce(function(s,a){return s+a.nt},0);
   var h='<div class="hint">Jeder Bot startet mit <b>'+usd(st)+'</b> (Paper-Trading, Spielgeld) und handelt nur seine eigene Regel. Alles zählt ab dem Reset am <b>'+new Date(K.reset*1000).toLocaleString("de-DE",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"})+'</b>.</div>';
   h+='<div class="seg" id="kseg"><button data-m="orig"'+(mode=="orig"?' class="on"':'')+'>Original-Regeln</button><button data-m="lern"'+(mode=="lern"?' class="on"':'')+'>Mit Lernen aus Fehlern</button></div>';
-  h+='<div class="kpis kkp"><div class="kpi"><span>Bots im Plus</span><b class="pos">'+plus+'</b></div><div class="kpi"><span>Bots im Minus</span><b class="neg">'+minus+'</b></div><div class="kpi"><span>Ohne Trade</span><b>'+leer+'</b></div><div class="kpi"><span>Summe Guthaben</span><b class="'+cl(sum-st*A.length)+'">'+usd(sum)+'</b><small> von '+usd(st*A.length)+'</small></div><div class="kpi"><span>Trades gesamt</span><b>'+ntr+'</b></div><div class="kpi"><span>Gebühren gesamt</span><b>'+usd(geb)+'</b></div></div>';
+  h+='<div class="kpis kkp"><div class="kpi"><span>Bots im Plus</span><b class="pos">'+plus+'</b></div><div class="kpi"><span>Bots im Minus</span><b class="neg">'+minus+'</b></div><div class="kpi"><span>Ohne Trade</span><b>'+leer+'</b></div><div class="kpi"><span>Summe Guthaben</span><b class="'+cl(sum-st*A.length)+'">'+usd(sum)+'</b><small> von '+usd(st*A.length)+'</small></div><div class="kpi"><span>Trades gesamt</span><b>'+ntr+'</b></div><div class="kpi"><span>Gebühren gesamt</span><b>'+usd(geb)+'</b></div>'+(K.bh?'<div class="kpi"><span>BTC halten (Buy &amp; Hold)</span><b class="'+cl(K.bh.pct)+'">'+usd(K.bh.wert)+'</b><small> '+sg(K.bh.pct)+' % · '+A.filter(function(a){return a.g>K.bh.wert}).length+' Bots darüber</small></div>':'')+'</div>';
+  h+='<div class="hint">Richtwerte echter Bots (aus Backtest-Ratgebern): Profitfaktor über 1,5 solide, über 2 sehr gut; größter Rückgang unter 20 % akzeptabel, unter 10 % sehr gut; mindestens 100 Trades, bevor man einer Zahl traut. Wer BTC-Halten nicht schlägt, hat keinen Vorteil. Spalte „Aussage“: unter 30 Trades zu wenig, 30 bis 99 schwach, ab 100 brauchbar.</div>';
   h+='<details class="warn" open><summary>Regeln der Konten (wie bei einem echten Bot)</summary><ul>'
    +'<li><b>Start:</b> '+usd(st)+' je Bot. Gewinne und Verluste werden in USDT berechnet, das Guthaben wächst oder schrumpft (Zinseszins).</li>'
    +'<li><b>Maximaler Verlust pro Trade:</b> '+P.risiko+' % des aktuellen Guthabens bei Stop (am Start '+usd(st*P.risiko/100)+'). Die Positionsgröße wird daraus berechnet: Größe = erlaubter Verlust ÷ Abstand zum Stop.</li>'
    +'<li><b>Maximaler Einsatz:</b> höchstens '+P.einsatz+' % des Guthabens als Positionswert (kein Hebel). Ist das Limit kleiner als die Risiko-Größe, gilt das Limit, der echte Verlust ist dann kleiner.</li>'
-   +'<li><b>Gebühr:</b> '+P.gebuehr+' % je Seite (Annahme), Ausstieg zum echten Kurs (kann schlechter als der Stop sein, Lücken und Slippage möglich).</li>'
+   +'<li><b>Gebühr:</b> '+P.gebuehr+' % je Seite (OKX-Standard-Taker, BTC-USDT-Perpetual) plus Slippage '+P.slip+' % je Seite (Annahme). Ausstieg zum echten Kurs, kann schlechter als der Stop sein.</li>'
    +'<li><b>Schutz:</b> nur eine Position je Bot, nach '+P.tagesverlust+' % Tagesverlust keine neuen Trades mehr an dem Tag, höchstens '+P.maxtrades+' Trades pro Tag, Zeitausstieg nach '+P.stunden+' Std, Positionen unter '+usd(P.minpos)+' werden nicht eröffnet. Funding bleibt unberücksichtigt.</li>'
    +'<li><b>Regel bleibt Regel:</b> Jeder Bot nimmt nur die Signale seiner eigenen Regel. Das Lernen kann Signale nur streichen.</li></ul></details>';
-  var cols=[["n","Bot"],["g","Guthaben"],["p","Gewinn/Verlust"],["pc","%"],["nt","Trades"],["tr","Treffer"],["pf","Profitfaktor"],["dd","Max. Rückgang"],["geb","Gebühren"]];
+  var cols=[["n","Bot"],["g","Guthaben"],["p","Gewinn/Verlust"],["pc","%"],["nt","Trades"],["ax","Aussage"],["tr","Treffer"],["pf","Profitfaktor"],["dd","Max. Rückgang"],["geb","Gebühren"]];
   h+='<div class="tabs2"><table id="ktab"><thead><tr><th>#</th>'+cols.map(function(c){return '<th data-s="'+c[0]+'" style="cursor:pointer">'+c[1]+(sk==c[0]?(sd<0?" ↓":" ↑"):"")+'</th>'}).join("")+'<th>Verlauf</th></tr></thead><tbody>';
-  A.forEach(function(a,i){h+='<tr class="krow" data-n="'+encodeURIComponent(a.n)+'" style="cursor:pointer"><td>'+(i+1)+'</td><td>'+e(a.n)+(a.off?' <small>(Position offen)</small>':'')+'</td><td><b>'+usd(a.g)+'</b></td><td class="'+cl(a.p)+'">'+sg(a.p,"$")+'</td><td class="'+cl(a.pc)+'">'+sg(a.pc)+' %</td><td>'+a.nt+(a.nt?' <small>('+a.w+' / '+a.l+')</small>':'')+'</td><td>'+(a.tr==null?"-":fm(a.tr,0)+" %")+'</td><td>'+(a.pfi?"∞":a.pf==null?"-":fm(a.pf))+'</td><td>'+(a.nt?fm(a.dd)+" %":"-")+'</td><td>'+usd(a.geb)+'</td><td>'+spark(a.k,st)+'</td></tr>';
+  A.forEach(function(a,i){h+='<tr class="krow" data-n="'+encodeURIComponent(a.n)+'" style="cursor:pointer"><td>'+(i+1)+'</td><td>'+e(a.n)+(a.off?' <small>(Position offen)</small>':'')+'</td><td><b>'+usd(a.g)+'</b></td><td class="'+cl(a.p)+'">'+sg(a.p,"$")+'</td><td class="'+cl(a.pc)+'">'+sg(a.pc)+' %</td><td>'+a.nt+(a.nt?' <small>('+a.w+' / '+a.l+')</small>':'')+'</td><td>'+(a.nt<30?"zu wenig":a.nt<100?"schwach":"brauchbar")+'</td><td>'+(a.tr==null?"-":fm(a.tr,0)+" %")+'</td><td class="'+(a.pf!=null&&a.pf>=2?"pos":a.pf!=null&&a.pf<1?"neg":"")+'">'+(a.pfi?"∞":a.pf==null?"-":fm(a.pf))+'</td><td class="'+(a.nt&&a.dd>20?"neg":"")+'">'+(a.nt?fm(a.dd)+" %":"-")+'</td><td>'+usd(a.geb)+'</td><td>'+spark(a.k,st)+'</td></tr>';
    if(sel==a.n){h+='<tr><td></td><td colspan="11">'+detail(a)+'</td></tr>'}});
   h+='</tbody></table></div>';el.innerHTML=h;
   Array.prototype.forEach.call(el.querySelectorAll("#kseg button"),function(b){b.onclick=function(){mode=b.getAttribute("data-m");render()}});
@@ -1416,8 +1417,13 @@ def konten_alle(alle, lern_erg, ticks, zeiten):
         except Exception as e:
             print("Lern-Konto uebersprungen: %s (%s)" % (r["name"], e))
     param = dict(risiko=K.RISIKO_PCT, einsatz=K.MAX_EINSATZ_PCT, gebuehr=K.GEBUEHR_SEITE_PCT, tagesverlust=K.TAGESVERLUST_PCT,
-                 maxtrades=K.MAX_TRADES_TAG, stunden=K.MAX_STUNDEN, minpos=K.MIN_POSITION)
-    return dict(reset=RESET_TS, start=K.START_KAPITAL, param=param, orig=orig, lern=lern)
+                 maxtrades=K.MAX_TRADES_TAG, stunden=K.MAX_STUNDEN, minpos=K.MIN_POSITION, slip=K.SLIPPAGE_SEITE_PCT)
+    j0 = bisect.bisect_left(zeiten, RESET_TS)
+    bh = None
+    if j0 < len(ticks) and ticks[j0][0] - RESET_TS < 3600:       # Vergleich: BTC einfach ab dem Reset gehalten (ohne Gebuehren)
+        p0, p1 = ticks[j0][1], ticks[-1][1]
+        bh = dict(start=round(p0, 1), jetzt=round(p1, 1), wert=round(K.START_KAPITAL * p1 / p0, 2), pct=round(100.0 * (p1 / p0 - 1), 2))
+    return dict(reset=RESET_TS, start=K.START_KAPITAL, param=param, bh=bh, orig=orig, lern=lern)
 
 
 def konten_notiz(konten):
@@ -1434,7 +1440,7 @@ def konten_notiz(konten):
          "- **Start:** %.0f USDT je Bot. Gewinne und Verluste werden in USDT berechnet, das Guthaben waechst oder schrumpft (Zinseszins)." % st,
          "- **Maximaler Verlust pro Trade:** %.1f %% des aktuellen Guthabens bei Stop (am Start %.2f USDT). Die Positionsgroesse wird daraus berechnet: Groesse = erlaubter Verlust / Abstand zum Stop." % (P["risiko"], st * P["risiko"] / 100.0),
          "- **Maximaler Einsatz:** hoechstens %.0f %% des Guthabens als Positionswert, kein Hebel. Ist das Limit kleiner als die Risiko-Groesse, gilt das Limit (der echte Verlust ist dann kleiner)." % P["einsatz"],
-         "- **Gebuehr:** %.2f %% je Seite (Annahme, bitte mit echten OKX-Gebuehren abgleichen). Ausstieg zum echten Kurs, kann schlechter als der Stop sein." % P["gebuehr"],
+         "- **Gebuehr:** %.2f %% je Seite (OKX-Standard-Taker fuer BTC-USDT-Perpetual, Spot-Taker waere 0,10 %%) plus Slippage %.2f %% je Seite (Annahme). Ausstieg zum echten Kurs, kann schlechter als der Stop sein." % (P["gebuehr"], P.get("slip", 0.0)),
          "- **Schutz:** nur eine Position je Bot, nach %.0f %% Tagesverlust keine neuen Trades an dem Tag, hoechstens %d Trades pro Tag, Zeitausstieg nach %d Std, Positionen unter %.0f USDT werden nicht eroeffnet. Funding wird nicht beruecksichtigt." % (P["tagesverlust"], P["maxtrades"], P["stunden"], P["minpos"]),
          "- **Regel bleibt Regel:** Jeder Bot nimmt nur die Signale seiner eigenen Regel. Das Lernen kann Signale nur streichen.",
          "- Die Einstellungen stehen oben in `bot/konten.py` und lassen sich dort aendern. Eine Aenderung gilt rueckwirkend fuer alle Konten, weil alles bei jedem Lauf neu berechnet wird.", ""]
@@ -1452,6 +1458,10 @@ def konten_notiz(konten):
                 "-" if a["tr"] is None else "%.0f %%" % a["tr"], "inf" if a["pfi"] else "-" if a["pf"] is None else "%.2f" % a["pf"],
                 "-" if not a["nt"] else "%.1f %%" % a["dd"], a["geb"], "ja" if a["off"] else "-"))
         z.append("")
+    bh = konten.get("bh")
+    if bh:
+        besser = sum(1 for a in konten["orig"] if a["g"] > bh["wert"])
+        z += ["## Vergleich: BTC einfach halten (Buy & Hold)", "", "1.000 USDT in BTC ab dem Reset (%.1f) bis jetzt (%.1f): **%.2f USDT (%+.2f %%)**, ohne Gebuehren. %d von %d Original-Bots liegen darueber. Wer Buy & Hold nicht schlaegt, hat keinen Vorteil gegenueber Nichtstun. Siehe [[Vergleich mit realen Bots]]." % (bh["start"], bh["jetzt"], bh["wert"], bh["pct"], besser, len(konten["orig"])), ""]
     z += ["## Wichtig beim Lesen", "",
           "- Am Anfang haben die Bots nur wenige Trades. Unter 30 Trades sind Gewinn und Verlust Zufall, ab etwa 100 Trades wird es aussagekraeftig.",
           "- Bei 53 Bots liegt immer einer vorne, auch bei reinem Zufall. Die Zufalls-Kontrollgruppe zeigt, wie das aussieht.",
