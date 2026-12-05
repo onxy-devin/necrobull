@@ -7,9 +7,7 @@ permissions:
   contents: read
   pages: write
   id-token: write
-concurrency:
-  group: pages
-  cancel-in-progress: true
+  actions: write      # damit sich der Lauf selbst neu starten kann (Kette, siehe Job 'next')
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -35,9 +33,35 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    concurrency:
+      group: pages
+      cancel-in-progress: true
     environment:
       name: github-pages
       url: ${{ steps.d.outputs.page_url }}
     steps:
       - id: d
         uses: actions/deploy-pages@v4
+  # GitHub fuehrt geplante Laeufe (cron) nur "nach Moeglichkeit" aus, bei uns etwa stuendlich.
+  # Darum startet sich der Lauf nach etwa 5 Minuten selbst neu. Der cron oben ist die Reserve, falls die Kette einmal abreisst.
+  # Notbremse: Im Repository unter Settings > Secrets and variables > Actions > Variables die Variable KETTE auf "aus" setzen.
+  next:
+    needs: deploy
+    if: ${{ always() && vars.KETTE != 'aus' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Etwa 4 Minuten warten
+        run: sleep 235
+      - name: Naechsten Lauf starten (nur wenn nicht schon einer wartet oder laeuft)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          andere=$(( $(gh run list -R "$REPO" --workflow=dashboard.yml --status in_progress --json databaseId --jq length) + $(gh run list -R "$REPO" --workflow=dashboard.yml --status queued --json databaseId --jq length) - 1 ))
+          echo "Andere Laeufe: $andere"
+          if [ "$andere" -lt 1 ]; then
+            gh workflow run dashboard.yml -R "$REPO"
+          else
+            echo "Es gibt schon einen weiteren Lauf, die Kette wird nicht verdoppelt."
+          fi
