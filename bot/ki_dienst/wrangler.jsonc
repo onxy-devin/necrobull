@@ -1,0 +1,14 @@
+{
+  // Einstellungen fuer den kleinen KI-Dienst bei Cloudflare. Eingerichtet wird er mit ki_einrichten.sh, geheime Schluessel gibt es hier nicht.
+  "name": "necrobull-ki",
+  "main": "worker.js",
+  "compatibility_date": "2026-08-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "ai": { "binding": "AI" },
+  "ratelimits": [
+    { "name": "BREMSE", "namespace_id": "4711", "simple": { "limit": 8, "period": 60 } },
+    { "name": "GESAMT", "namespace_id": "4712", "simple": { "limit": 40, "period": 60 } }
+  ],
+  "observability": { "enabled": false }
+}

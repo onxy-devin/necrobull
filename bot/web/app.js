@@ -112,7 +112,7 @@
     var g = gesamt(), h = halten(), c = chg();
     $("#preis").innerHTML = '<div><p class="was">Bitcoin</p><p class="kurs">' + usd(px()) + "</p>" + (c === null || c === undefined ? "" : '<p class="aend ' + farbig(c, 1) + '">' + pfeil(c) + pct(Math.abs(c)) + " in 24 Stunden</p>") + "</div><dl>" +
       '<a href="#bots"><dt>Alle ' + D.bots.length + " Bots</dt><dd>" + usd(g.v) + '</dd><dd class="' + farbig(g.pc, 1) + '">' + pz(g.pc) + "</dd></a>" + (h === null ? "" : '<a href="#bots"><dt>BTC halten</dt><dd>' + usd(g.st * (1 + h / 100)) + '</dd><dd class="' + farbig(h, 1) + '">' + pz(h) + "</dd></a>") + '</dl><p class="klein">Seit ' + datum(D.reset) + " mit 1.000" + NB + "$ Spielgeld je Bot.</p>";
-    var W = wichtig(); $("#wichtig").innerHTML = "<h2>Jetzt wichtig</h2><ul>" + W.map(function (w) { var e = ET[w.e]; return '<li><a href="#' + w.zu + '"><i class="stock" style="font-style:normal;' + e.css + '">' + e.nr + "</i><span><b>" + w.a + "</b>" + w.b + "</span></a></li>"; }).join("") + '</ul><p class="klein" style="margin-top:14px">Papierkonten, kein echtes Geld. Keine Anlageberatung.</p>'; passe();
+    var W = wichtig(); $("#wichtig").innerHTML = "<h2>Jetzt wichtig</h2><ul>" + W.map(function (w) { var e = ET[w.e]; return '<li><a href="#' + w.zu + '"><i class="stock" style="font-style:normal;' + e.css + '">' + e.nr + "</i><span><b>" + w.a + "</b>" + w.b + "</span></a></li>"; }).join("") + '</ul><p class="klein" style="margin-top:14px">Papierkonten, kein echtes Geld. Keine Anlageberatung.<a class="unten" href="#info">Über die Seite</a></p>'; passe();
   }
   function passe() { if (!breit()) return; var L = $("#links"), li = alle("#wichtig li"), platz = innerHeight - 88, i = li.length; li.forEach(function (x) { x.hidden = false; }); while (i > 1 && L.scrollHeight > platz) li[--i].hidden = true; }
   function wichtig() {
@@ -319,6 +319,7 @@
       return "<section><h3>Die Bots</h3><p style='margin-top:8px'>Die Regeln stammen aus öffentlich bekannten Strategien von Tradern und aus den fertigen Bots von OKX. Sie sind selbst nachgebaut. Die genannten Personen und Firmen haben mit dieser Seite nichts zu tun.</p></section>" +
         "<section><h3>So wird gerechnet</h3><p style='margin-top:8px'>Etwa alle 5 Minuten, mit echten BTC-Kursen. Gebühren, Funding und ein kleiner Aufschlag für schlechte Ausführung sind immer abgezogen. Trades vor dem " + datum(D.live) + " sind nachgerechnet, ab dann laufen die Bots live mit.</p></section>" +
         "<section><h3>Woher die Daten kommen</h3><p style='margin-top:8px'>Kurse, Funding und offene Positionen von OKX. Börsen und Zinsen von Yahoo Finance und der US-Notenbank. Angst und Gier von alternative.me, der Kryptomarkt von CoinGecko. Termine von bls.gov, federalreserve.gov und Forex Factory. Nachrichten von Cointelegraph, BTC-ECHO, Blocktrainer und der US-Notenbank.</p></section>" +
+        (D.ki ? "<section><h3>KI fragen</h3><p style='margin-top:8px'>Die KI läuft bei Cloudflare und bekommt bei jeder Frage die aktuellen Zahlen dieser Seite. Cloudflare hebt die Fragen laut eigener Angabe nicht auf und trainiert nicht damit. Schreib trotzdem nichts Privates hinein. Es gibt ein kostenloses Tageslimit, danach geht es am nächsten Tag weiter.</p></section>" : "") +
         "<section><h3>Wichtig</h3><p style='margin-top:8px'>Ein guter Test und ein gutes Papierkonto sind keine Garantie für echte Gewinne. Mit echtem Geld könnt ihr alles verlieren, was ihr einsetzt.</p></section>";
     }
   };
@@ -390,7 +391,7 @@
       if (a.e !== alt) { Z.mehr = 12; } fuelle(); maleAufzug(); T.hidden = false; document.body.classList.add("offen"); if (a.e !== alt || a.b !== altb) R.scrollTop = war && !breit() && R.scrollTop > innerHeight * .33 ? Math.round(innerHeight * .33) : 0; $("#start").setAttribute("inert", "");
       if (a.e !== alt || a.b !== altb) { var ti = $("#titel"); if (ti && !sofort) ti.focus({ preventScroll: true }); }
     } else { T.hidden = true; document.body.classList.remove("offen"); $("#start").removeAttribute("inert"); schild(null); if (war) { maleStart(); maleWegweiser(); } if (war && opener && opener.focus && document.contains(opener)) opener.focus({ preventScroll: true }); }
-    document.title = (a.b ? bot(a.b).n + ", " : a.e ? (ET[a.e] || INFO).name + ", " : "") + "NecroBull Newszentrale"; kamera(sofort); pausePruefen(); if (haus && a.e) schild(a.e === "trades" ? a.b : null);
+    if (window.NBKI) NBKI.ort(); document.title = (a.b ? bot(a.b).n + ", " : a.e ? (ET[a.e] || INFO).name + ", " : "") + "NecroBull Newszentrale"; kamera(sofort); pausePruefen(); if (haus && a.e) schild(a.e === "trades" ? a.b : null);
   }
   function setze(k, v) { Z[k] = k === "mehr" || k === "archiv" ? Number(v) : v; var y = $("#rolle").scrollTop; fuelle(); $("#rolle").scrollTop = y; var b = $('[data-setz="' + k + ":" + v + '"]'); if (b) b.focus({ preventScroll: true }); }
 
@@ -408,7 +409,7 @@
   function kalender() { var n = jetzt(), p = dat(n, { year: "numeric", month: "numeric", day: "numeric" }).split("."), m = +p[1] - 1, j = +p[2]; return { jahr: j, monat: m, name: dat(n, { month: "long", year: "numeric" }), heute: +p[0], termine: grosse().map(function (x) { return dat(x.t, { year: "numeric", month: "numeric", day: "numeric" }).split("."); }).filter(function (q) { return +q[1] - 1 === m && +q[2] === j; }).map(function (q) { return +q[0]; }) }; }
   function hausDaten() {
     var o = offene(), r = Math.abs(o.reduce(function (a, x) { return a + x.risiko; }, 0)), echte = D.bots.filter(function (b) { return b.g !== "kontrolle"; }).sort(function (a, b) { return konto(b) - konto(a); });
-    return { werte: schilder(), podest: echte.slice(0, 3).map(function (b) { return b.n.replace(/ \(.*/, ""); }), chart: D.k4, ticker: news().slice(0, 3).map(function (n) { return n.ti; }).join("  +++  ") || "Gerade keine neuen Meldungen", kalender: kalender(), ampel: stimmen().ampel, zeiger: Math.min(1, r / (D.bots.length * D.regel.start * D.regel.risiko / 100)), bots: D.bots.map(function (b) { return { id: b.id, r: b.off.length ? b.off[0].d : null }; }) };
+    return { werte: schilder(), podest: echte.slice(0, 3).map(function (b) { return b.n.replace(/ \(.*/, ""); }), chart: D.k4, ticker: news().slice(0, 3).map(function (n) { return n.ti; }).join("  +++  ") || "Gerade keine neuen Meldungen", kalender: kalender(), ki: !!D.ki, ampel: stimmen().ampel, zeiger: Math.min(1, r / (D.bots.length * D.regel.start * D.regel.risiko / 100)), bots: D.bots.map(function (b) { return { id: b.id, r: b.off.length ? b.off[0].d : null }; }) };
   }
   function baueHaus() {
     var c = $("#haus"); try { var test = document.createElement("canvas"); if (!(window.WebGL2RenderingContext && test.getContext("webgl2"))) throw 0; } catch (e) { return ohne(); }
@@ -433,13 +434,13 @@
   });
   function heim() { gehe(""); }
   function klickHaus(ev) {
-    var id = Haus.treffer(ev.clientX, ev.clientY); if (vorspann) return; if (!id || id === "dach") { if (Z.e && breit() && !id) heim(); return; }
+    var id = Haus.treffer(ev.clientX, ev.clientY); if (vorspann) return; if (id === "dach" && !Z.e && D.ki && window.NBKI) { NBKI.auf(); return; } if (!id || id === "dach") { if (Z.e && breit() && !id) heim(); return; }
     if (id === "trades" && Z.e === "trades") { var b = Haus.agentBei(ev.clientX, ev.clientY, id); if (b) { gehe("trades/" + b); return; } }
     if (id !== Z.e || Z.b) gehe(id);
   }
   addEventListener("pointermove", function (ev) {
     if (!haus || ev.pointerType === "touch") return; var z = ev.target, im = z.id === "haus" || z.id === "start" || z.id === "platz" || z.id === "frei"; if (!Z.e && breit()) Haus.maus(ev.clientX / innerWidth * 2 - 1, 1 - ev.clientY / innerHeight * 2); else Haus.maus(0, 0);
-    var id = im && !vorspann ? Haus.treffer(ev.clientX, ev.clientY) : null, li = z.closest && z.closest("#wegweiser li"); if (id === "dach") id = null; if (li) id = li.getAttribute("data-e"); Haus.hover(id); $("#haus").style.cursor = document.body.style.cursor = id && im ? "pointer" : ""; alle("#wegweiser li").forEach(function (l) { l.firstChild.classList.toggle("an", l.getAttribute("data-e") === id); });
+    var id = im && !vorspann ? Haus.treffer(ev.clientX, ev.clientY) : null, li = z.closest && z.closest("#wegweiser li"); var dach = id === "dach" && !Z.e && !!D.ki; if (id === "dach") id = null; if (li) id = li.getAttribute("data-e"); Haus.hover(id); $("#haus").style.cursor = document.body.style.cursor = (id || dach) && im ? "pointer" : ""; alle("#wegweiser li").forEach(function (l) { l.firstChild.classList.toggle("an", l.getAttribute("data-e") === id); });
     if (Z.e === "trades") { var b = im && id === "trades" ? Haus.agentBei(ev.clientX, ev.clientY, "trades") : null, tr = z.closest && z.closest('#inhalt a[href^="#trades/"]'); if (tr) b = tr.getAttribute("href").split("/")[1]; b = b || Z.b; if (b !== hatSchild) schild(b); }
   }, { passive: true });
   addEventListener("keydown", function (ev) {
@@ -449,7 +450,7 @@
   $("#rolle").addEventListener("scroll", pausePruefen, { passive: true }); addEventListener("scroll", pausePruefen, { passive: true });
 
   // ================================================================ Aktuell halten
-  function neuMalen(mitHaus) { maleStart(); maleWegweiser(); maleStand(); if (Z.e) { var R = $("#rolle"), y = R.scrollTop; if (!$("#inhalt").contains(document.activeElement)) { fuelle(); R.scrollTop = y; } } if (haus && mitHaus) { Haus.daten(hausDaten()); richteWegweiser(); } }
+  function neuMalen(mitHaus) { if (window.NBKI) NBKI.pruefe(); maleStart(); maleWegweiser(); maleStand(); if (Z.e) { var R = $("#rolle"), y = R.scrollTop; if (!$("#inhalt").contains(document.activeElement)) { fuelle(); R.scrollTop = y; } } if (haus && mitHaus) { Haus.daten(hausDaten()); richteWegweiser(); } }
   // Neu laden, ohne dass man seine Stelle verliert
   var aktion = 0, geladen = jetzt(); ["pointerdown", "wheel", "keydown", "touchmove"].forEach(function (n) { addEventListener(n, function () { aktion = jetzt(); }, { passive: true }); });
   function neuLaden() { try { sessionStorage.setItem("nb_stand", JSON.stringify({ y: $("#rolle").scrollTop, z: Z, h: weg, t: jetzt() })); } catch (e) { } location.reload(); }
@@ -485,5 +486,5 @@
   var mitVorspann = false; try { mitVorspann = !sessionStorage.getItem("nb_vorspann") && !ruhig && !aktuell().e && !!window.WebGL2RenderingContext; sessionStorage.setItem("nb_vorspann", "1"); } catch (e) { } if (mitVorspann) document.body.classList.add("vorspann"); setTimeout(textZeigen, 9000);
   Z.e = null; maleStart(); maleWegweiser(); maleStand(); maleAufzug(); if (aktuell().e) { var stelle = wieVorher(); zeige(true); if (stelle) $("#rolle").scrollTop = stelle; }
   var F = document.fonts && document.fonts.load ? Promise.all([document.fonts.load("800 20px Tafel", "Ab1"), document.fonts.load("700 20px Tafel", "Ab1"), document.fonts.load("500 16px Text", "Ab1")]) : Promise.resolve(); var los = 0, starte = function () { if (los++) return; baueHaus(); if (Z.e) bilder(); }; F.then(starte, starte); setTimeout(starte, 2500);
-  verbinde(); window.NB = { D: function () { return D; }, Z: Z, live: LIVE, takt: takt, uebernimm: uebernimm, offene: offene };
+  verbinde(); window.NB = { D: function () { return D; }, Z: Z, live: LIVE, takt: takt, uebernimm: uebernimm, offene: offene, gesamt: gesamt, bot: bot, esc: esc, ET: ET };
 })();

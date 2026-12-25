@@ -19,6 +19,7 @@ var D=__DATEN__;
   <p id="stand"></p>
   <a id="mehr" href="#info">Über die Seite</a>
 </header>
+<button id="kiknopf" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="ki" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 22v-2.500A6.500 6.500 0 0 1 9.500 13h1A6.500 6.500 0 0 1 17 19.500V22z"/><circle cx="10" cy="7.500" r="4.500"/><path d="M16.500 1.500h5a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-2l-2.500 2v-2.100a2 2 0 0 1-2-1.900v-3a2 2 0 0 1 1.500-2z" class="blase"/></svg>KI fragen</button>
 <main id="start">
   <h1 class="nurvorlesen">NecroBull Newszentrale: BTC-Strategien auf Papierkonten</h1>
   <div id="links">
@@ -40,9 +41,26 @@ var D=__DATEN__;
   </div>
 </div>
 <div id="schild" hidden></div>
+<section id="ki" role="dialog" aria-modal="false" aria-labelledby="kititel" hidden>
+  <header id="kikopf">
+    <h2 id="kititel" tabindex="-1">KI fragen</h2>
+    <button id="kineu" type="button" hidden>Neu anfangen</button>
+    <button id="kizu" class="zumachen" type="button" aria-label="Schließen"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3 17 17M17 3 3 17"/></svg></button>
+    <p>Kennt alle Zahlen im Haus und erklärt sie dir.</p>
+  </header>
+  <div id="kiliste"></div>
+  <form id="kiform">
+    <label class="nurvorlesen" for="kifeld">Deine Frage</label>
+    <textarea id="kifeld" rows="1" maxlength="400" placeholder="Deine Frage" enterkeyhint="send" autocomplete="off"></textarea>
+    <button id="kisenden" type="submit" aria-label="Frage senden" disabled><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 17V3.500M4 9.500l6-6 6 6"/></svg></button>
+    <p>Die KI kann sich irren. Keine Anlageberatung.</p>
+  </form>
+  <p id="kilaut" class="nurvorlesen" aria-live="polite"></p>
+</section>
 <noscript><p class="ohnejs">Diese Seite braucht JavaScript. Bitte im Browser einschalten.</p></noscript>
 <script>/*THREE*/</script>
 <script>/*HAUS*/</script>
 <script>/*APP*/</script>
+<script>/*KI*/</script>
 </body>
 </html>

@@ -32,8 +32,10 @@ jobs:
         run: |
           python bot/strategie_labor.py
           mkdir -p public
-          cp "$HOME/Projekte/obsidian-vault/Lernen/Auswertung/Strategie-Dashboard.html" public/index.html
-          cp "$HOME/Projekte/obsidian-vault/Lernen/Auswertung/Strategie-Daten.json" public/daten.json
+          A="$HOME/Projekte/obsidian-vault/Lernen/Auswertung"
+          cp "$A/Strategie-Dashboard.html" public/index.html
+          cp "$A/Strategie-Daten.json" public/daten.json
+          if [ -f "$A/Strategie-KI.json" ]; then cp "$A/Strategie-KI.json" public/ki.json; fi      # Wissen fuer den Knopf "KI fragen"
       - name: Zwischenspeicher sichern
         uses: actions/cache/save@v4
         with:
@@ -70,7 +72,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: |
-          andere=$(( $(gh run list -R "$REPO" --workflow=dashboard.yml --status in_progress --json databaseId --jq length) + $(gh run list -R "$REPO" --workflow=dashboard.yml --status queued --json databaseId --jq length) - 1 ))
+          # Nur Laeufe der letzten 20 Minuten zaehlen, ohne diesen hier. Vorher zaehlte ein Lauf mit, der bei GitHub seit dem 7.12.2026
+          # auf "wartet" haengt, darum riss die Kette ab und die Seite wurde nur noch etwa alle 40 Minuten gerechnet.
+          seit=$(date -u -d "20 minutes ago" +%Y-%m-%dT%H:%M:%SZ)
+          andere=$(gh run list -R "$REPO" --workflow=dashboard.yml --limit 20 --json databaseId,status,createdAt --jq "[.[] | select(.databaseId != $GITHUB_RUN_ID and .status != \"completed\" and .createdAt > \"$seit\")] | length")
           echo "Andere Laeufe: $andere"
           if [ "$andere" -lt 1 ]; then
             gh workflow run dashboard.yml -R "$REPO"

@@ -5,8 +5,10 @@ Den Block `var D=` liest auch der Telegram-Bot (Daten/dashboard_info.py), darum 
 Nur Paper Trading, keine Anlageberatung."""
 import base64, bisect, hashlib, json
 from datetime import datetime
+from zoneinfo import ZoneInfo
 from pathlib import Path
 
+import ki as KI
 import profis as P
 import profi_daten as PD
 import welt as W
@@ -69,7 +71,7 @@ def _b64(name): return base64.b64encode((WEB / name).read_bytes()).decode("ascii
 def bau():
     """Kennung der Website-Dateien: Aendert sie sich, laden offene Seiten sich einmal neu."""
     h = hashlib.sha1()
-    for n in ("seite.html", "seite.css", "app.js", "haus.js"): h.update((WEB / n).read_bytes())
+    for n in ("seite.html", "seite.css", "app.js", "haus.js", "ki.js"): h.update((WEB / n).read_bytes())
     return h.hexdigest()[:10]
 
 
@@ -78,11 +80,13 @@ def html(D):
     lies = lambda n: (WEB / n).read_text(encoding="utf-8")
     s = lies("seite.html").replace("/*CSS*/", lies("seite.css").replace("__SCHRIFT_TAFEL__", _b64("tafel.woff2")).replace("__SCHRIFT_TEXT__", _b64("text.woff2")))
     js = json.dumps(D, separators=(",", ":"), ensure_ascii=False).replace("</", "<\\/")
-    return s.replace("/*THREE*/", lies("three.min.js")).replace("/*HAUS*/", lies("haus.js")).replace("/*APP*/", lies("app.js")).replace("__DATEN__", js)
+    return s.replace("/*THREE*/", lies("three.min.js")).replace("/*HAUS*/", lies("haus.js")).replace("/*APP*/", lies("app.js")).replace("/*KI*/", lies("ki.js")).replace("__DATEN__", js)
 
 
 def schreibe(D, ordner, mit_json=False):
-    ordner.mkdir(parents=True, exist_ok=True); D["bau"] = bau()
+    ordner.mkdir(parents=True, exist_ok=True); D["bau"] = bau(); D["ki"] = KI.adresse()
     (ordner / "Strategie-Dashboard.html").write_text(html(D), encoding="utf-8")
     if mit_json:                                    # nur online: die offene Seite holt sich damit neue Zahlen, ohne neu zu laden
         (ordner / "Strategie-Daten.json").write_text(json.dumps(D, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
+        try: KI.schreibe(D, ordner, ZoneInfo("Europe/Berlin"))          # Wissen fuer den Knopf "KI fragen"
+        except Exception as e: print("Achtung: Das Wissen fuer die KI fehlt (%s: %s). Die Seite selbst ist in Ordnung." % (type(e).__name__, e))

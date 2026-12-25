@@ -209,6 +209,53 @@ a.rang:hover .t b{text-decoration:underline;text-underline-offset:4px}
 #schild{position:absolute;z-index:4;top:0;left:0;padding:5px 12px 6px;border-radius:8px;background:#fff;color:#0a1028;font-weight:650;font-size:16px;white-space:nowrap;pointer-events:none}
 #schild::after{content:"";position:absolute;left:50%;bottom:-6px;margin-left:-6px;border:6px solid transparent;border-bottom:0;border-top-color:#fff}
 
+/* ---------- KI fragen: gehoert zum Agenten auf dem Dach, seine Farbe ist Weiss */
+#kiknopf{position:absolute;z-index:6;top:calc(10px + env(safe-area-inset-top));right:var(--rand);display:flex;align-items:center;gap:8px;height:42px;padding:0 18px 0 13px;border:0;border-radius:999px;background:#fff;color:#0a1028;font-weight:700;font-size:16px;cursor:pointer;transition:right .55s cubic-bezier(.2,.8,.2,1),opacity .7s,background .2s}
+#kiknopf[hidden]{display:none}#kiknopf:hover{background:#d8e2ff}
+#kiknopf svg{width:25px;height:25px;fill:#0a1028;flex:none}#kiknopf .blase{fill:#2f7bff}
+.vorspann #kiknopf{opacity:0;transition:none}
+.mitki #mehr{margin-right:152px}
+#wichtig .unten{display:none;margin-left:6px;text-underline-offset:4px}
+#ki{position:fixed;z-index:7;top:calc(64px + var(--kiy,0px));right:var(--rand);width:min(400px,calc(100vw - 32px));height:min(660px,calc(var(--kih,100vh) - 84px));display:flex;flex-direction:column;overflow:hidden;border-radius:18px;background:#0d1533;box-shadow:0 0 0 1px rgba(165,182,255,.2),0 26px 70px rgba(1,3,12,.75);transform-origin:calc(100% - 60px) 0;transition:transform .26s cubic-bezier(.2,.8,.2,1),opacity .2s,right .55s cubic-bezier(.2,.8,.2,1),visibility 0s}
+#ki[hidden]{display:flex;visibility:hidden;opacity:0;transform:scale(.94) translateY(-10px);transition:transform .18s ease-in,opacity .18s,visibility 0s .18s}
+#kikopf{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:0 14px;padding:15px 12px 14px 20px;background:#fff;color:#0a1028;flex:none}
+#kikopf h2{font:800 34px/1 Tafel,sans-serif;outline:0}
+#kikopf p{grid-column:1/-1;font-size:15.5px;line-height:1.35;color:#3d4668;padding-right:8px}
+#kikopf .zumachen{width:40px;height:40px;border-radius:50%;color:#0a1028}#kikopf .zumachen:hover{background:#e3e9fb}
+#kizu{grid-column:3}#kineu{grid-column:2;border:0;background:none;padding:8px 0;font-size:15px;font-weight:600;text-decoration:underline;text-underline-offset:4px;cursor:pointer}#kineu[hidden]{display:none}
+#kikopf :focus-visible{outline-color:#2f7bff}
+#kiliste{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:18px 20px 22px;scrollbar-width:thin;scrollbar-color:#33407a transparent}
+.kihallo{font:750 27px/1.1 Tafel,sans-serif}
+.kivor{margin-top:12px;border-bottom:1px solid var(--linie)}
+.kivor button{display:block;width:100%;padding:13px 0;border:0;border-top:1px solid var(--linie);background:none;text-align:left;font-weight:600;line-height:1.35;cursor:pointer}
+.kivor button:hover{text-decoration:underline;text-underline-offset:4px}
+.kifrage{width:fit-content;max-width:86%;margin:22px 0 0 auto;padding:9px 15px 10px;border-radius:16px 16px 4px 16px;background:#25336f;line-height:1.4;overflow-wrap:anywhere;white-space:pre-line}
+.kifrage:first-child{margin-top:0}
+.kiantwort{margin-top:14px;line-height:1.5;overflow-wrap:anywhere}
+.kiantwort p+p,.kiantwort p+ul,.kiantwort ul+p{margin-top:9px}
+.kiantwort li{position:relative;padding-left:17px}.kiantwort li+li{margin-top:5px}
+.kiantwort li::before{content:"";position:absolute;left:2px;top:.62em;width:6px;height:6px;border-radius:50%;background:#8fa2e6}
+.kiantwort p a,.kiantwort li a{font-weight:650;text-underline-offset:4px;text-decoration-color:rgba(238,242,255,.45)}
+.kiantwort p a:hover,.kiantwort li a:hover{text-decoration-color:currentColor}
+.kizu{display:flex;align-items:center;gap:11px;width:fit-content;margin-top:15px;font-weight:650;text-decoration:none}
+.kizu .stock{font-style:normal;flex:none}.kizu:hover{text-decoration:underline;text-underline-offset:4px}
+.kifehler{color:#ffd166}
+.kiantwort .mehrzeigen{margin-top:12px;display:block}
+.kiwarte{display:flex;align-items:flex-end;gap:14px;color:var(--leise)}
+.laeufer{width:22px;height:33px;flex:none;animation:kilauf 3.2s linear infinite}
+.laeufer .bein rect{fill:#7686c4;transform-box:fill-box;transform-origin:50% 0;animation:kibein .52s ease-in-out infinite alternate}
+.laeufer .zwei rect{animation-direction:alternate-reverse}
+.kiwarte span{padding-left:66px;margin-left:-66px;transform:translateX(66px)}
+@keyframes kibein{from{transform:rotate(-24deg)}to{transform:rotate(24deg)}}
+@keyframes kilauf{0%{transform:translateX(0)}48%{transform:translateX(52px)}50%{transform:translateX(52px) scaleX(-1)}98%{transform:translateX(0) scaleX(-1)}100%{transform:translateX(0)}}
+#kiform{flex:none;display:grid;grid-template-columns:1fr auto;gap:0 10px;align-items:end;padding:12px 14px 11px;border-top:1px solid var(--linie);background:#0a112b}
+#kifeld{grid-column:1;resize:none;height:44px;min-height:44px;max-height:132px;padding:10px 15px;border:2px solid #3a4787;border-radius:22px;background:#0d1533;color:var(--text);font:450 17px/1.35 Text,system-ui,sans-serif;outline:0;scrollbar-width:none}
+#kifeld::placeholder{color:#8f9bc9}#kifeld:focus{border-color:#fff}
+#kisenden{width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:50%;background:#fff;color:#0a1028;cursor:pointer}
+#kisenden svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+#kisenden:disabled{background:#2a3566;color:#8d99c4;cursor:default}
+#kiform p{grid-column:1/-1;margin-top:8px;padding-left:4px;font-size:14px;line-height:1.3;color:#98a4d0}
+
 /* ---------- Handy und iPad hochkant */
 @media (max-width:999px){
   .offen{overflow:hidden}
@@ -219,7 +266,7 @@ a.rang:hover .t b{text-decoration:underline;text-underline-offset:4px}
   #platz{position:absolute;top:calc(112px + env(safe-area-inset-top));left:6px;right:6px;height:calc(var(--hh) - 116px - env(safe-area-inset-top))}
   #preis{position:absolute;top:calc(40px + env(safe-area-inset-top));left:var(--rand);right:var(--rand);display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
   #preis .was,#preis .klein,#preis dl a+a{display:none}
-  #preis .kurs{font-size:46px}#preis .aend{font-size:15px;margin-top:3px}
+  #preis .kurs{font-size:46px}#preis .aend{font-size:15px;margin-top:3px;white-space:nowrap}
   #preis dl{margin:0;border:0}
   #preis dl a{border:0;padding:0;grid-template-columns:auto auto;gap:0 8px;justify-content:end;line-height:1.3}
   #preis dl dt{grid-column:1/-1;text-align:right;font-size:15px}
@@ -230,9 +277,26 @@ a.rang:hover .t b{text-decoration:underline;text-underline-offset:4px}
   #blatt>*{padding-left:max(var(--innen),calc(50vw - 360px));padding-right:max(var(--innen),calc(50vw - 360px))}
   .aufzug.flach{padding-left:max(12px,calc(50vw - 360px));padding-right:max(12px,calc(50vw - 360px))}
   #band .ziffer{font-size:190px;opacity:.09}
+  /* Handy: Gespraech ueber den ganzen Schirm, im Stockwerk sitzt der Knopf unten rechts am Daumen */
+  #ki{inset:0 0 auto 0;width:auto;height:var(--kih,100vh);transform:translateY(var(--kiy,0px));border-radius:0;box-shadow:none;transition:opacity .2s,visibility 0s}
+  @supports (height:100dvh){#ki{height:var(--kih,100dvh)}}
+  #ki[hidden]{transform:translateY(24px)}
+  #kikopf{padding:calc(14px + env(safe-area-inset-top)) max(12px,calc(50vw - 360px)) 13px max(20px,calc(50vw - 360px))}
+  #kiliste{padding-left:max(20px,calc(50vw - 360px));padding-right:max(20px,calc(50vw - 360px))}
+  #kiform{padding:11px max(14px,calc(50vw - 360px)) calc(10px + env(safe-area-inset-bottom)) max(14px,calc(50vw - 360px))}
+  .kiauf{overflow:hidden}
+  .offen #kiknopf{position:fixed;top:auto;bottom:calc(16px + env(safe-area-inset-bottom));right:16px;height:48px;box-shadow:0 8px 26px rgba(1,3,12,.6)}
+  .mitki #inhalt{padding-bottom:96px}
+}
+@media (max-width:699px){
+  .mitki #mehr{display:none}#wichtig .unten{display:inline}
+  .mitki #kiknopf{top:calc(8px + env(safe-area-inset-top));height:38px;padding:0 15px 0 11px}.mitki.offen #kiknopf{top:auto;height:48px;padding:0 19px 0 14px}
+  .mitki #preis{top:calc(52px + env(safe-area-inset-top))}
+  .mitki #platz{top:calc(122px + env(safe-area-inset-top));height:calc(var(--hh) - 126px - env(safe-area-inset-top))}
 }
 @media (max-width:999px) and (min-width:700px){#preis .kurs{font-size:64px}#platz{top:140px;height:calc(var(--hh) - 152px)}}
 @supports (height:100svh){@media (max-width:999px){:root{--hh:calc(100svh - 46px)}}}
+@media (max-width:359px){#preis dl{display:none}}
 @media (max-width:480px){
   .zeile{grid-template-columns:1fr auto}.zeile .ri{grid-column:1/-1}
   .rang{grid-template-columns:24px minmax(0,1fr) auto}.rang svg.funke{display:none}
@@ -261,6 +325,9 @@ a.rang:hover .t b{text-decoration:underline;text-underline-offset:4px}
   .offen #kopf{right:var(--pw)}
   .offen #heim{display:flex;align-items:center;gap:10px;background:#080d22;border-radius:999px;padding:9px 18px 10px 15px;font-weight:600;text-decoration:none}.offen #heim:hover{background:#18224c}
   .offen #mehr,.offen #stand{display:none}
+  #ki.leer{height:auto;max-height:min(660px,calc(var(--kih,100vh) - 84px))}
+  .offen #kiknopf{right:calc(var(--pw) + 22px)}
+  .offen #ki{right:calc(var(--pw) + 76px);width:min(400px,calc(100vw - var(--pw) - 94px))}
   #tafel{inset:0 0 0 auto;width:var(--pw)}
   #tafel[hidden]{transform:translateX(calc(100% + 80px))}
   #frei{display:none}#blatt{min-height:100%;box-shadow:none}
