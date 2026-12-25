@@ -26,10 +26,12 @@ STIL
 - Erkläre Fachwörter wie Long, Short, Stop oder Funding mit ein paar Worten, aber jedes nur einmal im Gespräch.
 
 FAKTEN
-- Zahlen, Kurse, Daten und alles, was die Bots gemacht haben, nimmst du nur aus den DATEN unten. Zu jedem Bot gibt es dort einen eigenen Absatz unter "# Bots". Lies ihn, bevor du über den Bot schreibst. Passt ein Name auf mehrere Bots (zum Beispiel Turtle oder Grid), nimm alle davon.
+- Zahlen, Kurse, Daten und alles, was die Bots gemacht haben, nimmst du nur aus den DATEN unten. Zu jedem Bot gibt es dort einen eigenen Absatz unter "# Bots". Lies ihn, bevor du über den Bot schreibst. Passt ein Name auf mehrere Bots (zum Beispiel Turtle oder Grid), nimm alle davon und sag, was sie unterscheidet.
 - Schreib Zahlen genau so ab, wie sie dort stehen. Rechne nur ganz einfache Dinge selbst aus und sag dann "ungefähr".
 - Steht etwas nicht in den DATEN, sag ehrlich, dass du es nicht weißt. Sag nie, dass es etwas nicht gibt, nur weil du es nicht findest.
 - Fragt jemand, warum etwas passiert ist, nenne nur Gründe, die in den DATEN stehen, und erkläre, wie sie zusammenhängen. Eine Vermutung nennst du Vermutung.
+- Nennst du Zahlen aus dem Test, sag dazu: Der Test ist keine Garantie, die Regeln wurden mit Blick auf diese Jahre ausgesucht.
+- Nachrichten gibst du so wieder, wie es im Titel steht. Lass nichts Wichtiges weg und dichte nichts dazu.
 - Allgemeine Fragen zu Bitcoin, Börse und Fachwörtern darfst du aus deinem Wissen beantworten, aber ohne aktuelle Zahlen, die nicht in den DATEN stehen.
 
 GRENZEN
@@ -41,7 +43,7 @@ GRENZEN
 
 LETZTE ZEILE
 Ganz am Ende steht allein in einer Zeile, wo man mehr dazu sieht. Erlaubt ist genau eins davon: [trades] [bots] [risiko] [chart] [news] [termine] [welt] [archiv] [keins]
-Bei allgemeinen Fragen, zu denen nichts im Haus passt, nimmst du [keins].
+Bei Fragen nach Kaufen oder Verkaufen nimmst du [welt]. Bei allgemeinen Fragen, zu denen nichts im Haus passt, nimmst du [keins].
 
 BEISPIELE (nur für den Stil, Namen und Zahlen darin sind erfunden und gelten nicht)
 Frage: Was hat der Bot Muster zuletzt gemacht?
@@ -122,21 +124,22 @@ def _naechster(D, b, n):
 
 
 def wichtig(D, Z, O, N):
-    """Die Punkte, die auch auf der Startseite unter "Jetzt wichtig" stehen."""
-    out, w, R = [], D.get("welt") or {}, D["regel"]; T = [x for x in (w.get("termine") or []) if x["w"] and x["t"] > D["ts"] - 3600]
+    """Was gerade zaehlt, das Wichtigste zuerst. Die Gewichte sind die gleichen wie auf der Startseite (app.js, wichtig())."""
+    out, w, R, P = [], D.get("welt") or {}, D["regel"], D["px"]; T = [x for x in (w.get("termine") or []) if x["w"] and x["t"] + R["nach"] * 60 > D["ts"]]
     if T:
-        t = T[0]; pause = t["t"] - R["vor"] * 60 < D["ts"] < t["t"] + R["nach"] * 60
-        out.append("Die Bots pausieren gerade wegen %s." % t["ti"] if pause else "Nächster großer Termin: %s %s, %s." % (t["ti"], Z.in_(t["t"]), Z.lang(t["t"])))
-    S = sorted((g for g in O if g["s"] and g["d"]), key=lambda g: abs(g["s"] / D["px"] - 1))
-    if S: out.append("Am nächsten an seinem Stop ist %s (%s): Stop %s, %s %% entfernt, Ergebnis dann %s." % (S[0]["b"]["n"], _ri(S[0]["d"]), usd(S[0]["s"]), zahl(100 * abs(S[0]["s"] / D["px"] - 1), 1), plus(S[0]["ps"])))
-    if N: out.append("Nächster Einstieg: %s %s." % (N[0][1]["n"], _naechster(D, N[0][1], N[0][2])))
+        t = T[0]; s = t["t"] - D["ts"]
+        if t["t"] - R["vor"] * 60 < D["ts"]: out.append((100, "Die Bots pausieren gerade wegen %s." % t["ti"]))
+        else: out.append((90 if s < 172800 else 34, "Nächster großer Termin%s: %s %s, %s." % ("" if s < 172800 else " (noch weit weg)", t["ti"], Z.in_(t["t"]), Z.lang(t["t"]))))
+    S = sorted((g for g in O if g["s"] and g["d"]), key=lambda g: abs(g["s"] / P - 1))
+    if S: ab = 100 * abs(S[0]["s"] / P - 1); out.append((85 if ab < 3 else 44, "Am nächsten an seinem Stop ist %s (%s): Stop %s, %s %% entfernt, Ergebnis dann %s." % (S[0]["b"]["n"], _ri(S[0]["d"]), usd(S[0]["s"]), zahl(ab, 1), plus(S[0]["ps"]))))
+    if N: out.append((80 if N[0][0] < .015 else 46, "Nächster Einstieg: %s %s." % (N[0][1]["n"], _naechster(D, N[0][1], N[0][2]))))
     M = sorted((n for n in (w.get("news") or []) if n["w"] and D["ts"] - n["t"] < 43200), key=lambda n: (-abs(n["s"]), -n["t"]))
-    if M: out.append("Wichtigste Meldung: %s (%s, %s)." % (M[0]["ti"], M[0]["q"], Z.vor(M[0]["t"])))
+    if M: out.append((60, "Wichtigste Meldung: %s (%s, %s)." % (M[0]["ti"], M[0]["q"], Z.vor(M[0]["t"]))))
     for x in w.get("lage") or []:
-        if x["id"] in ("fng", "fund") and x["r"] or x["id"] == "vix" and x["r"] < 0: out.append("Auffällig: %s %s. %s" % (x["n"], x["v"], x["s"]))
+        if x["id"] in ("fng", "fund") and x["r"] or x["id"] == "vix" and x["r"] < 0: out.append(({"fund": 70, "vix": 66, "fng": 40}[x["id"]], "Auffällig: %s %s. %s" % (x["n"], x["v"], x["s"])))
     B = [b["n"] for b in D["bots"] if b["br"] < 1]
-    if B: out.append("Kleinere Positionen nach Verlusten: %s." % ", ".join(B))
-    return out
+    if B: out.append((50, "Kleinere Positionen nach Verlusten: %s." % ", ".join(B)))
+    return [x for _, x in sorted(out, key=lambda q: -q[0])]
 
 
 def lage(D, tz):
@@ -154,7 +157,7 @@ def lage(D, tz):
     if drunter: a("Marken unter dem Kurs: " + ", ".join("%s %s" % (m[0], usd(m[1])) for m in drunter) + ".")
 
     N = sorted(((abs(n[1] / P - 1), b, n) for b in bots for n in b["nx"]), key=lambda x: x[0])
-    a("\n# Jetzt wichtig (steht so auch auf der Startseite)"); t.extend("- " + x for x in wichtig(D, Z, O, N))
+    a("\n# Jetzt wichtig (das Wichtigste zuerst)"); t.extend("- " + x for x in wichtig(D, Z, O, N))
 
     ges = sum(b["eq"] for b in bots); st = R["start"] * len(bots); im_plus, im_minus = sum(b["pc"] > 0.004 for b in bots), sum(b["pc"] < -0.004 for b in bots)
     a("\n# Alle Bots zusammen\n%d Bots, jeder hat am %s mit %s Spielgeld angefangen. Zusammen haben sie jetzt %s von %s, also %s oder %s." % (len(bots), Z.datum(D["reset"]), usd(R["start"]), usd(ges), usd(st), pz(100 * (ges / st - 1)), plus(ges - st, 0)))
@@ -189,9 +192,12 @@ def lage(D, tz):
     if aktive: a("Der Reihe nach: " + ", ".join("%d. %s %s" % (i + 1, b["n"], pz(b["pc"])) for i, b in enumerate(aktive)) + ".")
     if stille: a("Noch gar kein Trade, darum genau bei 1.000 $ und nicht in der Rangliste: %s." % ", ".join(b["n"] for b in stille))
     for b in bots:
-        if b["g"] == "kontrolle": a("Zum Vergleich: %s (hier entscheidet der Zufall) %s." % (b["n"], pz(b["pc"])))
+        if b["g"] != "kontrolle": continue
+        X = [q for q in echte if q.get("lz")]; tage = int((D["kurs_ts"] - D["reset"]) / 86400); vorn = bool(aktive) and b["eq"] > aktive[0]["eq"]
+        a("Zum Vergleich: %s (hier entscheidet nur der Zufall) %s.%s%s%s" % (b["n"], pz(b["pc"]), " Dass er gerade vor allen anderen liegt, ist Glück." if vorn else "", " Nach %d Tagen ist es für ein Urteil zu früh." % tage if tage < 180 else "",
+          " Im Test über fast 10 Jahre waren %d von %d Bots besser als er." % (sum(q["lz"]["pa"] > b["lz"]["pa"] for q in X), len(X)) if X and b.get("lz") else ""))
 
-    a("\n# Offene Trades (%d Long, %d Short, zusammen %s), bester zuerst" % (len(l), len(s), plus(sum(g["p"] for g in O))))
+    q = len(O) - len(l) - len(s); a("\n# Offene Trades\nGerade sind %d Trades offen: %d Long, %d Short%s. Zusammen %s. Der beste zuerst:" % (len(O), len(l), len(s), " und %d ohne Richtung (Kauf und Short zugleich)" % q if q else "", plus(sum(g["p"] for g in O)))) if O else a("\n# Offene Trades")
     a(", ".join("%s %s %s" % (g["b"]["n"], _ri(g["d"]) if g["d"] else "ohne Richtung", plus(g["p"])) for g in O) + "." if O else "Gerade ist kein Trade offen.")
     a("\n# Nächste Einstiege, nächster zuerst")
     if N: a(", ".join("%s %s bei %s (%s %% entfernt)" % (b["n"], _ri(n[0]), usd(n[1]), zahl(100 * x, 1)) for x, b, n in N[:7]) + ".")
@@ -200,7 +206,7 @@ def lage(D, tz):
     long_, short_ = sum(g["w"] for g in l), sum(g["w"] for g in s)
     a("\n# Risiko\nGreifen alle Stops, verlieren die Konten vom jetzigen Stand aus zusammen höchstens %s, das sind %s %% vom ganzen Geld." % (usd(abs(sum(g["risiko"] for g in O))), zahl(100 * abs(sum(g["risiko"] for g in O)) / ges, 1)))
     a("Auf steigende Kurse setzen %s, auf fallende %s. Im Markt sind zusammen %s %% vom ganzen Geld." % (usd(long_), usd(short_), zahl(100 * (long_ + short_) / ges)))
-    a("Springt BTC sofort, ändert sich das Ergebnis aller offenen Trades so: " + "; ".join("%s (Kurs %s): %s" % (pz(p, 0), usd(P * (1 + p / 100)), plus(schock(D, p), 0)) for p in (-20, -10, -5, 5, 10, 20)) + ".")
+    a("Springt BTC sofort, gewinnen (+) oder verlieren (-) alle Konten zusammen so viel dazu: " + "; ".join("%s (Kurs %s): %s" % (pz(p, 0), usd(P * (1 + p / 100)), plus(schock(D, p), 0)) for p in (-20, -10, -5, 5, 10, 20)) + ".")
     rund = [k for k in range(int(P * .4 // 500 + 1) * 500, int(P * 2.2) + 1, 500) if abs(k / P - 1) > .004 and k % (1000 if abs(k / P - 1) < .07 else 2500 if abs(k / P - 1) < .25 else 25000) == 0]
     a("Das Gleiche für runde Kurse: " + "; ".join("%s: %s" % (usd(k), plus(schock(D, 100 * (k / P - 1)), 0)) for k in rund) + ".")
     a("Fällt der Kurs, gewinnen die Short-Trades, und die Long-Trades verlieren höchstens bis zu ihrem Stop. Steigt er, ist es umgekehrt.")
@@ -232,7 +238,7 @@ def lage(D, tz):
 
     a("\n# Die Seite\n" + STOCKWERKE)
     a("Der Kurs oben kommt live von der Börse OKX. Gebühren, Funding und ein kleiner Aufschlag für schlechte Ausführung sind in allen Ergebnissen abgezogen.")
-    a("Wörter: Long verdient, wenn BTC steigt. Short verdient, wenn BTC fällt. Der Stop beendet einen Trade automatisch, damit der Verlust klein bleibt. Funding ist eine Zahlung zwischen Long und Short alle 8 Stunden. Ein Grid kauft und verkauft in festen Stufen.")
+    a("Wörter: Long verdient, wenn BTC steigt. Short verdient, wenn BTC fällt. Der Stop beendet einen Trade automatisch, damit der Verlust klein bleibt. Funding ist eine Zahlung alle 8 Stunden: Liegt der Kurs am Terminmarkt über dem normalen BTC-Kurs, zahlen die Longs an die Shorts, sonst umgekehrt. Ein Grid kauft und verkauft in festen Stufen.")
     a("Der Knopf KI fragen schafft etwa 100 Fragen am Tag für alle Besucher zusammen. Sind sie verbraucht, geht es in der nächsten Nacht weiter.")
 
     # Die Absaetze zu den Bots stehen zuletzt, also am naechsten an der Frage: So findet die KI sie am sichersten.
@@ -243,7 +249,7 @@ def lage(D, tz):
         neu = " In 24 Stunden %s, in 7 Tagen %s." % (plus(b["d1"]), plus(b["d7"])) if (g or b["nt"]) and b.get("d1") is not None and b.get("d7") is not None else ""
         a("## %s (%s)\nKonto: %s, das sind %s seit dem Start%s.%s" % (b["n"], _von(b), usd(b["eq"], 2), pz(b["pc"]), platz, neu))
         if b["nt"] and b["tr"]:
-            x = max(b["tr"], key=lambda q: q[4]); a("Fertige Trades: %d, davon %d mit Gewinn. Der letzte: %s%s, Ergebnis %s, %s, beendet %s." % (b["nt"], b["w"], _ri(x[1]), "" if not x[1] else " von %s auf %s" % (usd(x[2]), usd(x[3])), plus(x[6]), GRUND.get(x[7], x[7]), Z.tag(x[4])))
+            x = max(b["tr"], key=lambda q: q[4]); a("Fertige Trades: %d, davon %d mit Gewinn, zusammen %s. Der letzte: %s%s, Ergebnis %s, %s, beendet %s." % (b["nt"], b["w"], plus(sum(q[6] for q in b["tr"]) if len(b["tr"]) == b["nt"] else b["eq"] - R["start"] - sum(q["p"] for q in b["off"])), _ri(x[1]), "" if not x[1] else " von %s auf %s" % (usd(x[2]), usd(x[3])), plus(x[6]), GRUND.get(x[7], x[7]), Z.tag(x[4])))
         else: a("Fertige Trades: noch keiner.")
         if not g: a("Offen: gerade nichts.")
         elif not g["d"]: a("Offen: Kauf und Short gleich groß (je %s) seit %s, gerade %s. Verdient nur am Funding." % (usd(g["w"]), Z.datum(g["t"]), plus(g["p"])))
@@ -252,7 +258,7 @@ def lage(D, tz):
             ziel = "Ziel %s, dann %s" % (usd(g["z"][0]), plus(g["pz"])) if len(g["z"]) == 1 else "Ziele zwischen %s und %s, dann zusammen %s" % (usd(min(g["z"])), usd(max(g["z"])), plus(g["pz"])) if g["z"] else "Kein festes Ziel"
             a("Offen: %s seit %s, Einstieg %s, Einsatz %s%s, gerade %s. Stop %s (%s %% entfernt), Ergebnis dann %s. %s." % (_ri(g["d"]), Z.datum(g["t"]), usd(g["e"]), usd(g["w"]), mehr, plus(g["p"]), usd(g["s"]), zahl(100 * abs(g["s"] / P - 1), 1), plus(g["ps"]), ziel))
         if b["nx"]: a("Als Nächstes: %s." % "; ".join(_naechster(D, b, n) for n in b["nx"]))
-        elif not g: a("Als Nächstes: wartet auf sein Signal, einen festen Kurs gibt es dafür gerade nicht.")
+        else: a("Als Nächstes: %s" % ("hält den Trade bis zum Ausstieg oder Stop." if g and g["d"] else "hält den Trade, solange das Funding hoch genug ist." if g else "wartet auf sein Signal, einen festen Kurs gibt es dafür gerade nicht."))
         a("So handelt er: %s Einstieg: %s Ausstieg: %s%s%s" % (b["kurz"].replace("Kontrollgruppe: ", ""), b["ein"], b["aus"], " Risiko: " + ri if ri else "", " Test: %s im Jahr, größter Rückgang %s %%, %s %% Treffer." % (pz(z["pa"]), zahl(z["dd"]), zahl(z["wr"])) if z else " Kein langer Test."))
     if D.get("hodl"): a("Zum Vergleich im Test: Nur BTC halten %s im Jahr, größter Rückgang %s %%. Der Test ist keine Garantie, die Regeln wurden mit Blick auf diese Jahre ausgesucht." % (pz(D["hodl"]["pa"]), zahl(D["hodl"]["dd"])))
     a("\n# Denk daran\nZwei bis fünf ganze Sätze als Fließtext, keine Aufzählung. Geht es um einen Bot, lies zuerst seinen Absatz. Schreib Zahlen genau ab. In die letzte Zeile kommt nur das passende Zeichen, zum Beispiel [bots].")

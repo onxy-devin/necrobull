@@ -33,16 +33,25 @@ def test_zahlen():
 def test_text_stimmt():
     D = daten(); t = ki.lage(D, TZ)
     for teil in ("Kurs: 50.000 $. In 24 Stunden -1,3 %", "4 Bots, jeder hat am 2. März mit 1.000 $", "Zusammen haben sie jetzt 4.012 $ von 4.000 $, also +0,3 % oder +12 $", "liegt bei +10,0 %",
-                 "Vorn ist Alpha mit +2,0 %, hinten Gamma mit -1,2 %", "1. Alpha +2,0 %, 2. Beta-Grid +0,4 %, 3. Gamma -1,2 %", "Zum Vergleich: Münzwurf (hier entscheidet der Zufall) 0,0 %", "Bisher sind 2 Trades fertig, davon 1 mit Gewinn. Nach Grund:", "Stop erreicht 1-mal, zusammen -11,50 $",
+                 "Vorn ist Alpha mit +2,0 %, hinten Gamma mit -1,2 %", "1. Alpha +2,0 %, 2. Beta-Grid +0,4 %, 3. Gamma -1,2 %", "Zum Vergleich: Münzwurf (hier entscheidet nur der Zufall) 0,0 %. Nach 8 Tagen ist es für ein Urteil zu früh. Im Test über fast 10 Jahre waren 0 von 3 Bots besser als er.", "Bisher sind 2 Trades fertig, davon 1 mit Gewinn. Nach Grund:", "Stop erreicht 1-mal, zusammen -11,50 $",
                  "Long-Trades (setzen auf steigende Kurse): 2, zusammen +8,50 $. Short-Trades (setzen auf fallende Kurse): 2, zusammen +3,90 $", "BTC ist seit dem Start um 10,0 % gestiegen. Das kostet Short-Trades Geld",
-                 "Alpha Long +20,00 $, Beta-Grid Short 0,00 $.", "Alpha Long bei 51.000 $ (2,0 % entfernt), Gamma Short bei 45.000 $ (10,0 % entfernt)",
+                 "Gerade sind 2 Trades offen: 1 Long, 1 Short. Zusammen +20,00 $. Der beste zuerst:\nAlpha Long +20,00 $, Beta-Grid Short 0,00 $.", "Alpha Long bei 51.000 $ (2,0 % entfernt), Gamma Short bei 45.000 $ (10,0 % entfernt)",
                  "## Alpha (nach Test Person)\nKonto: 1.020,00 $, das sind +2,0 % seit dem Start, Platz 1 von 3. In 24 Stunden +20,00 $, in 7 Tagen +10,00 $.\nFertige Trades: noch keiner.\nOffen: Long seit 9. März, Einstieg 48.000 $, Einsatz 500 $, gerade +20,00 $. Stop 46.000 $ (8,0 % entfernt), Ergebnis dann -20,00 $. Ziel 56.000 $, dann +80,00 $.\nAls Nächstes: kauft nach bei einem Tagesschluss über 51.000 $ (2,0 % entfernt).",
-                 "in 2 Stufen", "Ziele zwischen 47.000 $ und 49.000 $", "## Gamma (nach Test Person)\nKonto: 988,50 $, das sind -1,2 % seit dem Start, Platz 3 von 3. In 24 Stunden -11,50 $, in 7 Tagen -5,75 $.\nFertige Trades: 1, davon 0 mit Gewinn. Der letzte: Long von 52.000 $ auf 50.000 $, Ergebnis -11,50 $, Stop erreicht, beendet am 5. März.\nOffen: gerade nichts.\nAls Nächstes: geht Short sobald BTC unter 45.000 $ fällt (10,0 % entfernt).",
+                 "in 2 Stufen", "Ziele zwischen 47.000 $ und 49.000 $", "## Gamma (nach Test Person)\nKonto: 988,50 $, das sind -1,2 % seit dem Start, Platz 3 von 3. In 24 Stunden -11,50 $, in 7 Tagen -5,75 $.\nFertige Trades: 1, davon 0 mit Gewinn, zusammen -11,50 $. Der letzte: Long von 52.000 $ auf 50.000 $, Ergebnis -11,50 $, Stop erreicht, beendet am 5. März.\nOffen: gerade nichts.\nAls Nächstes: geht Short sobald BTC unter 45.000 $ fällt (10,0 % entfernt).",
                  "Titel eins", "Mittwoch, 10. März 2027 um 14:00 Uhr", "Erwartet: 2,5 %, zuletzt 2,7 %.", "Shorts zahlen 0,0100 % an die Longs", "Großer Trend: gemischt", "Kleinere Positionen nach Verlusten: Gamma", "Beste: Regel A mit 1.010 $. Schlechteste: Regel B mit 900 $", "45.000 $: -32 $", "100.000 $: +32 $", "Alle Konten zusammen in den letzten 24 Stunden: +12,40 $. Am besten lief Alpha mit +20,00 $, am schlechtesten Gamma mit -11,50 $.",
                  "Fällt BTC, greifen diese Stops der Reihe nach: Alpha bei 46.000 $.", "Steigt BTC, greifen diese Stops der Reihe nach: Beta-Grid bei 57.000 $.", "Im Markt stecken gerade nur 17 % vom ganzen Geld",
                  "## Münzwurf (Kontrollgruppe)\nKonto: 1.000,00 $, das sind 0,0 % seit dem Start.\nFertige Trades: noch keiner.\nOffen: gerade nichts.\nAls Nächstes: wartet auf sein Signal"):
         assert teil in t, "fehlt: " + teil + "\n" + t
     assert not re.search(r"\b(None|nan|inf|True|False)\b", t) and "\u2212" not in t
+
+
+def test_jetzt_wichtig():
+    """Gleiche Reihenfolge wie auf der Startseite: Was bald passiert, steht oben, ein Termin in zwei Wochen ganz unten."""
+    lies = lambda D: ki.lage(D, TZ).split("# Jetzt wichtig")[1].split("\n\n")[0].split("\n- ")[1:]
+    D = daten(); assert [x.split(":")[0].split(" (")[0] for x in lies(D)] == ["Nächster großer Termin", "Wichtigste Meldung", "Kleinere Positionen nach Verlusten", "Nächster Einstieg", "Am nächsten an seinem Stop ist Alpha", "Auffällig"]
+    D["welt"]["termine"][0]["t"] = JETZT + 14 * 86400; D["bots"][0]["off"][0]["s"] = 49000.0; D["bots"][0]["nx"] = [[1, 50500, "sofort"]]; x = lies(D)
+    assert x[0].startswith("Am nächsten an seinem Stop ist Alpha (Long): Stop 49.000 $, 2,0 % entfernt") and x[1].startswith("Nächster Einstieg: Alpha") and x[-1].startswith("Nächster großer Termin (noch weit weg): US-Inflation (CPI) in 14 Tagen"), x
+    D["welt"]["termine"][0]["t"] = JETZT + 600; assert lies(D)[0] == "Die Bots pausieren gerade wegen US-Inflation (CPI)."
 
 
 def test_kurssprung():
