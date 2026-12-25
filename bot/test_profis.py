@@ -63,6 +63,12 @@ def test_funding_sperre():
     K = P.spiele(P.Linie50(), m, k, s0, funding=heiss, faktor=P.trendfaktor(m, heiss)); assert not K.trades and not K.offen
 
 
+def test_ergebnis_seit():
+    k = [(0, 1000.0), (14400, 1010.0), (28800, 990.0), (43200, 1020.0), (50000, 1025.5)]
+    assert P._seit(k, 50000 - 14400) == 15.5 and P._seit(k, 50000 - 21600) == 25.5 and P._seit(k, 50000) == 25.5       # genau auf einem Punkt, dazwischen, ab dem Start
+    assert P._seit(k, 50001) is None and P._seit([], 10) is None and P._seit([(0, 5.0), (0, 6.0)], 0) == 0.0
+
+
 def test_indikatoren():
     r = P.Reihe([(i * 86400, i, i + 1, i - 1, i) for i in range(1, 40)], 86400)
     assert r.sma(5)[10] == sum(range(7, 12)) / 5.0 and r.hh(3)[10] == 12 and r.ll(3)[10] == 8 and r.fertig(5 * 86400) == 3

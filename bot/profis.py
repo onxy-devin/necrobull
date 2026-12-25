@@ -832,12 +832,19 @@ def _duenn(kurve, n=110):
 def _r(v, n=1): return None if v is None else round(v, n)
 
 
+def _seit(kurve, s):
+    """Um wie viel $ hat sich das Konto in den letzten s Sekunden veraendert? Zwischen zwei Punkten gerade verbunden, None wenn es das Konto noch nicht so lange gibt."""
+    if not kurve or kurve[0][0] > kurve[-1][0] - s: return None
+    z, w = kurve[-1][0] - s, kurve[-1][1]; i = bisect.bisect_right([t for t, _ in kurve], z) - 1; (t0, a), (t1, b) = kurve[i], kurve[min(i + 1, len(kurve) - 1)]
+    return round(w - (a + (b - a) * (z - t0) / (t1 - t0) if t1 > t0 else a), 2)
+
+
 def kompakt(b, K, langzeit=None, max_trades=40):
     """Ein Bot als kleines Datenpaket (Zahlen gerundet)."""
     T = K.trades; gw = [t["netto"] for t in T if t["netto"] > 0]; vl = [t["netto"] for t in T if t["netto"] <= 0]; eq = K.kurve[-1][1] if K.kurve else START
     return dict(id=b["id"], n=b["n"], von=b["von"], g=b["g"], kurz=b["kurz"], ein=b["ein"], aus=b["aus"], ri=b["ri"], q=b["q"], eq=round(eq, 2), p=round(eq - START, 2), pc=round(100 * (eq / START - 1), 2),
                 nt=len(T), w=len(gw), dd=round(K.dd, 1), geb=round(K.geb, 2), fu=round(K.fund, 2), sg=_r(sum(gw) / len(gw), 2) if gw else None, sv=_r(sum(vl) / len(vl), 2) if vl else None,
-                br=round(K.bremse(eq), 2), skip=K.skip, k=[[int(t), round(v, 1)] for t, v in _duenn(K.kurve)],
+                br=round(K.bremse(eq), 2), skip=K.skip, d1=_seit(K.kurve, 86400), d7=_seit(K.kurve, 7 * 86400), k=[[int(t), round(v, 1)] for t, v in _duenn(K.kurve)],
                 off=[dict(d=o["d"], t=int(o["t"]), e=_r(o["ein"]), s=_r(o["stop"]), z=_r(o["ziel"]), w=_r(o["wert"], 2), p=_r(o["pnl"], 2), m=round(o["menge"], 8), x=o["teile"], g=_r(o["geb"], 2)) for o in K.offen],
                 nx=[[d, round(l), a] for d, l, a in K.naechste if l], grid=getattr(K, "grid", None), lz=langzeit,
                 tr=[[int(t["t"]), t["d"], _r(t["ein"]), _r(t["aus"]), int(t["t_aus"]), _r(t["wert"], 0), _r(t["netto"], 2), t["grund"], _r(t["stop"]), _r(t["ziel"]), _r(t["r"], 2)] for t in T[-max_trades:]])

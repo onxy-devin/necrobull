@@ -33,7 +33,7 @@
 
   // ------------------------------------------------------------ Text der KI aufbereiten (alles wird maskiert, nichts davon kann Programm werden)
   function sauber(t) {
-    var e = null; t = t.replace(/<think>[\s\S]*?(<\/think>|$)/g, "").replace(/\[(trades|bots|risiko|chart|news|termine|welt|archiv|keins)\]/gi, function (m, x) { e = x.toLowerCase(); return ""; }).replace(/\[[a-zA-Z]{0,8}$/, "");
+    var e = null; t = t.replace(/<think>[\s\S]*?(<\/think>|$)/g, "").replace(/\[(trades|bots|risiko|chart|news|termine|welt|archiv|keins)\]/gi, function (m, x) { e = x.toLowerCase(); return ""; }).replace(/\[[a-zäöüß .\d]{0,14}\]/gi, "").replace(/\[[a-zäöüß .\d]{0,14}$/i, "");   // auch erfundene Zeichen wie [stock] nie zeigen
     return { t: t.replace(/^#+\s*/gm, "").replace(/[ \t]+$/gm, "").replace(/\n{3,}/g, "\n\n").trim(), e: e };
   }
   function html(t) {

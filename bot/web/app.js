@@ -46,6 +46,7 @@
   function konto(b) { return b.eq + mehrwert(b); }
   function gesamt() { var s = D.bots.reduce(function (a, b) { return a + konto(b); }, 0), st = D.regel.start * D.bots.length; return { v: s, st: st, p: s - st, pc: 100 * (s / st - 1) }; }
   function halten() { return D.hold ? 100 * (D.hold * px() / D.px / D.regel.start - 1) : null; }
+  function aktiv(b) { return b.nt > 0 || b.off.length > 0; }                         // hat schon gehandelt
   function istStufen(b) { return b.id === "futgrid" || b.id === "spotgrid"; }
   function offene() {                                                               // offene Trades, Stufen eines Grids zusammengefasst
     var P = px(), out = [];
@@ -93,11 +94,11 @@
     return { archiv: D.archiv.length + " alte Regeln", trades: o.length + " offen", bots: usd(g.v), risiko: "höchstens " + usd(r), chart: usd(px()), news: n ? n + " in 24 Stunden" : "nichts Neues", termine: t ? ({ jobs: "US-Jobs", cpi: "Inflation", fomc: "Fed-Zins" }[t.a] || "Termin") + " " + (sperre() ? "jetzt" : "in " + bis(t.t)) : "nichts Großes", welt: s.alle.length ? s.fuer.length + " dafür, " + s.gegen.length + " dagegen" : "keine Daten" };
   }
   function saetze() {
-    var o = offene(), g = gesamt(), t = grosse()[0], s = stimmen(), nx = naechste()[0], n = news(), wn = n.filter(function (x) { return x.w; })[0] || n[0], l = o.filter(function (x) { return x.d > 0; }).length, k = o.filter(function (x) { return x.d < 0; }).length, echte = D.bots.filter(function (b) { return b.g !== "kontrolle"; }).sort(function (a, b) { return konto(b) - konto(a); }), as = D.archiv.reduce(function (a, x) { return a + x[1]; }, 0), geh = o.reduce(function (a, x) { return a + (x.d ? x.w : 0); }, 0);
+    var o = offene(), g = gesamt(), t = grosse()[0], s = stimmen(), nx = naechste()[0], n = news(), wn = n.filter(function (x) { return x.w; })[0] || n[0], l = o.filter(function (x) { return x.d > 0; }).length, k = o.filter(function (x) { return x.d < 0; }).length, echte = D.bots.filter(function (b) { return b.g !== "kontrolle" && aktiv(b); }).sort(function (a, b) { return konto(b) - konto(a); }), as = D.archiv.reduce(function (a, x) { return a + x[1]; }, 0), geh = o.reduce(function (a, x) { return a + (x.d ? x.w : 0); }, 0);
     var kurz = function (x) { return x.n.replace(/ \(.*\)/, ""); };
     return {
       trades: l + " Long, " + k + " Short. Zusammen gerade " + plus(o.reduce(function (a, x) { return a + x.p; }, 0), 2) + ".",
-      bots: "Vorn: " + esc(echte[0].n) + " mit " + pz(100 * (konto(echte[0]) / 1000 - 1)) + ". BTC halten: " + (halten() === null ? "" : pz(halten())) + ".",
+      bots: (echte.length ? "Vorn: " + esc(echte[0].n) + " mit " + pz(100 * (konto(echte[0]) / 1000 - 1)) : "Noch hat kein Bot gehandelt") + ". BTC halten: " + (halten() === null ? "" : pz(halten())) + ".",
       risiko: "In offenen Trades stecken " + usd(geh) + " von " + usd(g.v) + ".",
       chart: nx ? "Nächster Auslöser bei " + usd(nx.k) + ", " + pct(Math.abs(nx.ab)) + " entfernt." : "Kurs, Trendlinien und wichtige Marken.",
       news: wn ? esc(wn.ti) : "Gerade keine wichtigen Meldungen.",
@@ -184,11 +185,11 @@
   function rangliste() {
     var h = halten(), test = Z.konten === "test", R;
     if (!test) {
-      R = D.bots.map(function (b) { return { b: b, w: 100 * (konto(b) / D.regel.start - 1) }; }); if (h !== null) R.push({ halten: 1, w: h }); R.sort(function (a, b) { return b.w - a.w; }); var pl = 0;
+      R = D.bots.map(function (b) { return { b: b, w: 100 * (konto(b) / D.regel.start - 1), still: !aktiv(b) }; }); if (h !== null) R.push({ halten: 1, w: h }); R.sort(function (a, b) { return (a.still ? 1 : 0) - (b.still ? 1 : 0) || b.w - a.w; }); var pl = 0, erster = R.filter(function (r) { return r.still; })[0];
       return '<ul class="liste">' + R.map(function (r) {
         if (r.halten) return '<li class="rang ver"><span></span><span class="t"><b>Nur BTC halten</b><span>zum Vergleich, ohne Bot</span></span><span></span><span class="z">' + usd(1000 * (1 + r.w / 100)) + '<span class="' + farbig(r.w, 1) + '">' + pz(r.w) + "</span></span></li>";
-        var b = r.b, o = b.off.length, zst = o ? (b.off[0].d > 0 ? "Long offen" : b.off[0].d < 0 ? "Short offen" : "Arbitrage läuft") : b.nt ? "wartet" : "noch kein Trade", ko = b.g === "kontrolle"; if (!ko) pl++;
-        return '<li' + (ko ? ' class="ver"' : "") + '><a class="rang" href="#bots/' + b.id + '"><span class="pl">' + (ko ? "" : pl) + '</span><span class="t"><b>' + esc(b.n) + "</b><span>" + von(b) + ", " + zst + "</span></span>" + funke(84, 30, b.k.map(function (x) { return x[1]; }).concat([konto(b)]), r.w > 0.004 ? "#43e08b" : r.w < -0.004 ? "#ff7a7c" : "#8d99c4") + '<span class="z">' + usd(konto(b)) + '<span class="' + farbig(r.w, 1) + '">' + pz(r.w) + "</span></span></a></li>";
+        var b = r.b, o = b.off.length, zst = o ? (b.off[0].d > 0 ? "Long offen" : b.off[0].d < 0 ? "Short offen" : "Arbitrage läuft") : b.nt ? "wartet" : "noch kein Trade", ko = b.g === "kontrolle"; if (!ko && !r.still) pl++;
+        return (r === erster ? '<li class="trenner">Diese Bots haben noch nicht gehandelt:</li>' : "") + '<li' + (ko ? ' class="ver"' : "") + '><a class="rang" href="#bots/' + b.id + '"><span class="pl">' + (ko || r.still ? "" : pl) + '</span><span class="t"><b>' + esc(b.n) + "</b><span>" + von(b) + ", " + zst + "</span></span>" + funke(84, 30, b.k.map(function (x) { return x[1]; }).concat([konto(b)]), r.w > 0.004 ? "#43e08b" : r.w < -0.004 ? "#ff7a7c" : "#8d99c4") + '<span class="z">' + usd(konto(b)) + '<span class="' + farbig(r.w, 1) + '">' + pz(r.w) + "</span></span></a></li>";
       }).join("") + "</ul>";
     }
     R = D.bots.filter(function (b) { return b.lz; }).map(function (b) { return { b: b, w: b.lz.pa, dd: b.lz.dd, wr: b.lz.wr, k: b.lz.k }; }); if (D.hodl) R.push({ halten: 1, w: D.hodl.pa, dd: D.hodl.dd, k: D.hodl.k }); R.sort(function (a, b) { return b.w - a.w; }); pl = 0;
@@ -408,7 +409,7 @@
   function richteWegweiser() { if (Z.e || !breit() || vorspann) return; var b = $("#wegweiser").getBoundingClientRect(), top = b.top, left = b.left, eh = Haus.ort("chart").h; $("#wegweiser").className = eh < 62 ? "knapp" : eh < 79 ? "eng" : ""; alle("#wegweiser li").forEach(function (li) { var o = Haus.ort(li.getAttribute("data-e")); li.style.transform = "translateY(" + (o.y - top).toFixed(1) + "px)"; li.style.setProperty("--lx", (o.x - left).toFixed(1) + "px"); }); }
   function kalender() { var n = jetzt(), p = dat(n, { year: "numeric", month: "numeric", day: "numeric" }).split("."), m = +p[1] - 1, j = +p[2]; return { jahr: j, monat: m, name: dat(n, { month: "long", year: "numeric" }), heute: +p[0], termine: grosse().map(function (x) { return dat(x.t, { year: "numeric", month: "numeric", day: "numeric" }).split("."); }).filter(function (q) { return +q[1] - 1 === m && +q[2] === j; }).map(function (q) { return +q[0]; }) }; }
   function hausDaten() {
-    var o = offene(), r = Math.abs(o.reduce(function (a, x) { return a + x.risiko; }, 0)), echte = D.bots.filter(function (b) { return b.g !== "kontrolle"; }).sort(function (a, b) { return konto(b) - konto(a); });
+    var o = offene(), r = Math.abs(o.reduce(function (a, x) { return a + x.risiko; }, 0)), echte = D.bots.filter(function (b) { return b.g !== "kontrolle"; }).sort(function (a, b) { return aktiv(b) - aktiv(a) || konto(b) - konto(a); });
     return { werte: schilder(), podest: echte.slice(0, 3).map(function (b) { return b.n.replace(/ \(.*/, ""); }), chart: D.k4, ticker: news().slice(0, 3).map(function (n) { return n.ti; }).join("  +++  ") || "Gerade keine neuen Meldungen", kalender: kalender(), ki: !!D.ki, ampel: stimmen().ampel, zeiger: Math.min(1, r / (D.bots.length * D.regel.start * D.regel.risiko / 100)), bots: D.bots.map(function (b) { return { id: b.id, r: b.off.length ? b.off[0].d : null }; }) };
   }
   function baueHaus() {
