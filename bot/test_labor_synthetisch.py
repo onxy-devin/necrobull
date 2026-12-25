@@ -6,7 +6,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 for _n, _a in (('supabase', {'create_client': None}), ('dotenv', {'load_dotenv': lambda *a, **k: None})):   # nur fuer den Test: die echten Pakete werden nicht gebraucht
     if _n not in sys.modules:
         _m = types.ModuleType(_n); _m.__dict__.update(_a); sys.modules[_n] = _m
-import lernschleife as L, strategie_labor as SL, kosten as KO
+import lernschleife as L, strategie_labor as SL, kosten as KO, kurse as KU, seite as SE
 
 TAGE = int(sys.argv[1]) if len(sys.argv) > 1 else 9
 SEED = int(sys.argv[2]) if len(sys.argv) > 2 else 7
@@ -37,10 +37,12 @@ def funding(ab, bis, seed):
 tk = kurse(TAGE, SEED)
 tmp = Path(tempfile.mkdtemp(prefix="vault_test_"))
 L.VAULT = tmp
-L.lade_ticks = lambda tage=7: tk
+KU.lade = lambda tage: tk                             # kein Supabase, kein Zwischenspeicher
 SL.RESET_TS = int(tk[-1][0] - RESET_TAGE * 86400)
 SL.RESET_ISO = "synthetisch"
-KO.lade_funding = lambda ab_ts, seiten=3: funding(tk[0][0], tk[-1][0], SEED)
+KU.funding = lambda ab: funding(tk[0][0], tk[-1][0], SEED)
+SL.okx_funding = lambda: {"rate": 0.0001, "next": int(time.time()) + 3600, "ih": 8, "hist": []}
+SE.W.lade = lambda jetzt=None: {}                      # keine Nachrichten: Die Seite muss auch ohne Internet fertig werden
 t0 = time.time()
 SL.main()
 dauer = time.time() - t0
@@ -52,15 +54,11 @@ print("Dateien:", dateien)
 for n in ("Zufallsschutz.md", "Kosten-Realismus.md", "Marktphasen-Erkennung.md", "Bot-Konten.md", "Strategie-Dashboard.html"):
     assert (ordner / n).exists(), n
 html = (ordner / "Strategie-Dashboard.html").read_text(encoding="utf-8")
-m = re.search(r"var D=(\{.*?\});\nvar FO=", html, re.S)
+m = re.search(r"var D=(\{.*?\});\n</script>", html, re.S)
 D = json.loads(m.group(1))
-for key in ("zufall", "kosten", "phasen", "konten"):
+for key in ("bots", "archiv", "welt", "regeln", "kerzen", "k4", "k1"):
     assert D.get(key), "fehlt: " + key
+assert len(D["bots"]) >= 19 and all(abs(b["eq"] - 1000) < 900 for b in D["bots"])
 print("Dashboard-Daten: %.0f KB, Schluessel: %s" % (len(html) / 1024, sorted(D.keys())))
-assert "__ZUSATZ" not in html and "__DATEN__" not in html
-(tmp / "D.json").write_text(json.dumps(D), encoding="utf-8")
-# alle Skripte der Seite auf Syntax pruefen
-skripte = re.findall(r"<script>(.*?)</script>", html, re.S)
-for i, sk in enumerate(skripte):
-    (tmp / ("s%d.js" % i)).write_text(sk, encoding="utf-8")
-print("Temp-Ordner:", tmp, "Skripte:", len(skripte))
+assert not any(x in html for x in ("__DATEN__", "__SCHRIFT", "/*CSS*/", "/*THREE*/", "/*HAUS*/", "/*APP*/"))
+print("ok")

@@ -19,6 +19,12 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: pip install -r requirements.txt
+      - name: Zwischenspeicher holen (Kurse, Funding, Nachrichten)
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/necrobull
+          key: necrobull-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: necrobull-
       - name: Auswertung rechnen
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
@@ -27,6 +33,12 @@ jobs:
           python bot/strategie_labor.py
           mkdir -p public
           cp "$HOME/Projekte/obsidian-vault/Lernen/Auswertung/Strategie-Dashboard.html" public/index.html
+          cp "$HOME/Projekte/obsidian-vault/Lernen/Auswertung/Strategie-Daten.json" public/daten.json
+      - name: Zwischenspeicher sichern
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.cache/necrobull
+          key: necrobull-${{ github.run_id }}-${{ github.run_attempt }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: public

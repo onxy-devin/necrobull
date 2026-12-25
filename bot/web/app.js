@@ -1,0 +1,489 @@
+/* NecroBull: Bedienung und Texte. Alle Zahlen kommen fertig gerechnet aus Python (var D), hier wird nur angezeigt.
+   Zwischen zwei Rechenlaeufen kommt der Kurs live von OKX (oeffentlich, ohne Schluessel). */
+(function () {
+  "use strict";
+  var doc = document.documentElement, $ = function (s, r) { return (r || document).querySelector(s); }, alle = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var ruhig = window.matchMedia && matchMedia("(prefers-reduced-motion:reduce)").matches, breit = function () { return innerWidth >= 1000; };
+
+  // ================================================================ Stockwerke, von unten nach oben
+  var ETAGEN = [
+    { id: "archiv", nr: "K", name: "Archiv", farbe: "#8b93a7", dunkel: 1 }, { id: "trades", nr: "1", name: "Papertrades", farbe: "#2f7bff" }, { id: "bots", nr: "2", name: "Bots & Konten", farbe: "#ffc531", dunkel: 1 },
+    { id: "risiko", nr: "3", name: "Risiko", farbe: "#ee3f3f" }, { id: "chart", nr: "4", name: "Chart & Marken", farbe: "#8b5cf6" }, { id: "news", nr: "5", name: "Nachrichten", farbe: "#ff7a2f", dunkel: 1 },
+    { id: "termine", nr: "6", name: "Termine", farbe: "#ec4899" }, { id: "welt", nr: "7", name: "Weltlage", farbe: "#14b8a6", dunkel: 1 }], ET = {};
+  function hex(c) { var n = parseInt(c.slice(1), 16); return [n >> 16, n >> 8 & 255, n & 255]; }
+  function mix(a, b, t) { a = hex(a); b = hex(b); return "#" + a.map(function (x, i) { return ("0" + Math.round(x + (b[i] - x) * t).toString(16)).slice(-2); }).join(""); }
+  ETAGEN.forEach(function (e) { ET[e.id] = e; e.fd = e.dunkel ? e.farbe : mix(e.farbe, "#000000", .2); e.tinte = e.dunkel ? "#0c1022" : "#ffffff"; e.hell = mix(e.farbe, "#ffffff", .42); e.css = "--f:" + e.farbe + ";--fd:" + e.fd + ";--tinte:" + e.tinte + ";--hell:" + e.hell + ";--grund:" + mix("#0c1330", e.farbe, .07); });
+  var INFO = { id: "info", nr: "", name: "Über die Seite", css: "--f:#25c9d3;--fd:#14606f;--tinte:#ffffff;--hell:#8eeaf0;--grund:#0b1733" };
+
+  // ================================================================ Zahlen und Zeiten
+  var NB = "\u00a0", MINUS = "\u2212", ZONE = "Europe/Berlin";
+  function esc(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function zahl(v, n) { return Math.abs(v).toLocaleString("de-DE", { minimumFractionDigits: n || 0, maximumFractionDigits: n || 0 }); }
+  function null_(v, n) { return Number(Math.abs(v).toFixed(n || 0)) === 0; }
+  function usd(v, n) { return (v < 0 && !null_(v, n) ? MINUS : "") + zahl(v, n) + NB + "$"; }
+  function vz(v, n) { return (null_(v, n) ? "" : v > 0 ? "+" : MINUS) + zahl(v, n); }
+  function plus(v, n) { return vz(v, n) + NB + "$"; }
+  function pz(v, n) { return vz(v, n === undefined ? 1 : n) + NB + "%"; }
+  function pct(v, n) { return zahl(v, n === undefined ? 1 : n) + NB + "%"; }
+  function farbig(v, n) { return null_(v, n === undefined ? 2 : n) ? "" : v > 0 ? "gut" : "schlecht"; }
+  var FMT = {}; function dat(t, o) { var k = JSON.stringify(o); o.timeZone = ZONE; return (FMT[k] || (FMT[k] = new Intl.DateTimeFormat("de-DE", o))).format(new Date(t * 1000)); }
+  function jetzt() { return Date.now() / 1000; }
+  function uhr(t) { return dat(t, { hour: "2-digit", minute: "2-digit" }) + " Uhr"; }
+  function tagNr(t) { var p = dat(t, { year: "numeric", month: "2-digit", day: "2-digit" }).split("."); return Math.round(Date.UTC(+p[2], +p[1] - 1, +p[0]) / 864e5); }
+  function datum(t) { return dat(t, { day: "numeric", month: "short" }).replace(/\.?$/, ".").replace("Mai.", "Mai").replace(/(Juni|Juli|März)\./, "$1").replace(" ", NB); }
+  function tag(t) { var d = tagNr(t) - tagNr(jetzt()); return d === 0 ? "heute" : d === -1 ? "gestern" : d === 1 ? "morgen" : datum(t); }
+  function gross(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+  function mz(n, eins, viele) { return n + " " + (n === 1 ? eins : viele); }
+  function seit(t) { var s = Math.max(0, jetzt() - t); return s < 90 ? "gerade eben" : s < 5400 ? "vor " + Math.round(s / 60) + " Min." : s < 129600 ? "vor " + Math.round(s / 3600) + " Std." : "vor " + mz(Math.round(s / 86400), "Tag", "Tagen"); }
+  function bis(t) { var s = t - jetzt(); if (s <= 0) return "jetzt"; if (s < 5400) return Math.max(1, Math.round(s / 60)) + " Min."; var d = tagNr(t) - tagNr(jetzt()); return d <= 1 && s < 129600 ? Math.round(s / 3600) + " Std." : mz(d, "Tag", "Tagen"); }
+
+  // ================================================================ Abgeleitete Werte (immer mit dem neuesten Kurs)
+  var LIVE = { px: null, t: 0, an: false, o24: null, h24: null, l24: null };
+  function px() { return LIVE.px && jetzt() - LIVE.t < 120 && LIVE.t > D.kurs_ts ? LIVE.px : D.px; }
+  function chg() { return LIVE.o24 && px() === LIVE.px ? 100 * (LIVE.px / LIVE.o24 - 1) : D.chg; }
+  function bot(id) { return D.bots.filter(function (b) { return b.id === id; })[0]; }
+  function mehrwert(b) { var P = px(); return b.off.reduce(function (s, o) { return s + o.d * (P - D.px) * o.m; }, 0); }
+  function konto(b) { return b.eq + mehrwert(b); }
+  function gesamt() { var s = D.bots.reduce(function (a, b) { return a + konto(b); }, 0), st = D.regel.start * D.bots.length; return { v: s, st: st, p: s - st, pc: 100 * (s / st - 1) }; }
+  function halten() { return D.hold ? 100 * (D.hold * px() / D.px / D.regel.start - 1) : null; }
+  function istStufen(b) { return b.id === "futgrid" || b.id === "spotgrid"; }
+  function offene() {                                                               // offene Trades, Stufen eines Grids zusammengefasst
+    var P = px(), out = [];
+    D.bots.forEach(function (b) {
+      if (!b.off.length) return; var o = b.off, g = { bot: b, d: o[0].d, n: o.length, x: o[0].x, t: Math.min.apply(null, o.map(function (q) { return q.t; })), s: o[0].s, m: 0, e: 0, w: 0, p: 0 }, z = o.map(function (q) { return q.z; }).filter(Boolean);
+      o.forEach(function (q) { g.m += q.m; g.e += q.e * q.m; g.p += q.p; }); g.e /= g.m; g.w = g.m * P; g.p += g.d * (P - D.px) * g.m;
+      g.z = z.length ? o.reduce(function (a, q) { return a + q.z * q.m; }, 0) / g.m : null; g.zz = z.length > 1 ? z.sort(function (a, b) { return (a - b) * g.d; }) : null; g.bew = g.d ? 100 * (P / g.e - 1) * g.d : 0;
+      var bei = function (k) { return o.reduce(function (a, q) { return a + q.p + q.d * (k - D.px) * q.m; }, 0); }; g.ps = g.s && g.d ? bei(g.s) : null; g.pz = g.z && g.d ? bei(g.z) : null;
+      g.risiko = g.ps === null ? 0 : Math.min(0, g.ps - g.p); g.ab = g.s ? 100 * Math.abs(g.s / P - 1) : null; out.push(g);
+    }); return out.sort(function (a, b) { return b.p - a.p; });
+  }
+  function geschlossen() { var out = []; D.bots.forEach(function (b) { b.tr.forEach(function (t) { out.push({ bot: b, t: t[0], d: t[1], e: t[2], a: t[3], ta: t[4], w: t[5], p: t[6], g: t[7], s: t[8], z: t[9], r: t[10] }); }); }); return out.sort(function (a, b) { return b.ta - a.ta; }); }
+  function naechste() { var P = px(), out = []; D.bots.forEach(function (b) { b.nx.forEach(function (n) { out.push({ bot: b, d: n[0], k: n[1], art: n[2], ab: 100 * (n[1] / P - 1) }); }); }); return out.sort(function (a, b) { return Math.abs(a.ab) - Math.abs(b.ab); }); }
+  function schock(p, offen) {                                                       // Ergebnis, wenn BTC sofort um p Prozent springt
+    var Z = px() * (1 + p / 100); return (offen || offene()).reduce(function (s, g) {
+      if (!g.d) return s; return s + g.bot.off.reduce(function (a, q) { var k = Z; if (q.s && (Z - q.s) * q.d <= 0) k = q.s; else if (q.z && (Z - q.z) * q.d >= 0) k = q.z; return a + q.d * (k - px()) * q.m; }, 0);
+    }, 0);
+  }
+  function stimmen() { var l = (D.welt && D.welt.lage) || [], a = l.filter(function (x) { return x.r > 0; }), b = l.filter(function (x) { return x.r < 0; }), g = l.reduce(function (s, x) { return s + x.r * (x.id === "t200" || x.id === "t50" ? 2 : 1); }, 0); return { fuer: a, gegen: b, neutral: l.filter(function (x) { return !x.r; }), alle: l, ampel: g >= 2 ? 1 : g <= -2 ? -1 : 0 }; }
+  function news() { return (D.welt && D.welt.news) || []; }
+  function termine() { return ((D.welt && D.welt.termine) || []).filter(function (x) { return x.t > jetzt() - 3600; }); }
+  function grosse() { return termine().filter(function (x) { return x.w; }); }
+  function neu24() { return news().filter(function (n) { return jetzt() - n.t < 86400; }); }
+  function sperre() { var n = jetzt(); return grosse().filter(function (x) { return n > x.t - D.regel.vor * 60 && n < x.t + D.regel.nach * 60; })[0]; }
+
+  // ================================================================ Kleine Bausteine
+  var AUF = '<svg class="pf" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1.4 11.4 10.6H.6z"/></svg>', AB = '<svg class="pf" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 10.6.6 1.4h10.8z"/></svg>', KREUZ = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3 17 17M17 3 3 17"/></svg>';
+  function pfeil(v) { return v > 0 ? AUF : v < 0 ? AB : ""; }
+  function richtung(d) { return d > 0 ? '<span class="ri long">' + AUF + "Long</span>" : d < 0 ? '<span class="ri short">' + AB + "Short</span>" : '<span class="ri neutral">Beides</span>'; }
+  function wahl(name, liste, wert) { return '<div class="wahl" role="group">' + liste.map(function (q) { return '<button type="button" data-setz="' + name + ":" + q[0] + '" aria-pressed="' + (String(wert) === String(q[0])) + '">' + q[1] + "</button>"; }).join("") + "</div>"; }
+  function von(b) { return b.g === "okx" ? "OKX-Bot" : b.g === "kontrolle" ? "Kontrollgruppe" : "nach " + esc(b.von); }
+  function funke(w, h, vals, farbe) {
+    var mn = Math.min.apply(null, vals), mx = Math.max.apply(null, vals), sp = mx - mn || 1, d = vals.map(function (v, i) { return (i ? "L" : "M") + (1 + i / (vals.length - 1) * (w - 2)).toFixed(1) + " " + (3 + (mx - v) / sp * (h - 6)).toFixed(1); }).join("");
+    return '<svg class="funke" viewBox="0 0 ' + w + " " + h + '" aria-hidden="true"><path d="' + d + '" fill="none" stroke="' + farbe + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>';
+  }
+  function satzNaechster(n) {
+    var ueber = n.k > px(), wie = n.art === "sofort" ? ", sobald BTC " + (ueber ? "über " : "unter ") + usd(n.k) + (ueber ? " steigt" : " fällt") : " bei einem " + (n.art === "Tagesschluss" ? "Tagesschluss" : "4-Stunden-Schluss") + (ueber ? " über " : " unter ") + usd(n.k);
+    return (n.bot.off.length ? (n.d > 0 ? "kauft nach" : "legt Short nach") : n.d > 0 ? "geht Long" : "geht Short") + wie;
+  }
+  var GRUND = { "Stop": "Stop erreicht", "Ziel": "Ziel erreicht", "Gewinn gesichert": "Gewinn mit nachgezogenem Stop gesichert", "Grid-Gewinn": "Stufe mit Gewinn verkauft", "alle Modelle raus": "alle Modelle ausgestiegen", "zurück an der Mittellinie": "Kurs zurück an der Mittellinie", "Trend gebrochen": "Trend gebrochen, alles geschlossen" };
+
+  // ================================================================ Schilder im Haus und Saetze fuer den Wegweiser
+  function schilder() {
+    var o = offene(), t = grosse()[0], g = gesamt(), s = stimmen(), r = o.reduce(function (a, x) { return a + x.risiko; }, 0), n = neu24().length;
+    return { archiv: D.archiv.length + " alte Regeln", trades: o.length + " offen", bots: usd(g.v), risiko: "höchstens " + usd(r), chart: usd(px()), news: n ? n + " in 24 Stunden" : "nichts Neues", termine: t ? ({ jobs: "US-Jobs", cpi: "Inflation", fomc: "Fed-Zins" }[t.a] || "Termin") + " " + (sperre() ? "jetzt" : "in " + bis(t.t)) : "nichts Großes", welt: s.alle.length ? s.fuer.length + " dafür, " + s.gegen.length + " dagegen" : "keine Daten" };
+  }
+  function saetze() {
+    var o = offene(), g = gesamt(), t = grosse()[0], s = stimmen(), nx = naechste()[0], n = news(), wn = n.filter(function (x) { return x.w; })[0] || n[0], l = o.filter(function (x) { return x.d > 0; }).length, k = o.filter(function (x) { return x.d < 0; }).length, echte = D.bots.filter(function (b) { return b.g !== "kontrolle"; }).sort(function (a, b) { return konto(b) - konto(a); }), as = D.archiv.reduce(function (a, x) { return a + x[1]; }, 0), geh = o.reduce(function (a, x) { return a + (x.d ? x.w : 0); }, 0);
+    var kurz = function (x) { return x.n.replace(/ \(.*\)/, ""); };
+    return {
+      trades: l + " Long, " + k + " Short. Zusammen gerade " + plus(o.reduce(function (a, x) { return a + x.p; }, 0), 2) + ".",
+      bots: "Vorn: " + esc(echte[0].n) + " mit " + pz(100 * (konto(echte[0]) / 1000 - 1)) + ". BTC halten: " + (halten() === null ? "" : pz(halten())) + ".",
+      risiko: "In offenen Trades stecken " + usd(geh) + " von " + usd(g.v) + ".",
+      chart: nx ? "Nächster Auslöser bei " + usd(nx.k) + ", " + pct(Math.abs(nx.ab)) + " entfernt." : "Kurs, Trendlinien und wichtige Marken.",
+      news: wn ? esc(wn.ti) : "Gerade keine wichtigen Meldungen.",
+      termine: t ? esc(t.ti) + ": " + tag(t.t) + " um " + uhr(t.t) + "." : "In den nächsten Wochen steht nichts Großes an.",
+      welt: s.alle.length ? (s.gegen.length ? "Dagegen: " + s.gegen.slice(0, 2).map(kurz).join(", ") + ". " : "") + (s.fuer.length ? "Dafür: " + s.fuer.slice(0, 2).map(kurz).join(", ") + "." : "") : "Gerade keine Daten.",
+      archiv: "Die alten 15-Minuten-Regeln: " + usd(as) + " von " + usd(D.archiv.length * 1000) + "."
+    };
+  }
+
+  // ================================================================ Startansicht
+  function maleStart() {
+    var g = gesamt(), h = halten(), c = chg();
+    $("#preis").innerHTML = '<div><p class="was">Bitcoin</p><p class="kurs">' + usd(px()) + "</p>" + (c === null || c === undefined ? "" : '<p class="aend ' + farbig(c, 1) + '">' + pfeil(c) + pct(Math.abs(c)) + " in 24 Stunden</p>") + "</div><dl>" +
+      '<a href="#bots"><dt>Alle ' + D.bots.length + " Bots</dt><dd>" + usd(g.v) + '</dd><dd class="' + farbig(g.pc, 1) + '">' + pz(g.pc) + "</dd></a>" + (h === null ? "" : '<a href="#bots"><dt>BTC halten</dt><dd>' + usd(g.st * (1 + h / 100)) + '</dd><dd class="' + farbig(h, 1) + '">' + pz(h) + "</dd></a>") + '</dl><p class="klein">Seit ' + datum(D.reset) + " mit 1.000" + NB + "$ Spielgeld je Bot.</p>";
+    var W = wichtig(); $("#wichtig").innerHTML = "<h2>Jetzt wichtig</h2><ul>" + W.map(function (w) { var e = ET[w.e]; return '<li><a href="#' + w.zu + '"><i class="stock" style="font-style:normal;' + e.css + '">' + e.nr + "</i><span><b>" + w.a + "</b>" + w.b + "</span></a></li>"; }).join("") + '</ul><p class="klein" style="margin-top:14px">Papierkonten, kein echtes Geld. Keine Anlageberatung.</p>'; passe();
+  }
+  function passe() { if (!breit()) return; var L = $("#links"), li = alle("#wichtig li"), platz = innerHeight - 88, i = li.length; li.forEach(function (x) { x.hidden = false; }); while (i > 1 && L.scrollHeight > platz) li[--i].hidden = true; }
+  function wichtig() {
+    var out = [], o = offene(), P = px(), sp = sperre(), t = grosse()[0], n = jetzt();
+    if (sp) out.push({ r: 100, e: "termine", zu: "termine", a: "Bots pausieren gerade", b: esc(sp.ti) + ". Neue Trades erst wieder ab " + uhr(sp.t + D.regel.nach * 60) + "." });
+    else if (t) { var s = t.t - n; out.push({ r: s < 172800 ? 90 : 34, e: "termine", zu: "termine", a: esc(t.ti) + (s < 172800 ? ": " + tag(t.t) + ", " + uhr(t.t) : " in " + bis(t.t)), b: s < 172800 ? "Von " + uhr(t.t - D.regel.vor * 60) + " bis " + uhr(t.t + D.regel.nach * 60) + " machen die Bots keine neuen Trades." : gross(datum(t.t)) + " um " + uhr(t.t) + ". Davor und danach pausieren die Bots." }); }
+    var st = o.filter(function (g) { return g.s && g.d; }).sort(function (a, b) { return a.ab - b.ab; })[0];
+    if (st) out.push({ r: st.ab < 3 ? 85 : 44, e: "trades", zu: "trades", a: "Nächster Stop: " + esc(st.bot.n), b: (st.d > 0 ? "Long" : "Short") + " endet bei " + usd(st.s) + ", " + pct(st.ab) + " entfernt. Ergebnis dann " + plus(st.ps, 2) + "." });
+    var nx = naechste()[0]; if (nx) out.push({ r: Math.abs(nx.ab) < 1.5 ? 80 : 46, e: "chart", zu: "chart", a: "Nächster Einstieg: " + esc(nx.bot.n), b: gross(satzNaechster(nx)) + " (" + pct(Math.abs(nx.ab)) + " entfernt)." });
+    var w = news().filter(function (x) { return x.w && n - x.t < 43200; }).sort(function (a, b) { return Math.abs(b.s) - Math.abs(a.s) || b.t - a.t; })[0]; if (w) out.push({ r: 60, e: "news", zu: "news", a: esc(w.ti), b: esc(w.q) + ", " + seit(w.t) });
+    var L = stimmen(), id = function (q) { return L.alle.filter(function (x) { return x.id === q; })[0]; }, f = id("fng"), v = id("vix"), fu = id("fund");
+    if (fu && fu.r) out.push({ r: 70, e: "welt", zu: "welt", a: "Funding auffällig: " + esc(fu.v), b: esc(fu.s) }); else if (v && v.r < 0) out.push({ r: 66, e: "welt", zu: "welt", a: "Börse nervös: VIX bei " + esc(v.v), b: esc(v.s) }); else if (f && f.r) out.push({ r: 40, e: "welt", zu: "welt", a: (f.r > 0 ? "Extreme Angst" : "Extreme Gier") + ": " + esc(f.v), b: esc(f.s.replace(/^[^.]*\.\s*/, "")) });
+    var br = D.bots.filter(function (b) { return b.br < 1; }); if (br.length) out.push({ r: 50, e: "risiko", zu: "risiko", a: mz(br.length, "Bot bremst", "Bots bremsen") + " nach Verlusten", b: "Ihre Positionen sind kleiner, bis das Konto sich erholt." });
+    return out.sort(function (a, b) { return b.r - a.r; }).slice(0, 4);
+  }
+  function maleWegweiser() {
+    var S = saetze(); $("#wegweiser").innerHTML = "<ul>" + ETAGEN.slice().reverse().map(function (e) { return '<li data-e="' + e.id + '" style="' + e.css + '"><a href="#' + e.id + '"><span class="n">' + (e.nr === "K" ? "Keller" : e.nr + ". Stock") + ": " + esc(e.name) + '</span><span class="s">' + S[e.id] + "</span></a></li>"; }).join("") + "</ul>";
+  }
+  function maleStand() {
+    var alt = jetzt() - D.ts > 1500, el = $("#stand"), an = LIVE.an && jetzt() - LIVE.t < 120, kn = innerWidth < 600; el.className = alt ? "alt" : an ? "" : "warten";
+    var tx = "<i></i>" + (alt ? (an && !kn ? "Kurs live, Bots zuletzt " : "Bots zuletzt ") + seit(D.ts) + " gerechnet" : an ? "Kurs live" + (kn ? "" : ", Bots " + seit(D.ts) + " gerechnet") : "Stand " + uhr(D.kurs_ts)); if (el.innerHTML !== tx) el.innerHTML = tx;
+  }
+
+  // ================================================================ Zustand der Tafeln
+  var Z = { e: null, b: null, konten: "start", chart: "20", news: "alle", zu: "alle", mehr: 12, archiv: 0 };
+
+  // ================================================================ Stockwerk 1: Papertrades
+  function spur(g) {
+    var G = function (k) { return (k - g.e) * g.d; }, P = px(), li = Math.min(G(g.s), 0, G(P)), re = Math.max(g.z ? G(g.z) : 0, G(P) * 1.15, Math.abs(G(g.s)) * .9, 0), X = function (k) { return Math.max(0, Math.min(100, 100 * (G(k) - li) / (re - li))); }, e = X(g.e), p = X(P);
+    return '<span class="spur" style="display:block" aria-hidden="true"><i class="bahn"></i><i class="lauf ' + (p >= e ? "gut" : "schlecht") + '" style="left:' + Math.min(e, p).toFixed(1) + "%;width:" + Math.abs(p - e).toFixed(1) + '%"></i><i class="m st" style="left:' + X(g.s).toFixed(1) + '%"></i><i class="m" style="left:' + e.toFixed(1) + '%"></i>' + (g.z ? '<i class="m zi" style="left:' + X(g.z).toFixed(1) + '%"></i>' : "") + '<b style="left:' + p.toFixed(1) + '%"></b></span>';
+  }
+  function trade(g, zu) {
+    var b = g.bot, kopf = '<span class="oben">' + richtung(g.d) + '<span class="wer">' + esc(b.n) + '</span><span class="erg ' + farbig(g.p) + '">' + plus(g.p, 2) + "</span></span>";
+    if (!g.d) return '<a class="trade" href="#' + zu + "/" + b.id + '">' + kopf + '<span class="kurse">Kauf und Short sind gleich groß (' + usd(g.w) + "), der Kurs ist egal. Verdient wird nur an der Funding-Zahlung. Offen seit " + datum(g.t) + "</span></a>";
+    return '<a class="trade" href="#' + zu + "/" + b.id + '">' + kopf + '<span class="kurse">Von <b>' + usd(g.e) + "</b> auf <b>" + usd(px()) + "</b>, " + pz(g.bew) + " für diesen Trade. " + usd(g.w) + " im Einsatz" + (g.n > 1 ? " in " + g.n + " Stufen" : g.x > 1 ? ", " + g.x + (b.id === "neun" ? " Modelle dabei" : "-mal gekauft") : "") + ", offen seit " + datum(g.t) + "</span>" + spur(g) +
+      '<span class="enden"><span>Stop <b>' + usd(g.s) + "</b><br>dann " + plus(g.ps, 2) + "</span><span>" + (g.z ? (g.zz ? "Ziele <b>" + zahl(g.zz[0]) + "</b> bis <b>" + usd(g.zz[g.zz.length - 1]) + "</b><br>dann zusammen " : "Ziel <b>" + usd(g.z) + "</b><br>dann ") + plus(g.pz, 2) : "Kein festes Ziel<br>läuft, solange der Trend hält") + "</span></span></a>";
+  }
+  function zeileZu(t, zu, mitBot) {
+    var w = t.d ? 100 * (t.a / t.e - 1) * t.d : null;
+    return '<li><a class="zeile" href="#' + zu + "/" + t.bot.id + '">' + richtung(t.d) + '<span class="t"><b>' + (mitBot ? esc(t.bot.n) : "Von " + usd(t.e) + " auf " + usd(t.a)) + "</b><span>" + (mitBot && t.d ? "Von " + usd(t.e) + " auf " + usd(t.a) + ". " : "") + gross(esc(GRUND[t.g] || t.g)) + ", " + tag(t.ta) + '</span></span><span class="z ' + farbig(t.p) + '">' + plus(t.p, 2) + (w === null ? "" : "<span>" + pz(w) + "</span>") + "</span></a></li>";
+  }
+  function listeZu(T, zu, mitBot, max) {
+    var h = "", live = null; T.slice(0, max).forEach(function (t) { if (t.ta < D.live && live === null) { live = 1; h += '<li class="trenner">' + (h ? "Bis hierher live. " : "") + "Trades vor dem " + datum(D.live) + " sind mit echten Kursen nachgerechnet.</li>"; } h += zeileZu(t, zu, mitBot); }); return '<ul class="liste">' + h + "</ul>";
+  }
+  var LEBT = {
+    offen: function () { var o = offene(); return o.length ? '<ul class="liste">' + o.map(function (g) { return "<li>" + trade(g, "trades") + "</li>"; }).join("") + "</ul>" : "<p>Gerade ist kein Trade offen.</p>"; },
+    naechste: function () { return '<ul class="liste">' + naechste().slice(0, 6).map(function (n) { return '<li><a class="zeile" href="#trades/' + n.bot.id + '">' + richtung(n.d) + '<span class="t"><b>' + esc(n.bot.n) + "</b><span>" + gross(satzNaechster(n)) + '.</span></span><span class="z">' + pct(Math.abs(n.ab)) + "<span>entfernt</span></span></a></li>"; }).join("") + "</ul>"; },
+    botoffen: function () { var o = offene().filter(function (g) { return g.bot.id === Z.b; })[0]; return o ? '<ul class="liste"><li>' + trade(o, Z.e) + "</li></ul>" : ""; },
+    rang: function () { return rangliste(); },
+    satz: function () { var P = TAFEL[Z.e]; return P.satz(); },
+    wenn: function () { return wennListe(); }, risikozahlen: function () { return risikoZahlen(); }, leiter: function () { return leiter(); }, spanne: function () { return spanne(); }
+  };
+  function lebt(n) { return '<div data-lebt="' + n + '">' + LEBT[n]() + "</div>"; }
+
+  var TAFEL = {};
+  TAFEL.trades = {
+    satz: function () { var o = offene(), p = o.reduce(function (a, g) { return a + g.p; }, 0); return o.length ? mz(o.length, "Trade ist", "Trades sind") + " offen, zusammen " + plus(p, 2) + "." : "Gerade ist kein Trade offen."; },
+    neben: "Jeder Agent in Blau ist ein Bot mit eigenem Konto. Tippe einen Trade an, um mehr über den Bot zu sehen.",
+    inhalt: function () {
+      var T = geschlossen(), nt = D.bots.reduce(function (a, b) { return a + b.nt; }, 0), nw = D.bots.reduce(function (a, b) { return a + b.w; }, 0), F = T.filter(function (t) { return Z.zu === "alle" || (Z.zu === "gewinn") === (t.p > 0); });
+      return "<section><h3>Offene Trades</h3><div class='legende'><span><i class='st'></i>Stop</span><span><i></i>Einstieg</span><span><i class='jz'></i>jetzt</span><span><i class='zi'></i>Ziel</span></div>" + lebt("offen") + "</section>" +
+        "<section><h3>Das passiert als Nächstes</h3><p class='leise'>Auf diese Kurse warten die Bots.</p>" + lebt("naechste") + "</section>" +
+        "<section><h3>Abgeschlossen</h3><p class='leise'>" + (nt ? mz(nt, "Trade", "Trades") + ", davon " + nw + " mit Gewinn (" + pct(100 * nw / nt, 0) + ")." : "Noch keine.") + "</p>" + wahl("zu", [["alle", "Alle"], ["gewinn", "Gewinne"], ["verlust", "Verluste"]], Z.zu) + (F.length ? listeZu(F, "trades", true, Z.mehr) : "<p style='margin-top:14px'>Hier gibt es noch nichts.</p>") + (F.length > Z.mehr ? "<button type='button' class='mehrzeigen' data-setz='mehr:" + (Z.mehr + 30) + "'>Mehr zeigen</button>" : "") + "</section>" +
+        "<p class='klein' style='margin-top:26px'>Long verdient, wenn BTC steigt. Short verdient, wenn BTC fällt. Alle Beträge sind nach Gebühren.</p>";
+    }
+  };
+
+  // ================================================================ Stockwerk 2: Bots und Konten
+  function rangliste() {
+    var h = halten(), test = Z.konten === "test", R;
+    if (!test) {
+      R = D.bots.map(function (b) { return { b: b, w: 100 * (konto(b) / D.regel.start - 1) }; }); if (h !== null) R.push({ halten: 1, w: h }); R.sort(function (a, b) { return b.w - a.w; }); var pl = 0;
+      return '<ul class="liste">' + R.map(function (r) {
+        if (r.halten) return '<li class="rang ver"><span></span><span class="t"><b>Nur BTC halten</b><span>zum Vergleich, ohne Bot</span></span><span></span><span class="z">' + usd(1000 * (1 + r.w / 100)) + '<span class="' + farbig(r.w, 1) + '">' + pz(r.w) + "</span></span></li>";
+        var b = r.b, o = b.off.length, zst = o ? (b.off[0].d > 0 ? "Long offen" : b.off[0].d < 0 ? "Short offen" : "Arbitrage läuft") : b.nt ? "wartet" : "noch kein Trade", ko = b.g === "kontrolle"; if (!ko) pl++;
+        return '<li' + (ko ? ' class="ver"' : "") + '><a class="rang" href="#bots/' + b.id + '"><span class="pl">' + (ko ? "" : pl) + '</span><span class="t"><b>' + esc(b.n) + "</b><span>" + von(b) + ", " + zst + "</span></span>" + funke(84, 30, b.k.map(function (x) { return x[1]; }).concat([konto(b)]), r.w > 0.004 ? "#43e08b" : r.w < -0.004 ? "#ff7a7c" : "#8d99c4") + '<span class="z">' + usd(konto(b)) + '<span class="' + farbig(r.w, 1) + '">' + pz(r.w) + "</span></span></a></li>";
+      }).join("") + "</ul>";
+    }
+    R = D.bots.filter(function (b) { return b.lz; }).map(function (b) { return { b: b, w: b.lz.pa, dd: b.lz.dd, wr: b.lz.wr, k: b.lz.k }; }); if (D.hodl) R.push({ halten: 1, w: D.hodl.pa, dd: D.hodl.dd, k: D.hodl.k }); R.sort(function (a, b) { return b.w - a.w; }); pl = 0;
+    return '<ul class="liste">' + R.map(function (r) {
+      var log = r.k.map(function (v) { return Math.log(Math.max(1, v)); }), za = '<span class="z">' + pz(r.w) + " im Jahr<span class='leise'>Rückgang " + pct(r.dd, 0) + "</span></span>";
+      if (r.halten) return '<li class="rang ver"><span></span><span class="t"><b>Nur BTC halten</b><span>zum Vergleich, ohne Bot</span></span>' + funke(84, 30, log, "#c4cff5") + za + "</li>"; var ko = r.b.g === "kontrolle"; if (!ko) pl++;
+      return '<li' + (ko ? ' class="ver"' : "") + '><a class="rang" href="#bots/' + r.b.id + '"><span class="pl">' + (ko ? "" : pl) + '</span><span class="t"><b>' + esc(r.b.n) + "</b><span>" + von(r.b) + ", " + pct(r.wr, 0) + NB + "Treffer</span></span>" + funke(84, 30, log, "#ffc531") + za + "</a></li>";
+    }).join("") + "</ul>";
+  }
+  function halteReihe(ab) { var k0 = null, out = []; D.k1.concat([[D.kurs_ts - 86400, 0, 0, 0, px()]]).forEach(function (x) { var t = x[0] + 86400; if (t >= ab) { out.push([t, x[4]]); } }); D.k4.forEach(function (x) { if (x[0] + 14400 >= ab) out.push([x[0] + 14400, x[4]]); }); out.sort(function (a, b) { return a[0] - b[0]; }); var st = D.hold ? D.px * D.regel.start / D.hold : out.length && out[0][1]; return out.map(function (x) { return [x[0], x[1] / st]; }); }
+  function bei(reihe, t) { var v = 1; for (var i = 0; i < reihe.length && reihe[i][0] <= t; i++) v = reihe[i][1]; return v; }
+  function gesamtKurve() { var K = D.bots[0].k, H = halteReihe(D.reset), n = D.bots.length, P = K.map(function (x, i) { return [x[0], D.bots.reduce(function (s, b) { return s + (b.k[Math.min(i, b.k.length - 1)] || [0, 1000])[1]; }, 0)]; }); P.push([Math.max(D.kurs_ts, P[P.length - 1][0] + 60), gesamt().v]); return [{ n: "Alle Bots", f: "#ffc531", p: P }, { n: "Nur BTC halten", f: "#a9b6e4", p: P.map(function (x) { return [x[0], n * 1000 * bei(H, x[0])]; }) }]; }
+
+  TAFEL.bots = {
+    satz: function () { var g = gesamt(); return usd(g.v) + " auf " + D.bots.length + " Konten, " + pz(g.pc) + " seit " + datum(D.reset); },
+    neben: function () { var h = halten(); return "Jeder Bot hat mit 1.000" + NB + "$ Spielgeld angefangen." + (h === null ? "" : " Wer einfach BTC gehalten hat, liegt bei " + pz(h) + "."); },
+    inhalt: function () {
+      if (Z.konten === "test") return "<section>" + wahl("konten", [["start", "Seit " + datum(D.reset)], ["test", "10-Jahre-Test"]], Z.konten) + "<p style='margin-top:18px'>So hätten die gleichen Regeln mit echten Kursen von 2017 bis Anfang Dezember 2026 abgeschnitten, Gebühren sind abgezogen. Rückgang heißt: So tief lag das Konto zwischendurch unter seinem Höchststand.</p>" + lebt("rang") +
+        "<p class='klein'>Das ist keine Garantie. Die Regeln wurden mit Blick auf diese Jahre ausgesucht, in Zukunft fällt das Ergebnis meist schwächer aus. Für Arbitrage gibt es keine langen Funding-Daten, darum fehlt sie hier.</p></section>";
+      return "<section>" + wahl("konten", [["start", "Seit " + datum(D.reset)], ["test", "10-Jahre-Test"]], Z.konten) + '<div class="bild" data-bild="gesamt"></div></section><section><h3>Rangliste</h3>' + lebt("rang") + "<p class='klein'>Der Münzwurf ist die Kontrollgruppe: Bei ihm entscheidet der Zufall. Ein guter Bot muss ihn auf Dauer schlagen. Die ersten Wochen sagen noch wenig aus.</p></section>";
+    }
+  };
+  function botDetail(b) {
+    var o = b.off.length, l = b.lz, T = geschlossen().filter(function (t) { return t.bot.id === b.id; }), nx = naechste().filter(function (n) { return n.bot.id === b.id; });
+    return "<section><h3>" + (o ? "Offener Trade" : "Gerade kein Trade offen") + "</h3>" + (o ? lebt("botoffen") : "") + (nx.length ? "<p style='margin-top:10px'>" + nx.map(function (n) { return gross(satzNaechster(n)) + "."; }).join(" ") + "</p>" : o ? "" : "<p style='margin-top:10px'>Er wartet auf sein nächstes Signal.</p>") + "</section>" +
+      '<section><h3>Konto</h3><div class="bild" data-bild="konto"></div></section>' +
+      "<section><h3>So handelt er</h3><ul class='liste regeln'><li><b>Einstieg</b><span>" + esc(b.ein) + "</span></li><li><b>Ausstieg</b><span>" + esc(b.aus) + "</span></li><li><b>Risiko</b><span>" + esc(b.ri) + "</span></li></ul>" + (b.q ? "<p class='klein'><a href='" + esc(b.q) + "' target='_blank' rel='noopener noreferrer'>Quelle der Regel ansehen</a></p>" : "") + "</section>" +
+      (l ? "<section><h3>10-Jahre-Test</h3><p class='leise'>Echte Kurse von 2017 bis Anfang Dezember 2026, nach Gebühren.</p><dl class='zahlen vier'><div><dt>im Jahr, im Schnitt</dt><dd class='" + farbig(l.pa, 1) + "'>" + pz(l.pa) + "</dd></div><div><dt>größter Rückgang</dt><dd>" + pct(l.dd, 0) + "</dd></div><div><dt>Trades mit Gewinn</dt><dd>" + pct(l.wr, 0) + "</dd></div><div><dt>so weit läuft der Kurs bei einem Gewinn</dt><dd>" + pct(l.gw) + "</dd></div></dl>" + jahre(l) + "<p class='klein'>Ergebnis je Jahr in Prozent. Das ist keine Garantie für die Zukunft.</p></section>" : "") +
+      (T.length ? "<section><h3>Abgeschlossene Trades</h3>" + listeZu(T, Z.e, false, 40) + "</section>" : "");
+  }
+  function jahre(l) {
+    var J = l.j.map(function (v, i) { return [D.jahre[i], v]; }), mx = Math.max(20, Math.max.apply(null, J.map(function (x) { return x[1]; }))), mn = Math.min(-8, Math.min.apply(null, J.map(function (x) { return x[1]; }))), H = 108, sp = mx - mn, n0 = 20 + mx / sp * H;
+    return '<div class="jahre" role="img" aria-label="Ergebnis je Jahr: ' + J.map(function (x) { return x[0] + " " + pz(x[1], 0); }).join(", ") + '">' + J.map(function (x) { var h = Math.max(2, Math.abs(x[1]) / sp * H), g = x[1] >= 0; return '<div><div class="s"><i class="' + (g ? "gut" : "schlecht") + '" style="height:' + h.toFixed(1) + "px;top:" + (g ? n0 - h : n0).toFixed(1) + 'px"></i><span style="top:' + (g ? n0 - h - 21 : n0 + h + 1).toFixed(1) + 'px">' + vz(x[1], 0) + '</span></div><div class="j">' + x[0] + "</div></div>"; }).join("") + "</div>";
+  }
+
+  // ================================================================ Stockwerk 3: Risiko
+  function wennListe() {
+    var o = offene(), S = [-10, -5, 5, 10].map(function (p) { return [p, schock(p, o)]; }), mx = Math.max.apply(null, S.map(function (x) { return Math.abs(x[1]); })) || 1;
+    return '<ul class="wenn">' + S.map(function (x) { var b = Math.abs(x[1]) / mx * (innerWidth < 600 ? 24 : 34), g = x[1] >= 0; return "<li><span>BTC " + pz(x[0], 0) + '</span><span class="b"><i class="' + (g ? "gut" : "schlecht") + '" style="width:' + b.toFixed(1) + '%"' + (null_(x[1]) ? " hidden" : "") + '></i><span style="' + (g ? "left" : "right") + ":calc(" + (50 + b).toFixed(1) + '% + 9px)">' + plus(x[1], 0) + "</span></span></li>"; }).join("") + "</ul>";
+  }
+  function risikoZahlen() {
+    var o = offene(), l = 0, s = 0, g = gesamt(); o.forEach(function (x) { if (x.d > 0) l += x.w; else if (x.d < 0) s += x.w; });
+    return "<dl class='zahlen'><div><dt>setzt auf steigende Kurse</dt><dd>" + usd(l) + "</dd></div><div><dt>setzt auf fallende Kurse</dt><dd>" + usd(s) + "</dd></div><div><dt>vom ganzen Geld im Markt</dt><dd>" + pct(100 * (l + s) / g.v, 0) + "</dd></div></dl>";
+  }
+  TAFEL.risiko = {
+    satz: function () { var r = offene().reduce(function (a, x) { return a + x.risiko; }, 0), g = gesamt(); return null_(r, 0) ? "Gerade steht kein Geld im Risiko." : "Greifen alle Stops, verlieren die Konten zusammen höchstens " + usd(Math.abs(r)) + ". Das sind " + pct(100 * Math.abs(r) / g.v) + "."; },
+    neben: "Gerechnet ab dem jetzigen Stand. Bei einem plötzlichen Kurssprung kann es etwas mehr werden.",
+    inhalt: function () {
+      var R = D.regel, o = offene(), P = px(), t = grosse()[0], f = D.funding && D.funding.rate, sp = sperre(), gr = o.filter(function (g) { return g.risiko < 0; }).sort(function (a, b) { return a.risiko - b.risiko; }), heb = D.bots.map(function (b) { return b.id === "arbitrage" ? 0 : b.off.reduce(function (a, q) { return a + q.m * P; }, 0) / konto(b); }), hm = Math.max.apply(null, heb), br = D.bots.filter(function (b) { return b.br < 1; }), unter = D.s50 && D.s200 && P < D.s50 && P < D.s200, ueber = D.s50 && D.s200 && P > D.s50 && P > D.s200, tief = D.bots.slice().sort(function (a, b) { return b.dd - a.dd; })[0];
+      var Q = [["Höchstens " + zahl(R.risiko) + NB + "% Verlust pro Trade", "Der Stop steht vor dem Einstieg fest. Aus dem Abstand zum Stop ergibt sich die Größe: weiter Stop, kleine Position.", "immer an", 0],
+        ["Höchstens " + zahl(R.hebel) + "-facher Hebel", "Gerade nutzt der größte Trade das " + zahl(hm, 1) + "-Fache seines Kontos.", "immer an", 0],
+        ["Bremse nach Verlusten", "Fällt ein Konto " + zahl(R.bremse) + NB + "% unter seinen Höchststand, werden neue Trades 20" + NB + "% kleiner. Am tiefsten war bisher " + esc(tief.n) + " mit " + pct(tief.dd) + ".", br.length ? mz(br.length, "Bot bremst", "Bots bremsen") : "gerade nicht nötig", br.length],
+        ["Halbes Risiko gegen den großen Trend", unter ? "BTC liegt unter der 50- und der 200-Tage-Linie. Darum bekommen neue Long-Trades nur das halbe Risiko." : ueber ? "BTC liegt über der 50- und der 200-Tage-Linie. Darum bekommen neue Short-Trades nur das halbe Risiko." : "BTC liegt zwischen der 50- und der 200-Tage-Linie. Beide Richtungen sind erlaubt.", unter ? "gilt für Long" : ueber ? "gilt für Short" : "gerade nicht nötig", unter || ueber],
+        ["Pause bei großen US-Terminen", "Von " + R.vor + " Minuten vor bis " + R.nach + " Minuten nach Inflation, Arbeitsmarkt und Fed gibt es keine neuen Trades." + (t ? " Als Nächstes: " + esc(t.ti) + ", " + tag(t.t) + " " + uhr(t.t) + "." : ""), sp ? "Pause läuft" : "gerade frei", sp],
+        ["Sperre bei überhitztem Funding", "Zahlen Longs mehr als 0,05" + NB + "% für 8 Stunden, kauft kein Bot mehr. Bei " + MINUS + "0,02" + NB + "% gilt das für Short." + (f || f === 0 ? " Gerade sind es " + vz(100 * f, 4) + NB + "%." : ""), f >= R.heiss ? "Long gesperrt" : f <= R.kalt && f !== null ? "Short gesperrt" : "gerade frei", f >= R.heiss || f !== null && f <= R.kalt]];
+      return "<section><h3>Was passiert, wenn BTC springt?</h3><p class='leise'>Ergebnis aller offenen Trades mit Stops und Zielen, ohne neue Trades.</p>" + lebt("wenn") + "</section><section><h3>Wie viel ist im Markt?</h3>" + lebt("risikozahlen") + "</section>" +
+        "<section><h3>Sicherheitsregeln</h3><p class='leise'>Gelten für alle Trader-Bots und den Signal-Bot.</p><ul class='liste regeln'>" + Q.map(function (q) { return "<li><b>" + q[0] + "</b><em" + (q[3] ? " class='an'" : "") + ">" + q[2] + "</em><span>" + q[1] + "</span></li>"; }).join("") + "</ul><p class='klein'>Die Grid-Bots und der DCA-Bot arbeiten ohne Hebel und handeln nur in Trendrichtung. Dreht der Trend an der 50-Tage-Linie, schließen sie alles.</p></section>" +
+        (gr.length ? "<section><h3>Größte Risiken gerade</h3><p class='leise'>So viel kostet es vom jetzigen Stand aus, wenn der Stop greift.</p><ul class='liste'>" + gr.slice(0, 5).map(function (g) { return '<li><a class="zeile" href="#risiko/' + g.bot.id + '">' + richtung(g.d) + '<span class="t"><b>' + esc(g.bot.n) + "</b><span>Stop bei " + usd(g.s) + ", " + pct(g.ab) + ' entfernt</span></span><span class="z schlecht">' + plus(g.risiko, 2) + "<span>" + pct(100 * Math.abs(g.risiko) / konto(g.bot)) + " vom Konto</span></span></a></li>"; }).join("") + "</ul></section>" : "");
+    }
+  };
+
+  // ================================================================ Stockwerk 4: Chart und Marken
+  function spanne() {
+    var h = Math.max(D.h24, LIVE.h24 || 0, px()), l = Math.min(D.l24, LIVE.l24 || 1e12, px()), a = D.atr; if (!a) return "";
+    return "<p style='margin-top:14px'>An einem normalen Tag bewegt sich BTC gerade um etwa <b>" + usd(a) + "</b> (" + pct(100 * a / px()) + "). In den letzten 24 Stunden waren es " + usd(h - l) + ", von " + usd(l) + " bis " + usd(h) + ".</p>";
+  }
+  function leiter() {
+    var P = px(), M = {}, rein = function (k, tx, bt) { var key = Object.keys(M).filter(function (q) { return Math.abs(q / k - 1) < .0006; })[0] || k; (M[key] = M[key] || []).push([tx, bt]); };
+    D.marken.forEach(function (m) { rein(m[1], esc(m[0]), 0); });
+    naechste().forEach(function (n) { rein(n.k, esc(n.bot.n) + " " + (n.bot.off.length ? "legt nach" : n.d > 0 ? "geht Long" : "geht Short"), 1); });
+    offene().forEach(function (g) { if (g.s && g.d) rein(g.s, "Stop von " + esc(g.bot.n) + " (" + (g.d > 0 ? "Long" : "Short") + ")", 1); (g.d ? g.bot.off : []).forEach(function (q) { if (q.z) rein(Math.round(q.z), "Ziel von " + esc(g.bot.n), 1); }); });
+    var K = Object.keys(M).map(Number).sort(function (a, b) { return b - a; }), ob = K.filter(function (k) { return k > P; }).slice(-7), un = K.filter(function (k) { return k <= P; }).slice(0, 7), z = function (k) { return "<li><b>" + usd(k) + "</b><span class='t'>" + M[k].map(function (q) { return q[1] ? "<span class='bot'>" + q[0] + "</span>" : q[0]; }).join(", ") + "</span><span class='ab'>" + pz(100 * (k / P - 1)) + "</span></li>"; };
+    return '<ul class="liste leiter">' + ob.map(z).join("") + "<li class='jetzt'><b>" + usd(P) + "</b><span class='t'>BTC jetzt</span><span></span></li>" + un.map(z).join("") + "</ul>";
+  }
+  TAFEL.chart = {
+    satz: function () { var c = chg(); return "BTC steht bei " + usd(px()) + (c === null || c === undefined ? "." : ", " + pz(c) + " in 24 Stunden."); },
+    neben: function () { var P = px(); return D.s50 && D.s200 ? "Der Kurs liegt " + (P > D.s50 ? "über" : "unter") + " der 50-Tage-Linie und " + (P > D.s200 ? "über" : "unter") + " der 200-Tage-Linie." : ""; },
+    inhalt: function () {
+      return "<section>" + wahl("chart", [["20", "20 Tage"], ["182", "6 Monate"], ["365", "1 Jahr"]], Z.chart) + '<div id="legende" class="legende"></div><div class="bild" data-bild="kerzen"></div><p class="klein" id="kerzentext"></p>' + lebt("spanne") + "</section><section><h3>Wichtige Marken</h3><p class='leise'>Hier reagieren Bots oder viele andere Trader.</p>" + lebt("leiter") + "</section>";
+    }
+  };
+
+  // ================================================================ Stockwerk 5: Nachrichten
+  TAFEL.news = {
+    satz: function () { var N = neu24(), g = N.filter(function (n) { return n.s > 0; }).length, s = N.filter(function (n) { return n.s < 0; }).length; return N.length ? "In 24 Stunden: " + g + " eher gute und " + s + " eher schlechte Meldungen für BTC." : "In den letzten 24 Stunden kam nichts Wichtiges."; },
+    neben: "Nur Meldungen, die mit BTC zu tun haben. Ein Tipp auf die Überschrift öffnet den Artikel beim Anbieter.",
+    inhalt: function () {
+      var N = news().filter(function (n) { return Z.news === "alle" || n.w; }), d = null, h = "";
+      N.forEach(function (n) { var t = tagNr(n.t); if (t !== d) { h += (d === null ? "" : "</ul>") + '<h3 class="tag">' + gross(tagNr(jetzt()) - t < 2 ? tag(n.t) : dat(n.t, { weekday: "long", day: "numeric", month: "long" })) + '</h3><ul class="liste" style="margin-top:0">'; d = t; } h += '<li class="meldung">' + (/^https?:\/\//.test(n.u) ? '<a href="' + esc(n.u) + '" target="_blank" rel="noopener noreferrer">' + esc(n.ti) + "</a>" : "<b>" + esc(n.ti) + "</b>") + "<p><span class='" + (n.s > 0 ? "gut" : n.s < 0 ? "schlecht" : "") + "'>" + (n.s > 0 ? AUF + "eher gut" : n.s < 0 ? AB + "eher schlecht" : "neutral") + "</span><span>" + esc(n.th) + "</span><span>" + esc(n.q) + ", " + (jetzt() - n.t < 43200 || tagNr(n.t) === tagNr(jetzt()) ? seit(n.t) : uhr(n.t)) + "</span></p></li>"; });
+      return "<section style='padding-top:16px'>" + wahl("news", [["alle", "Alle"], ["wichtig", "Nur wichtige"]], Z.news) + (h ? h + "</ul>" : "<p style='margin-top:20px'>Gerade gibt es hier keine Meldungen.</p>") + "<p class='klein'>Ob eine Meldung gut oder schlecht klingt, schätzt ein einfacher Wortfilter. Die Bots handeln nicht nach Schlagzeilen, sie machen aber Pause bei großen Terminen.</p></section>";
+    }
+  };
+
+  // ================================================================ Stockwerk 6: Termine
+  TAFEL.termine = {
+    satz: function () { var t = grosse()[0], s = sperre(); return s ? "Die Bots machen gerade Pause wegen " + esc(s.ti) + "." : t ? esc(t.ti) + " ist der nächste große Termin." : "In den nächsten Wochen steht kein großer Termin an."; },
+    neben: "An diesen Tagen springt BTC oft. Die Zeiten gelten für Deutschland.",
+    inhalt: function () {
+      var t = grosse()[0], f = D.funding, L = termine(), pause = function (x) { return "Bots pausieren von " + uhr(x.t - D.regel.vor * 60).replace(" Uhr", "") + " bis " + uhr(x.t + D.regel.nach * 60) + "."; };
+      return (t ? "<section><div class='naechster'><span class='in'>" + (t.t < jetzt() ? "Jetzt" : "In " + bis(t.t)) + "</span><p><b>" + dat(t.t, { weekday: "long", day: "numeric", month: "long" }) + " um " + uhr(t.t) + "</b><br><span class='leise'>" + esc(t.tx) + "</span></p></div></section>" : "") +
+        "<section><h3>Alle Termine</h3><ul class='liste'>" + L.map(function (x) { return "<li class='termin'><span class='d'>" + gross(tag(x.t)) + "<span>" + uhr(x.t) + "</span></span><span class='t'><b>" + esc(x.ti) + "</b><span>" + [x.tx ? esc(x.tx) : "", x.p ? "Erwartet: " + esc(x.p) + (x.v ? ", zuletzt " + esc(x.v) : "") + "." : "", x.w ? pause(x) : ""].filter(Boolean).join(" ") + "</span></span></li>"; }).join("") + "</ul></section>" +
+        (f && f.next ? "<section><h3>Funding</h3><p style='margin-top:8px'>Die nächste Zahlung ist um " + uhr(f.next) + ". " + (f.rate >= 0 ? "Longs zahlen dann " : "Shorts zahlen dann ") + zahl(100 * f.rate, 4) + NB + "% an die " + (f.rate >= 0 ? "Shorts" : "Longs") + ". Das passiert alle " + (f.ih || 8) + " Stunden, die Bots rechnen es mit ein.</p></section>" : "");
+    }
+  };
+
+  // ================================================================ Stockwerk 7: Weltlage
+  function weltZeile(x) { return '<li class="welt">' + (x.r > 0 ? AUF.replace('class="pf"', 'class="pf gut"') : x.r < 0 ? AB.replace('class="pf"', 'class="pf schlecht"') : "<i class='strich'></i>") + "<span class='t'><b>" + esc(x.n) + "</b><span>" + esc(x.s) + (x.b ? " <em>Das nutzen die Bots.</em>" : "") + "</span></span>" + (x.k ? funke(84, 30, x.k, "#5fd6c8") : "<span class='leer'></span>") + "<span class='z'>" + esc(x.v) + (x.t20 !== undefined ? "<span>" + pz(x.t20) + " im Monat</span>" : "") + "</span></li>"; }
+  TAFEL.welt = {
+    satz: function () { var s = stimmen(); return s.alle.length ? mz(s.fuer.length, "Signal spricht", "Signale sprechen") + " für steigende Kurse, " + s.gegen.length + " dagegen." : "Gerade kommen keine Daten an."; },
+    neben: "Das ist eine Einschätzung aus einfachen Regeln, keine Kaufempfehlung. Für die Ampel zählen die beiden Trends doppelt.",
+    inhalt: function () {
+      var s = stimmen(), w = D.welt || {}, k = w.krypto, G = function (t, l) { return l.length ? "<section><h3>" + t + "</h3><ul class='liste'>" + l.map(weltZeile).join("") + "</ul></section>" : ""; };
+      return G("Spricht dafür", s.fuer) + G("Spricht dagegen", s.gegen) + G("Neutral", s.neutral) + (w.fng ? "<section><h3>Angst und Gier</h3><p class='leise'>0 ist große Angst, 100 ist große Gier. Die letzten 30 Tage.</p><div class='bild' data-bild='fng'></div></section>" : "") + (w.oi ? "<section><h3>Offene Positionen</h3><p class='leise'>So viel Geld steckt bei OKX in BTC-Futures, in Milliarden Dollar.</p><div class='bild' data-bild='oi'></div></section>" : "") +
+        (k ? "<section><h3>Ganzer Kryptomarkt</h3><dl class='zahlen'><div><dt>alle Coins zusammen</dt><dd>" + zahl(k.mcap) + NB + "Mrd." + NB + "$</dd></div><div><dt>in 24 Stunden</dt><dd class='" + farbig(k.chg, 1) + "'>" + pz(k.chg) + "</dd></div><div><dt>Anteil von Bitcoin</dt><dd>" + pct(k.dom) + "</dd></div></dl></section>" : "") +
+        "<section><h3>Was die Bots davon nutzen</h3><p style='margin-top:8px'>Den Trend über 50 und 200 Tage, das Funding und die großen US-Termine. Die übrigen Signale sind für euch, die Bots handeln nicht danach.</p>" + (w.alt && w.alt.length ? "<p class='klein' style='margin-top:12px'>Einige Quellen antworten gerade nicht, dort steht der letzte Wert.</p>" : "") + "</section>";
+    }
+  };
+
+  // ================================================================ Keller: Archiv
+  TAFEL.archiv = {
+    satz: function () { var s = D.archiv.reduce(function (a, x) { return a + x[1]; }, 0), g = D.archiv.filter(function (x) { return x[1] > 1000; }).length; return "Die " + D.archiv.length + " alten Regeln stehen bei " + usd(s) + ", " + g + " davon im Plus."; },
+    neben: "Sie handeln auf 15-Minuten-Kerzen und machen viele kleine Trades. Gebühren fressen dort viel vom Gewinn. Sie laufen hier unten weiter.",
+    inhalt: function () { var A = D.archiv.slice(0, Z.archiv ? 99 : 15); return "<section><h3>Rangliste</h3><ul class='liste'>" + A.map(function (x, i) { var p = x[1] / 10 - 100; return '<li class="rang" style="grid-template-columns:30px 1fr auto"><span class="pl">' + (i + 1) + '</span><span class="t"><b>' + esc(x[0]) + "</b><span>" + mz(x[2], "Trade", "Trades") + (x[2] ? ", " + pct(100 * x[3] / x[2], 0) + NB + "Treffer" : "") + '</span></span><span class="z">' + usd(x[1]) + '<span class="' + farbig(p, 1) + '">' + pz(p) + "</span></span></li>"; }).join("") + "</ul>" + (D.archiv.length > A.length ? "<button type='button' class='mehrzeigen' data-setz='archiv:1'>Alle " + D.archiv.length + " zeigen</button>" : "") + "</section>"; }
+  };
+  TAFEL.info = {
+    satz: function () { return "Hier handeln Bots mit Spielgeld, damit man sieht, welche Strategie wirklich etwas taugt."; }, neben: "Kein echtes Geld, keine echten Orders, keine Anlageberatung.",
+    inhalt: function () {
+      return "<section><h3>Die Bots</h3><p style='margin-top:8px'>Die Regeln stammen aus öffentlich bekannten Strategien von Tradern und aus den fertigen Bots von OKX. Sie sind selbst nachgebaut. Die genannten Personen und Firmen haben mit dieser Seite nichts zu tun.</p></section>" +
+        "<section><h3>So wird gerechnet</h3><p style='margin-top:8px'>Etwa alle 5 Minuten, mit echten BTC-Kursen. Gebühren, Funding und ein kleiner Aufschlag für schlechte Ausführung sind immer abgezogen. Trades vor dem " + datum(D.live) + " sind nachgerechnet, ab dann laufen die Bots live mit.</p></section>" +
+        "<section><h3>Woher die Daten kommen</h3><p style='margin-top:8px'>Kurse, Funding und offene Positionen von OKX. Börsen und Zinsen von Yahoo Finance und der US-Notenbank. Angst und Gier von alternative.me, der Kryptomarkt von CoinGecko. Termine von bls.gov, federalreserve.gov und Forex Factory. Nachrichten von Cointelegraph, BTC-ECHO, Blocktrainer und der US-Notenbank.</p></section>" +
+        "<section><h3>Wichtig</h3><p style='margin-top:8px'>Ein guter Test und ein gutes Papierkonto sind keine Garantie für echte Gewinne. Mit echtem Geld könnt ihr alles verlieren, was ihr einsetzt.</p></section>";
+    }
+  };
+
+  // ================================================================ Diagramme
+  function schritte(mn, mx, n) { var r = (mx - mn) / n, p = Math.pow(10, Math.floor(Math.log(r) / Math.LN10)), s = [1, 2, 2.5, 5, 10].map(function (x) { return x * p; }).filter(function (x) { return x >= r; })[0], out = []; for (var v = Math.ceil(mn / s) * s; v <= mx + s * 1e-6; v += s) out.push(v); return out; }
+  function tippen(el, w, treffe) {                                                    // Fadenkreuz mit Kaestchen, Maus und Finger
+    var t = document.createElement("div"); t.className = "tipp"; el.appendChild(t); var g = $(".fk", el);
+    function weg() { t.classList.remove("da"); if (g) g.style.opacity = 0; }
+    function da(ev) { var r = el.getBoundingClientRect(), x = (ev.clientX - r.left) * w / r.width, q = treffe(x); if (!q) return weg(); t.innerHTML = q.h; t.classList.add("da"); if (g) { g.style.opacity = 1; g.setAttribute("transform", "translate(" + q.x.toFixed(1) + " 0)"); } var b = t.offsetWidth, l = q.x * r.width / w; t.style.transform = "translate(" + Math.max(0, Math.min(r.width - b, l > r.width / 2 ? l - b - 14 : l + 14)).toFixed(0) + "px," + (q.y || 0) + "px)"; }
+    el.addEventListener("pointermove", da); el.addEventListener("pointerdown", da); el.addEventListener("pointerleave", weg); el.addEventListener("pointercancel", weg);
+  }
+  function kurve(el, o) {                                                             // Linien: o.r = [{n: Name, f: Farbe, p: [[Zeit, Wert]]}]
+    var w = Math.max(280, el.clientWidth), h = o.h || 220, re = o.rand || 66, ob = 8, un = 26, A = [], T0 = o.r[0].p[0][0], T1 = o.r[0].p[o.r[0].p.length - 1][0]; o.r.forEach(function (r) { r.p.forEach(function (x) { A.push(x[1]); }); });
+    var mn = o.min !== undefined ? o.min : Math.min.apply(null, A), mx = o.max !== undefined ? o.max : Math.max.apply(null, A), lu = (mx - mn || 1) * .06; if (o.min === undefined) { mn -= lu; mx += lu; }
+    var X = function (t) { return (t - T0) / (T1 - T0 || 1) * (w - re); }, Y = function (v) { return ob + (mx - v) / (mx - mn) * (h - ob - un); }, s = schritte(mn, mx, 4), g = "", i;
+    s.forEach(function (v) { g += '<path d="M0 ' + Y(v).toFixed(1) + "H" + (w - re) + '" stroke="rgba(165,182,255,' + (o.start !== undefined && Math.abs(v - o.start) < 1e-6 ? ".5" : ".15") + ')"/><text x="' + (w - re + 9) + '" y="' + (Y(v) + 5).toFixed(1) + '">' + o.y(v) + "</text>"; });
+    var n = w < 460 ? 3 : 5; for (i = 0; i < n; i++) { var t = T0 + (T1 - T0) * i / (n - 1); g += '<text x="' + X(t).toFixed(1) + '" y="' + (h - 5) + '" text-anchor="' + (i === 0 ? "start" : i === n - 1 ? "end" : "middle") + '">' + datum(t) + "</text>"; }
+    o.r.slice().reverse().forEach(function (r) { g += '<path d="' + r.p.map(function (x, i) { return (i ? "L" : "M") + X(x[0]).toFixed(1) + " " + Y(x[1]).toFixed(1); }).join("") + '" fill="none" stroke="' + r.f + '" stroke-width="2.4" stroke-linejoin="round"/>'; });
+    el.innerHTML = (o.r.length > 1 ? '<div class="legende" style="margin:2px 0 10px">' + o.r.map(function (r) { return '<span><i class="li" style="background:' + r.f + '"></i>' + r.n + " " + o.wert(r.p[r.p.length - 1][1]) + "</span>"; }).join("") + "</div>" : "") + '<div style="position:relative"><svg viewBox="0 0 ' + w + " " + h + '" height="' + h + '" role="img" aria-label="' + esc(o.text) + '">' + g + '<g class="fk" opacity="1" style="opacity:0"><path d="M0 ' + ob + "V" + (h - un) + '" stroke="#fff" stroke-opacity=".6"/></g></svg></div>';
+    var P = o.r[0].p; tippen(el.lastChild, w, function (x) { if (x > w - re + 12) return null; var t = T0 + Math.max(0, Math.min(1, x / (w - re))) * (T1 - T0), b = 0; P.forEach(function (q, i) { if (Math.abs(q[0] - t) < Math.abs(P[b][0] - t)) b = i; }); return { x: X(P[b][0]), h: "<b>" + dat(P[b][0], o.std ? { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" } : { day: "numeric", month: "short", year: "numeric" }) + "</b>" + o.r.map(function (r) { return "<br>" + r.n + " " + o.wert((r.p[b] || r.p[r.p.length - 1])[1]); }).join("") }; });
+  }
+  function kerzen(el) {
+    var lang = Z.chart !== "20", K = lang ? D.k1.slice(-Number(Z.chart)) : D.k4.slice(innerWidth < 600 ? -84 : -120), dt = lang ? 86400 : 14400, w = Math.max(280, el.clientWidth), h = Math.round(Math.min(380, Math.max(270, w * .56))), re = 66, un = 26, ob = 10, P = px(), i;
+    K = K.map(function (x) { return x.slice(); }); if (K.length) { var L = K[K.length - 1], tj = Math.max(D.kurs_ts, LIVE.t || 0); if (tj >= L[0] + dt && tj < L[0] + 2 * dt) K.push([L[0] + dt, L[4], Math.max(L[4], P), Math.min(L[4], P), P]); else { L[4] = P; L[2] = Math.max(L[2], P); L[3] = Math.min(L[3], P); } }
+    var FT = D.k1.filter(function (x) { return x[0] + 86400 <= D.kurs_ts + 60; }), C = FT.map(function (x) { return x[4]; }), T = FT.map(function (x) { return x[0] + 86400; }), sma = function (n) { var s = 0, out = []; C.forEach(function (c, i) { s += c; if (i >= n) s -= C[i - n]; if (i >= n - 1) out.push([T[i], s / n]); }); return out; }, lin = [["50-Tage-Linie", "#ffc531", sma(50)], ["200-Tage-Linie", "#6fc3ff", sma(200)]], t0 = K[0][0], t1 = K[K.length - 1][0] + dt;
+    var mn = Math.min.apply(null, K.map(function (x) { return x[3]; })), mx = Math.max.apply(null, K.map(function (x) { return x[2]; })), sp = mx - mn; lin.forEach(function (l) { l[3] = l[2].filter(function (q) { return q[0] >= t0 - 86400; }); var a = l[3].map(function (q) { return q[1]; }), lo = Math.min.apply(null, a), hi = Math.max.apply(null, a); l[4] = lang || lo < mx + sp * .12 && hi > mn - sp * .12; if (l[4] && a.length) { mn = Math.min(mn, lo); mx = Math.max(mx, hi); } }); mn -= sp * .04; mx += sp * .04;
+    var X = function (t) { return (t - t0) / (t1 - t0) * (w - re); }, Y = function (v) { return ob + (mx - v) / (mx - mn) * (h - ob - un); }, bb = (w - re) / K.length, kb = Math.max(1, bb * .68), g = "", up = "", dn = "", du = "", dd = "", n = w < 460 ? 3 : 5;
+    schritte(mn, mx, 5).forEach(function (v) { g += '<path d="M0 ' + Y(v).toFixed(1) + "H" + (w - re) + '" stroke="rgba(165,182,255,.14)"/>' + (Math.abs(Y(v) - Y(P)) > 16 ? '<text x="' + (w - re + 9) + '" y="' + (Y(v) + 5).toFixed(1) + '">' + zahl(v) + "</text>" : ""); });
+    for (i = 0; i < n; i++) { var t = t0 + (t1 - t0) * i / (n - 1); g += '<text x="' + X(t).toFixed(1) + '" y="' + (h - 5) + '" text-anchor="' + (i === 0 ? "start" : i === n - 1 ? "end" : "middle") + '">' + datum(t) + "</text>"; }
+    K.forEach(function (k, i) { var x = (i + .5) * bb, a = Y(Math.max(k[1], k[4])), b = Math.max(a + 1, Y(Math.min(k[1], k[4]))), koerper = "M" + (x - kb / 2).toFixed(1) + " " + a.toFixed(1) + "h" + kb.toFixed(1) + "V" + b.toFixed(1) + "h-" + kb.toFixed(1) + "z", docht = "M" + x.toFixed(1) + " " + Y(k[2]).toFixed(1) + "V" + Y(k[3]).toFixed(1); if (k[4] >= k[1]) { up += koerper; du += docht; } else { dn += koerper; dd += docht; } });
+    g += '<path d="' + du + '" stroke="#43e08b"/><path d="' + dd + '" stroke="#ff7a7c"/><path d="' + up + '" fill="#43e08b"/><path d="' + dn + '" fill="#ff5f62"/>';
+    lin.forEach(function (l) { if (!l[4] || !l[3].length) return; var p = l[3].concat([[t1, l[3][l[3].length - 1][1]]]); g += '<path d="' + p.map(function (q, i) { return (i ? "L" : "M") + Math.max(0, X(q[0])).toFixed(1) + " " + Y(q[1]).toFixed(1); }).join("") + '" fill="none" stroke="' + l[1] + '" stroke-width="2.4" stroke-linejoin="round"/>'; });
+    var am = ""; if (!lang) offene().forEach(function (o) { if (!o.d) return; o.bot.off.forEach(function (q) { if (q.t < t0) return; var x = X(q.t), y = Y(q.e); am += '<path d="' + (q.d > 0 ? "M" + x + " " + (y + 3) + "l7 12h-14z" : "M" + x + " " + (y - 3) + "l7 -12h-14z") + '" fill="#fff" stroke="#0c1330" stroke-width="1.5"/>'; }); });
+    g += am + '<path d="M0 ' + Y(P).toFixed(1) + "H" + (w - re) + '" stroke="#fff" stroke-dasharray="4 4" stroke-opacity=".75"/><rect x="' + (w - re + 2) + '" y="' + (Y(P) - 12).toFixed(1) + '" width="' + (re - 2) + '" height="24" rx="5" fill="#fff"/><text x="' + (w - re + 9) + '" y="' + (Y(P) + 5).toFixed(1) + '" style="fill:#0a1028;font-weight:700">' + zahl(P) + "</text>";
+    el.innerHTML = '<svg viewBox="0 0 ' + w + " " + h + '" height="' + h + '" role="img" aria-label="Kerzenchart von BTC, jetzt ' + zahl(P) + ' Dollar">' + g + '<g class="fk" style="opacity:0"><path d="M0 ' + ob + "V" + (h - un) + '" stroke="#fff" stroke-opacity=".6"/></g></svg>';
+    $("#legende").innerHTML = lin.map(function (l) { var v = l[2][l[2].length - 1]; return v ? '<span><i class="li" style="background:' + l[1] + '"></i>' + l[0] + " " + usd(v[1]) + (l[4] ? "" : v[1] > P ? ", weiter oben" : ", weiter unten") + "</span>" : ""; }).join("") ;
+    $("#kerzentext").textContent = "Eine Kerze ist " + (lang ? "ein Tag." : "4 Stunden.") + (am ? " Die weißen Dreiecke sind Einstiege der Bots." : "");
+    tippen(el, w, function (x) { var i = Math.floor(x / bb); if (i < 0 || i >= K.length) return null; var k = K[i], c = 100 * (k[4] / k[1] - 1); return { x: (i + .5) * bb, h: "<b>" + dat(k[0], lang ? { weekday: "short", day: "numeric", month: "short" } : { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) + "</b><br>Hoch " + usd(k[2]) + "<br>Tief " + usd(k[3]) + "<br>Schluss " + usd(k[4]) + ' <span class="' + farbig(c, 1) + '">' + pz(c) + "</span>" }; });
+  }
+  var BILD = {
+    gesamt: function (el) { kurve(el, { r: gesamtKurve(), h: 240, start: 1000 * D.bots.length, y: function (v) { return zahl(v); }, wert: function (v) { return usd(v); }, std: 1, text: "Verlauf aller Bots zusammen gegen BTC halten" }); },
+    konto: function (el) { var b = bot(Z.b), H = halteReihe(D.reset), P = b.k.map(function (x) { return [x[0], x[1]]; }); P.push([Math.max(D.kurs_ts, P[P.length - 1][0] + 60), konto(b)]); kurve(el, { r: [{ n: esc(b.n), f: "#ffc531", p: P }, { n: "Nur BTC halten", f: "#a9b6e4", p: P.map(function (x) { return [x[0], 1000 * bei(H, x[0])]; }) }], h: 220, start: 1000, y: function (v) { return zahl(v); }, wert: function (v) { return usd(v); }, std: 1, text: "Konto von " + b.n + " gegen BTC halten" }); },
+    fng: function (el) { kurve(el, { r: [{ n: "Angst und Gier", f: "#2dd4bf", p: D.welt.fng }], h: 170, min: 0, max: 100, rand: 40, y: function (v) { return zahl(v); }, wert: function (v) { return zahl(v) + " von 100"; }, text: "Angst und Gier in den letzten 30 Tagen" }); },
+    oi: function (el) { kurve(el, { r: [{ n: "Offene Positionen", f: "#2dd4bf", p: D.welt.oi.map(function (x) { return [x[0], x[1] / 1000]; }) }], h: 170, rand: 48, y: function (v) { return zahl(v, 1); }, wert: function (v) { return zahl(v, 2) + " Mrd. $"; }, text: "Offene Positionen bei OKX in den letzten Wochen" }); },
+    kerzen: kerzen
+  };
+  function bilder() { alle("[data-bild]", $("#inhalt")).forEach(function (el) { try { BILD[el.getAttribute("data-bild")](el); } catch (e) { el.textContent = "Dieses Diagramm lässt sich gerade nicht zeichnen."; } }); }
+
+  // ================================================================ Tafel fuellen und Navigation
+  var weg = location.hash.slice(1);                                                   // aktueller Weg, auch wenn sich die Adresse nicht aendern laesst (Vorschau-Fenster)
+  function gehe(h) { if (h === weg) return; weg = h; try { history.pushState("", "", h ? "#" + h : location.pathname + location.search); } catch (e) { } zeige(false); }
+  function vonAussen() { var h = location.hash.slice(1); if (h !== weg) { weg = h; zeige(false); } }
+  function aktuell() { var h = weg.split("/"), e = TAFEL[h[0]] ? h[0] : null; return { e: e, b: e && h[1] && bot(h[1]) ? h[1] : null }; }
+  function fuelle() {
+    var e = ET[Z.e] || INFO, P = TAFEL[Z.e], b = Z.b && bot(Z.b), nb = typeof P.neben === "function" ? P.neben() : P.neben, T = $("#tafel"); T.setAttribute("style", e.css);
+    $("#band").innerHTML = '<span class="ziffer" aria-hidden="true">' + e.nr + "</span>" + (b ? '<a class="zurueck" href="#' + Z.e + '">Zurück zu ' + esc(e.name) + "</a>" : "") + '<h2 id="titel" tabindex="-1">' + esc(b ? b.n : e.name) + "</h2>" + (b ? '<p class="satz">' + esc(b.kurz) + '</p><p class="neben">' + (b.g === "okx" ? "Nachgebaut nach dem fertigen Bot von OKX." : b.g === "kontrolle" ? "Ein Bot ohne Plan, als Maßstab für alle anderen." : "Nach öffentlichen Regeln von " + esc(b.von) + ".") + " Konto: " + usd(konto(b)) + ", " + pz(100 * (konto(b) / 1000 - 1)) + " seit " + datum(D.reset) + "</p>" : '<p class="satz" data-lebt="satz">' + P.satz() + '</p><p class="neben">' + nb + "</p>");
+    $("#inhalt").innerHTML = b ? botDetail(b) : P.inhalt(); bilder();
+  }
+  function maleAufzug() {
+    var k = ETAGEN.map(function (e) { return '<a href="#' + e.id + '" style="' + e.css + '" aria-label="' + (e.nr === "K" ? "Keller" : e.nr + ". Stock") + ": " + esc(e.name) + '" title="' + esc(e.name) + '"' + (Z.e === e.id ? ' aria-current="true"' : "") + ">" + e.nr + "</a>"; }).join(""), zu = '<a class="zumachen" href="#" aria-label="Schließen, zurück zum Haus" title="Zurück zum Haus">' + KREUZ + "</a>";
+    alle(".aufzug").forEach(function (n) { n.innerHTML = k + zu; });
+  }
+  var opener = null;
+  function zeige(sofort) {
+    var a = aktuell(), alt = Z.e, altb = Z.b, T = $("#tafel"), R = $("#rolle"), war = !!alt; Z.e = a.e; Z.b = a.b;
+    if (a.e) {
+      if (!war) { opener = document.activeElement; if (!breit()) scrollTo(0, 0); }
+      if (a.e !== alt) { Z.mehr = 12; } fuelle(); maleAufzug(); T.hidden = false; document.body.classList.add("offen"); if (a.e !== alt || a.b !== altb) R.scrollTop = war && !breit() && R.scrollTop > innerHeight * .33 ? Math.round(innerHeight * .33) : 0; $("#start").setAttribute("inert", "");
+      if (a.e !== alt || a.b !== altb) { var ti = $("#titel"); if (ti && !sofort) ti.focus({ preventScroll: true }); }
+    } else { T.hidden = true; document.body.classList.remove("offen"); $("#start").removeAttribute("inert"); schild(null); if (war) { maleStart(); maleWegweiser(); } if (war && opener && opener.focus && document.contains(opener)) opener.focus({ preventScroll: true }); }
+    document.title = (a.b ? bot(a.b).n + ", " : a.e ? (ET[a.e] || INFO).name + ", " : "") + "NecroBull Newszentrale"; kamera(sofort); pausePruefen(); if (haus && a.e) schild(a.e === "trades" ? a.b : null);
+  }
+  function setze(k, v) { Z[k] = k === "mehr" || k === "archiv" ? Number(v) : v; var y = $("#rolle").scrollTop; fuelle(); $("#rolle").scrollTop = y; var b = $('[data-setz="' + k + ":" + v + '"]'); if (b) b.focus({ preventScroll: true }); }
+
+  // ================================================================ Haus (3D)
+  var haus = false, vorspann = false;
+  function flaeche() {
+    var w = innerWidth, h = $("#haus").clientHeight; if (Z.e) { if (breit()) { var pw = $("#tafel").offsetWidth; return { x: 20, y: 60, w: w - pw - 104, h: h - 120, u: h - 6 }; } return { x: 0, y: 6, w: w, h: h * .33 - 14 }; }
+    var r = $("#platz").getBoundingClientRect(); return { x: r.left, y: r.top + (breit() ? 0 : scrollY), w: r.width, h: r.height };
+  }
+  function kamera(sofort) { if (!haus || vorspann) return; if (Z.e === "info") Haus.geheZu(breit() ? null : "logo", flaeche(), sofort); else Haus.geheZu(ET[Z.e] ? Z.e : null, flaeche(), sofort); }
+  function pausePruefen() { if (haus) Haus.pause(!!Z.e && !breit() && $("#rolle").scrollTop > innerHeight * .3 || !Z.e && !breit() && scrollY > innerHeight * .95); }
+  var hatSchild = null; function schild(id) { hatSchild = id; var s = $("#schild"); if (!id) { s.hidden = true; return; } s.textContent = bot(id).n; s.hidden = false; setzeSchild(); }
+  function setzeSchild() { if (!hatSchild) return; var o = Haus.ortAgent(hatSchild), s = $("#schild"); if (!o) return; s.style.transform = "translate(" + Math.max(4, o.x - s.offsetWidth / 2).toFixed(1) + "px," + Math.max(4, o.y - s.offsetHeight).toFixed(1) + "px)"; }
+  function richteWegweiser() { if (Z.e || !breit() || vorspann) return; var b = $("#wegweiser").getBoundingClientRect(), top = b.top, left = b.left, eh = Haus.ort("chart").h; $("#wegweiser").className = eh < 62 ? "knapp" : eh < 79 ? "eng" : ""; alle("#wegweiser li").forEach(function (li) { var o = Haus.ort(li.getAttribute("data-e")); li.style.transform = "translateY(" + (o.y - top).toFixed(1) + "px)"; li.style.setProperty("--lx", (o.x - left).toFixed(1) + "px"); }); }
+  function kalender() { var n = jetzt(), p = dat(n, { year: "numeric", month: "numeric", day: "numeric" }).split("."), m = +p[1] - 1, j = +p[2]; return { jahr: j, monat: m, name: dat(n, { month: "long", year: "numeric" }), heute: +p[0], termine: grosse().map(function (x) { return dat(x.t, { year: "numeric", month: "numeric", day: "numeric" }).split("."); }).filter(function (q) { return +q[1] - 1 === m && +q[2] === j; }).map(function (q) { return +q[0]; }) }; }
+  function hausDaten() {
+    var o = offene(), r = Math.abs(o.reduce(function (a, x) { return a + x.risiko; }, 0)), echte = D.bots.filter(function (b) { return b.g !== "kontrolle"; }).sort(function (a, b) { return konto(b) - konto(a); });
+    return { werte: schilder(), podest: echte.slice(0, 3).map(function (b) { return b.n.replace(/ \(.*/, ""); }), chart: D.k4, ticker: news().slice(0, 3).map(function (n) { return n.ti; }).join("  +++  ") || "Gerade keine neuen Meldungen", kalender: kalender(), ampel: stimmen().ampel, zeiger: Math.min(1, r / (D.bots.length * D.regel.start * D.regel.risiko / 100)), bots: D.bots.map(function (b) { return { id: b.id, r: b.off.length ? b.off[0].d : null }; }) };
+  }
+  function baueHaus() {
+    var c = $("#haus"); try { var test = document.createElement("canvas"); if (!(window.WebGL2RenderingContext && test.getContext("webgl2"))) throw 0; } catch (e) { return ohne(); }
+    try { if (!Haus.start({ canvas: c, ruhig: ruhig, etagen: ETAGEN.map(function (e) { return { id: e.id, nr: e.nr, name: e.name, wert: schilder()[e.id], farbe: e.farbe }; }), daten: hausDaten(), nachBild: function () { if (!vorspann && mitVorspann && Haus.fahrt() > .8) textZeigen(); richteWegweiser(); setzeSchild(); } })) return ohne(); } catch (e) { if (window.console) console.error(e); return ohne(); }
+    haus = true;
+    if (mitVorspann && !Z.e && !document.hidden) {
+      vorspann = true; Haus.geheZu("logo", { x: 0, y: 0, w: innerWidth, h: innerHeight }, true); var zu = function (kurz) { if (!vorspann) return; vorspann = false; Haus.geheZu(Z.e || null, flaeche(), false, kurz === 1 ? 700 : 2100); ["pointerdown", "keydown", "wheel"].forEach(function (n) { removeEventListener(n, eilig); }); }, eilig = function () { zu(1); }; ["pointerdown", "keydown", "wheel"].forEach(function (n) { addEventListener(n, eilig); }); setTimeout(zu, 1100);
+    } else { textZeigen(); kamera(true); }
+    Haus.einzel(.02, 1); document.body.classList.add("bereit"); if (ruhig) { Haus.pause(true); } Haus.lauf(); if (Z.e === "trades" && Z.b) schild(Z.b);
+  }
+  function textZeigen() { mitVorspann = false; document.body.classList.remove("vorspann"); }
+  function ohne() { textZeigen(); document.body.classList.add("ohne3d"); $("#wegweiser").classList.add("nur"); }
+
+  // ================================================================ Bedienung
+  function setzeGroesse() { alle("#wichtig li").forEach(function (x) { x.hidden = false; }); passe(); if (haus) { Haus.groesse(); kamera(true); } if (Z.e) bilder(); pausePruefen(); }
+  var rt; addEventListener("resize", function () { clearTimeout(rt); rt = setTimeout(setzeGroesse, 120); });
+  addEventListener("hashchange", vonAussen); addEventListener("popstate", vonAussen);
+  document.addEventListener("click", function (ev) {
+    var a = ev.target.closest && ev.target.closest("a[href^='#']"); if (a && !ev.metaKey && !ev.ctrlKey && !ev.shiftKey) { ev.preventDefault(); gehe(a.getAttribute("href").slice(1)); return; }
+    var s = ev.target.closest && ev.target.closest("[data-setz]"); if (s) { var q = s.getAttribute("data-setz").split(":"); setze(q[0], q[1]); return; }
+    if (haus && (ev.target.id === "haus" || ev.target.id === "frei" || ev.target.id === "start" || ev.target.id === "platz")) klickHaus(ev);
+  });
+  function heim() { gehe(""); }
+  function klickHaus(ev) {
+    var id = Haus.treffer(ev.clientX, ev.clientY); if (vorspann) return; if (!id || id === "dach") { if (Z.e && breit() && !id) heim(); return; }
+    if (id === "trades" && Z.e === "trades") { var b = Haus.agentBei(ev.clientX, ev.clientY, id); if (b) { gehe("trades/" + b); return; } }
+    if (id !== Z.e || Z.b) gehe(id);
+  }
+  addEventListener("pointermove", function (ev) {
+    if (!haus || ev.pointerType === "touch") return; var z = ev.target, im = z.id === "haus" || z.id === "start" || z.id === "platz" || z.id === "frei"; if (!Z.e && breit()) Haus.maus(ev.clientX / innerWidth * 2 - 1, 1 - ev.clientY / innerHeight * 2); else Haus.maus(0, 0);
+    var id = im && !vorspann ? Haus.treffer(ev.clientX, ev.clientY) : null, li = z.closest && z.closest("#wegweiser li"); if (id === "dach") id = null; if (li) id = li.getAttribute("data-e"); Haus.hover(id); $("#haus").style.cursor = document.body.style.cursor = id && im ? "pointer" : ""; alle("#wegweiser li").forEach(function (l) { l.firstChild.classList.toggle("an", l.getAttribute("data-e") === id); });
+    if (Z.e === "trades") { var b = im && id === "trades" ? Haus.agentBei(ev.clientX, ev.clientY, "trades") : null, tr = z.closest && z.closest('#inhalt a[href^="#trades/"]'); if (tr) b = tr.getAttribute("href").split("/")[1]; b = b || Z.b; if (b !== hatSchild) schild(b); }
+  }, { passive: true });
+  addEventListener("keydown", function (ev) {
+    if (ev.metaKey || ev.ctrlKey || ev.altKey || /INPUT|TEXTAREA|SELECT/.test((ev.target || {}).tagName || "")) return;
+    if (ev.key === "Escape" && Z.e) { if (Z.b) gehe(Z.e); else heim(); } else if (/^[0-7]$/.test(ev.key)) gehe(ETAGEN[+ev.key].id);
+  });
+  $("#rolle").addEventListener("scroll", pausePruefen, { passive: true }); addEventListener("scroll", pausePruefen, { passive: true });
+
+  // ================================================================ Aktuell halten
+  function neuMalen(mitHaus) { maleStart(); maleWegweiser(); maleStand(); if (Z.e) { var R = $("#rolle"), y = R.scrollTop; if (!$("#inhalt").contains(document.activeElement)) { fuelle(); R.scrollTop = y; } } if (haus && mitHaus) { Haus.daten(hausDaten()); richteWegweiser(); } }
+  // Neu laden, ohne dass man seine Stelle verliert
+  var aktion = 0, geladen = jetzt(); ["pointerdown", "wheel", "keydown", "touchmove"].forEach(function (n) { addEventListener(n, function () { aktion = jetzt(); }, { passive: true }); });
+  function neuLaden() { try { sessionStorage.setItem("nb_stand", JSON.stringify({ y: $("#rolle").scrollTop, z: Z, h: weg, t: jetzt() })); } catch (e) { } location.reload(); }
+  function wieVorher() { try { var a = JSON.parse(sessionStorage.getItem("nb_stand") || "null"); sessionStorage.removeItem("nb_stand"); if (!a || jetzt() - a.t > 60 || a.h !== weg) return 0; ["konten", "chart", "news", "zu", "mehr", "archiv"].forEach(function (k) { if (a.z[k] !== undefined) Z[k] = a.z[k]; }); return a.y || 0; } catch (e) { return 0; } }
+  function uebernimm(N) {
+    if (!N || !N.bots || !(N.ts > D.ts)) return;
+    if (N.bau && D.bau && N.bau !== D.bau) { var l = 0; try { l = +sessionStorage.getItem("nb_neu") || 0; sessionStorage.setItem("nb_neu", jetzt()); } catch (e) { } if (jetzt() - l > 900) { neuLaden(); return; } }      // neue Fassung der Seite, hoechstens alle 15 Minuten
+    D = window.D = N; neuMalen(true);
+  }
+  function frage() {
+    if (document.hidden) return; var w = location.pathname.replace(/[^\/]*$/, "") + "daten.json";
+    fetch(w + "?t=" + Math.floor(jetzt() / 60), { cache: "no-store" }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(uebernimm).catch(function () { return fetch(location.href.split("#")[0], { cache: "no-store" }).then(function (r) { return r.text(); }).then(function (t) { var i = t.indexOf("var D="), j = t.indexOf(";\n<\/script>", i); if (i > 0 && j > i) uebernimm(JSON.parse(t.slice(i + 6, j))); }).catch(function () { }); });
+  }
+  if (location.protocol === "http:" || location.protocol === "https:") { setInterval(frage, 60000); document.addEventListener("visibilitychange", function () { if (!document.hidden) { frage(); verbinde(); } }); } else if (/^(file|app):$/.test(location.protocol)) setInterval(function () { if (jetzt() - geladen > 300 && jetzt() - aktion > 45) neuLaden(); }, 15000);
+
+  var ws = null, versuch = 0, ping = 0, WS = ["wss://ws.okx.com:8443/ws/v5/public", "wss://wseea.okx.com:8443/ws/v5/public"];
+  function verbinde() {                                                                // Live-Kurs von OKX, oeffentlich und ohne Schluessel
+    if (ws || document.hidden || !window.WebSocket) return; var s; try { s = ws = new WebSocket((window.NB_WS || WS)[versuch % (window.NB_WS || WS).length]); } catch (e) { ws = null; return; } versuch++;
+    s.onopen = function () { s.send(JSON.stringify({ op: "subscribe", args: [{ channel: "tickers", instId: "BTC-USDT" }] })); clearInterval(ping); ping = setInterval(function () { if (s.readyState === 1) { if (document.hidden || jetzt() - LIVE.t > 45 && LIVE.t) s.close(); else s.send("ping"); } }, 20000); };
+    s.onmessage = function (m) { if (m.data === "pong") return; try { var d = JSON.parse(m.data).data[0], p = +d.last; if (!(p > 0) || Math.abs(p / D.px - 1) > .35) return; versuch = 0; LIVE.px = p; LIVE.t = +d.ts / 1000 || jetzt(); LIVE.o24 = +d.open24h || null; LIVE.h24 = +d.high24h || null; LIVE.l24 = +d.low24h || null; if (!LIVE.an) { LIVE.an = true; takt(); } } catch (e) { } };
+    s.onclose = s.onerror = function () { if (ws !== s) return; ws = null; LIVE.an = false; clearInterval(ping); if (versuch < 12) setTimeout(verbinde, Math.min(60000, 2000 * versuch * versuch)); };
+  }
+  var letzterPreis = 0, letztesSchild = 0, letztesBild = 0;
+  function takt() {
+    maleStand(); if (document.hidden) return; var P = px(); if (P === letzterPreis) return; letzterPreis = P;
+    if (!Z.e) { var f = document.activeElement; if (!$("#links").contains(f)) maleStart(); } else alle("[data-lebt]", $("#tafel")).forEach(function (el) { if (el.contains(document.activeElement)) return; var h = LEBT[el.getAttribute("data-lebt")](); if (el.innerHTML !== h) el.innerHTML = h; });
+    if (Z.e === "chart" && Date.now() - letztesBild > 5000) { var kb = $('[data-bild="kerzen"]'); if (kb && !kb.matches(":hover")) { letztesBild = Date.now(); kerzen(kb); } }
+    if (haus && Date.now() - letztesSchild > (breit() ? 8000 : 20000)) { letztesSchild = Date.now(); var s = schilder(); Haus.daten({ werte: { chart: s.chart, bots: s.bots, risiko: s.risiko } }); }
+  }
+  setInterval(takt, 2000);
+
+  // ================================================================ Start
+  var mitVorspann = false; try { mitVorspann = !sessionStorage.getItem("nb_vorspann") && !ruhig && !aktuell().e && !!window.WebGL2RenderingContext; sessionStorage.setItem("nb_vorspann", "1"); } catch (e) { } if (mitVorspann) document.body.classList.add("vorspann"); setTimeout(textZeigen, 9000);
+  Z.e = null; maleStart(); maleWegweiser(); maleStand(); maleAufzug(); if (aktuell().e) { var stelle = wieVorher(); zeige(true); if (stelle) $("#rolle").scrollTop = stelle; }
+  var F = document.fonts && document.fonts.load ? Promise.all([document.fonts.load("800 20px Tafel", "Ab1"), document.fonts.load("700 20px Tafel", "Ab1"), document.fonts.load("500 16px Text", "Ab1")]) : Promise.resolve(); var los = 0, starte = function () { if (los++) return; baueHaus(); if (Z.e) bilder(); }; F.then(starte, starte); setTimeout(starte, 2500);
+  verbinde(); window.NB = { D: function () { return D; }, Z: Z, live: LIVE, takt: takt, uebernimm: uebernimm, offene: offene };
+})();

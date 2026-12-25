@@ -1,0 +1,4 @@
+three.min.js   three.js 0.188 (Auszug), MIT-Lizenz, Copyright 2010-2026 three.js authors, https://threejs.org
+tafel.woff2    Schrift Big Shoulders (Auszug), SIL Open Font License 1.1, https://fonts.google.com/specimen/Big+Shoulders
+text.woff2     Schrift Public Sans (Auszug), SIL Open Font License 1.1, https://fonts.google.com/specimen/Public+Sans
+haus.js, app.js, seite.html, seite.css gehoeren zu diesem Projekt.

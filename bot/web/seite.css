@@ -1,0 +1,285 @@
+@font-face{font-family:Tafel;src:url(data:font/woff2;base64,__SCHRIFT_TAFEL__) format("woff2");font-weight:100 900;font-display:block}
+@font-face{font-family:Text;src:url(data:font/woff2;base64,__SCHRIFT_TEXT__) format("woff2");font-weight:100 900;font-display:swap}
+:root{color-scheme:dark;--nacht:#060a1c;--erde:#10142c;--text:#eef2ff;--leise:#adb8de;--linie:rgba(165,182,255,.17);--gut:#43e08b;--schlecht:#ff7a7c;--f:#2f7bff;--fd:#2765d1;--tinte:#fff;--grund:#0d1531;--pw:clamp(520px,46vw,700px);--rand:clamp(16px,3vw,48px);--hh:100vh}
+@supports (height:100svh){:root{--hh:100svh}}
+*{box-sizing:border-box}
+html{background:var(--erde);-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{margin:0;min-height:100vh;min-height:100svh;color:var(--text);font:450 17px/1.5 Text,system-ui,sans-serif;font-variant-numeric:tabular-nums;background:linear-gradient(#060a1c 0%,#0d1540 55%,#26306e 85%,#34397c 100%) top/100% 100vh no-repeat var(--erde);background-size:100% 100svh}
+h1,h2,h3,p,ul,ol,dl,dd{margin:0;padding:0}ul,ol{list-style:none}
+a{color:inherit}button{font:inherit;color:inherit}
+:focus-visible{outline:3px solid #fff;outline-offset:3px;border-radius:6px}
+.nurvorlesen{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.gut{color:var(--gut)}.schlecht{color:var(--schlecht)}.leise{color:var(--leise)}
+.pf{width:.72em;height:.72em;margin-right:.28em;fill:currentColor;vertical-align:-.02em;flex:none}
+.ohnejs{position:relative;padding:24px}
+
+/* ---------- Haus und Kopfzeile */
+#haus{position:absolute;top:0;left:0;width:100%;height:var(--hh);display:block;opacity:0;transition:opacity .5s}
+.bereit #haus{opacity:1}
+#kopf{position:absolute;z-index:3;top:0;left:0;right:0;display:flex;align-items:center;gap:20px;padding:calc(18px + env(safe-area-inset-top)) var(--rand) 0;font-size:15px;pointer-events:none}
+#kopf>*{pointer-events:auto}
+#stand{display:flex;align-items:center;color:var(--leise)}
+#stand i{width:9px;height:9px;border-radius:50%;background:var(--gut);margin-right:9px;flex:none}
+#stand.warten i{background:#8d99c4}#stand.alt{color:#ffd166}#stand.alt i{background:#ffd166}
+#heim,#mehr{color:var(--text);text-underline-offset:4px;text-decoration-color:rgba(238,242,255,.35)}
+#heim:hover,#mehr:hover{text-decoration-color:currentColor}
+#heim{display:none}#heim svg{width:9px;height:15px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}#mehr{margin-left:auto;white-space:nowrap}
+
+/* ---------- Startansicht */
+#start,#kopf{transition:opacity .7s}
+.vorspann #start,.vorspann #kopf{opacity:0;transition:none}
+#start{position:relative;z-index:2;pointer-events:none}
+#start a{pointer-events:auto}
+#preis .was{font-size:17px;color:var(--leise)}
+#preis .kurs{font:800 clamp(64px,7vw,104px)/.92 Tafel,sans-serif;letter-spacing:-.01em;margin-left:-3px}
+#preis .aend{font-weight:650;font-size:19px;margin-top:8px}
+#preis dl{margin-top:26px;border-bottom:1px solid var(--linie)}
+#preis dl a{display:grid;grid-template-columns:1fr auto minmax(72px,auto);align-items:baseline;gap:8px;white-space:nowrap;padding:9px 0;border-top:1px solid var(--linie);text-decoration:none}
+#preis dt{color:var(--leise)}#preis dd{font-weight:650;text-align:right}
+#preis dl a:hover dt{color:var(--text)}
+#preis .klein{margin-top:8px}
+.klein{font-size:15px;color:var(--leise)}
+#wichtig h2{font:750 30px/1.1 Tafel,sans-serif}
+#wichtig li[hidden]{display:none}
+#wichtig li a{display:grid;grid-template-columns:34px 1fr;gap:13px;padding:10px 0;text-decoration:none;line-height:1.4}
+#wichtig li b{font-weight:650;display:block;color:var(--text)}
+#wichtig li span{color:var(--leise)}
+#wichtig li a:hover b{text-decoration:underline;text-underline-offset:4px}
+.stock{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--f);color:var(--tinte);font:800 21px/1 Tafel,sans-serif;padding-bottom:1px}
+#wegweiser a{display:block;text-decoration:none}
+#wegweiser.eng .s{font-size:14px;line-height:1.24;margin-top:0}#wegweiser.eng .n{font-size:20px;line-height:1}#wegweiser.knapp .s{display:none}
+#wegweiser .n{font:750 24px/1.05 Tafel,sans-serif;color:var(--hell)}
+#wegweiser .s{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;color:var(--text);font-size:15.5px;line-height:1.36;margin-top:2px}
+
+/* ---------- Tafel (Inhalt eines Stockwerks) */
+#tafel{position:fixed;z-index:5;inset:0;transition:transform .55s cubic-bezier(.2,.8,.2,1),visibility 0s}
+#tafel[hidden]{display:block;visibility:hidden;transform:translateY(100%);transition:transform .38s cubic-bezier(.5,0,.8,.3),visibility 0s .38s}
+#rolle{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;outline:0}
+#frei{height:33vh;height:33svh}
+#blatt{min-height:67vh;min-height:67svh;background:var(--grund);box-shadow:0 -18px 60px rgba(2,4,14,.6)}
+#band{position:relative;overflow:hidden;background:var(--fd);color:var(--tinte);padding:22px var(--innen) 26px}
+#band h2{font:800 clamp(44px,5vw,64px)/.95 Tafel,sans-serif;letter-spacing:-.005em;outline:0}
+#band .satz{font:650 clamp(23px,2.1vw,29px)/1.2 Tafel,sans-serif;margin-top:12px;max-width:21em}
+#band .neben{margin-top:8px;max-width:33em;font-weight:500}
+#band .ziffer{position:absolute;right:18px;bottom:-.17em;font:900 250px/.8 Tafel,sans-serif;color:var(--tinte);opacity:.11;pointer-events:none}
+#band>*:not(.ziffer){position:relative}
+#band .zurueck{display:inline-block;margin-bottom:10px;font-weight:600;text-underline-offset:4px}
+.zumachen{display:grid;place-items:center;border:0;background:none;padding:0;cursor:pointer;text-decoration:none}
+.zumachen svg{width:20px;height:20px;stroke:currentColor;stroke-width:3;stroke-linecap:round;fill:none}
+#inhalt{padding:8px var(--innen) 56px}
+:root{--innen:20px}
+.aufzug.steil{display:none}
+.aufzug.flach{position:sticky;top:0;z-index:4;display:flex;justify-content:space-between;gap:4px;padding:10px 12px;background:#080d22}
+.aufzug a{display:grid;place-items:center;flex:1;max-width:40px;aspect-ratio:1;border-radius:50%;border:2px solid var(--f);color:var(--hell);font:800 21px/1 Tafel,sans-serif;text-decoration:none;background:#0a1028}
+.aufzug a[aria-current]{background:var(--f);color:var(--tinte)}
+.aufzug a.zumachen{border-color:transparent;color:var(--text)}
+
+/* ---------- Inhalte */
+#inhalt section{padding-top:30px}
+#inhalt h3{font:750 31px/1.1 Tafel,sans-serif}
+#inhalt h3+p{margin-top:4px}
+#inhalt p{max-width:38em}
+#inhalt section>.klein:last-child{margin-top:14px}
+.wahl{display:inline-flex;flex-wrap:wrap;border-radius:10px;background:rgba(5,9,26,.55);padding:3px;margin-top:14px}
+.wahl button{border:0;background:none;border-radius:8px;padding:8px 14px;font-weight:600;font-size:16px;cursor:pointer;color:var(--leise)}
+.wahl button:hover{color:var(--text)}
+.wahl button[aria-pressed=true]{background:var(--f);color:var(--tinte)}
+.mehrzeigen{margin-top:14px;border:2px solid var(--linie);background:none;border-radius:10px;padding:9px 16px;font-weight:600;cursor:pointer}
+.mehrzeigen:hover{border-color:var(--leise)}
+.liste>li{border-top:1px solid var(--linie)}
+.liste{margin-top:14px;border-bottom:1px solid var(--linie)}
+.liste a{text-decoration:none}
+.ri{display:inline-flex;align-items:center;font-weight:650;white-space:nowrap}
+.ri.long{color:var(--gut)}.ri.short{color:var(--schlecht)}.ri.neutral{color:var(--leise)}
+
+/* offene Trades: links Stop, rechts Ziel */
+.trade{display:block;padding:15px 0 17px}
+.trade:hover .wer{text-decoration:underline;text-underline-offset:4px}
+.trade .oben{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 12px}
+.trade .wer{font-weight:650;font-size:19px}
+.trade .erg{margin-left:auto;font:750 27px/1 Tafel,sans-serif;white-space:nowrap}
+.trade .kurse{color:var(--leise);font-size:16px;margin-top:1px}
+.trade .kurse b{color:var(--text);font-weight:600}
+.spur{position:relative;height:26px;margin:8px 9px 3px}
+.spur i{position:absolute;top:50%;height:6px;border-radius:3px;transform:translateY(-50%)}
+.spur .bahn{left:0;right:0;background:#2a3768}
+.spur .lauf.gut{background:var(--gut)}.spur .lauf.schlecht{background:var(--schlecht)}
+.spur .m{width:4px;height:18px;margin-left:-2px;background:#c4cff5}
+.spur .m.st{background:var(--schlecht)}.spur .m.zi{background:var(--gut)}
+.spur b{position:absolute;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:#fff;border:4px solid var(--grund);box-shadow:0 0 0 2px #fff}
+.enden{display:flex;justify-content:space-between;gap:14px;font-size:15px;color:var(--leise);line-height:1.35}
+.enden span:last-child{text-align:right}
+.enden b{color:var(--text);font-weight:600}
+.legende{display:flex;flex-wrap:wrap;gap:4px 20px;margin-top:12px;font-size:15px;color:var(--leise)}
+.legende span{display:inline-flex;align-items:center;gap:8px}
+.legende i{width:4px;height:16px;border-radius:2px;background:#c4cff5}
+.legende i.st{background:var(--schlecht)}.legende i.zi{background:var(--gut)}
+.legende i.jz{width:12px;height:12px;border-radius:50%;background:#fff}
+.legende i.li{width:18px;height:3px}
+.bild+.klein{margin-top:8px}
+
+/* Zeilen mit Richtung, Text und Zahl */
+.zeile{display:grid;grid-template-columns:78px 1fr auto;gap:2px 14px;align-items:baseline;padding:11px 0}
+a.zeile:hover .t b{text-decoration:underline;text-underline-offset:4px}
+.zeile .t b{font-weight:650}
+.zeile .t span{display:block;color:var(--leise);font-size:15.5px;line-height:1.42}
+.zeile .z{font-weight:650;text-align:right;white-space:nowrap}
+.zeile .z span{display:block;font-weight:450;font-size:15px;color:var(--leise)}
+.trenner{padding:11px 0;color:var(--leise);font-size:15.5px}
+
+/* Rangliste */
+.rang{display:grid;grid-template-columns:30px minmax(0,1fr) 84px auto;gap:2px 14px;align-items:center;padding:10px 0}
+.rang .pl{font:750 23px/1 Tafel,sans-serif;color:var(--leise)}
+.rang .t b{font-weight:650}.rang .t span{display:block;color:var(--leise);font-size:15.5px;line-height:1.35}
+a.rang:hover .t b{text-decoration:underline;text-underline-offset:4px}
+.rang svg.funke{width:84px;height:30px;display:block}
+.rang .z{text-align:right;font-weight:650;white-space:nowrap}.rang .z span{display:block;font-weight:450;font-size:15px}
+.liste>li.ver{background:rgba(255,255,255,.07);margin:0 calc(var(--innen)*-.6);padding-left:calc(var(--innen)*.6);padding-right:calc(var(--innen)*.6)}
+
+/* Zahlenreihe */
+.zahlen{display:grid;grid-template-columns:repeat(auto-fit,minmax(142px,1fr));gap:18px 24px;margin-top:16px}
+.zahlen.vier{grid-template-columns:repeat(2,1fr)}
+.zahlen>div{display:flex;flex-direction:column;justify-content:flex-end}
+.zahlen dt{color:var(--leise);font-size:15.5px;line-height:1.35}
+.zahlen dd{font:750 34px/1.05 Tafel,sans-serif}
+
+/* Was waere wenn */
+.wenn{margin-top:14px}
+.wenn li{display:grid;grid-template-columns:104px 1fr;align-items:center;gap:12px;padding:6px 0}
+.wenn li>span:first-child{white-space:nowrap}
+.wenn .b{position:relative;height:34px}
+.wenn .b::before{content:"";position:absolute;left:50%;top:-6px;bottom:-6px;width:1px;background:rgba(165,182,255,.4)}
+.wenn .b i{position:absolute;top:4px;bottom:4px;min-width:3px}.wenn .b i[hidden]{display:none}
+.wenn .b i.gut{left:50%;background:var(--gut);border-radius:0 5px 5px 0}.wenn .b i.schlecht{right:50%;background:var(--schlecht);border-radius:5px 0 0 5px}
+.wenn .b span{position:absolute;top:50%;transform:translateY(-50%);font-weight:650;white-space:nowrap}
+
+/* Regeln */
+.regeln li{padding:13px 0;display:grid;grid-template-columns:1fr auto;gap:2px 16px;align-items:baseline}
+.regeln b{font-weight:650}.regeln span{color:var(--leise);font-size:15.5px;line-height:1.42;grid-column:1/-1}
+.regeln em{font-style:normal;font-weight:650;text-align:right;color:var(--leise)}
+.regeln em.an{color:#ffd166}
+
+/* Diagramme */
+.bild{position:relative;margin-top:12px;touch-action:pan-y}
+.bild svg{display:block;width:100%;overflow:visible}
+.bild text{fill:var(--leise);font:500 14px Text,sans-serif}
+.tipp{position:absolute;top:0;left:0;pointer-events:none;background:#050918;border:1px solid var(--linie);border-radius:8px;padding:8px 11px;font-size:15px;line-height:1.4;white-space:nowrap;opacity:0;z-index:2}
+.tipp.da{opacity:1}
+.jahre{display:grid;grid-template-columns:repeat(10,1fr);gap:3px;margin-top:14px;text-align:center;font-size:14px}
+.jahre .s{position:relative;height:150px}
+.jahre .s i{position:absolute;left:14%;right:14%}
+.jahre .s i.gut{background:var(--gut);border-radius:4px 4px 0 0}.jahre .s i.schlecht{background:var(--schlecht);border-radius:0 0 4px 4px}
+.jahre .s span{position:absolute;left:-4px;right:-4px;font-weight:650}
+.jahre .j{color:var(--leise)}
+
+/* Kursleiter */
+.leiter li{display:grid;grid-template-columns:92px 1fr auto;gap:2px 14px;align-items:baseline;padding:8px 0}
+.leiter b{font-weight:650}.leiter .t{line-height:1.4}.leiter .ab{color:var(--leise);white-space:nowrap}
+.leiter .bot{color:var(--hell)}
+.leiter .jetzt{background:var(--f);color:var(--tinte);margin:0 calc(var(--innen)*-.6);padding:9px calc(var(--innen)*.6);border:0}
+.leiter .jetzt+li{border-top:0}.leiter .jetzt b{font:800 25px/1 Tafel,sans-serif}
+
+/* Nachrichten */
+.tag{font:750 25px/1.1 Tafel,sans-serif;padding:26px 0 10px}
+.meldung{padding:13px 0}
+.meldung a{font-weight:600;font-size:18px;line-height:1.38}
+.meldung a:hover{text-decoration:underline;text-underline-offset:4px}
+.meldung p{display:flex;flex-wrap:wrap;gap:0 16px;font-size:15.5px;color:var(--leise);margin-top:3px}
+.waage{display:flex;gap:2px;height:14px;margin-top:16px;border-radius:5px;overflow:hidden}
+.waage i{flex:var(--n) 0 0}
+
+/* Termine */
+.naechster{display:flex;flex-wrap:wrap;align-items:flex-end;gap:6px 26px;margin-top:10px}
+.naechster .in{font:800 clamp(60px,6vw,84px)/.9 Tafel,sans-serif}
+.naechster p{flex:1 1 260px}
+.termin{display:grid;grid-template-columns:104px 1fr;gap:2px 14px;padding:13px 0}
+.termin .d{font-weight:650;line-height:1.35}.termin .d span{display:block;font-weight:450;color:var(--leise)}
+.termin .t b{font-weight:650;font-size:18px}.termin .t span{display:block;color:var(--leise);font-size:15.5px;line-height:1.42}
+
+/* Weltlage */
+.welt{display:grid;grid-template-columns:22px 1fr 84px auto;gap:0 12px;padding:11px 0;align-items:start}
+.welt>.pf,.welt>.strich{width:15px;height:15px;margin:6px 0 0}
+.welt .strich{border-radius:2px;background:#8d99c4;height:4px;margin-top:11px}
+.welt .t b{font-weight:650}.welt .t span{display:block;color:var(--leise);font-size:15.5px;line-height:1.42}
+.welt .t em{font-style:normal;color:var(--hell)}
+.welt .z{font-weight:650;text-align:right;white-space:nowrap}.welt .z span{display:block;font-weight:450;font-size:15px;color:var(--leise)}
+.welt svg.funke{width:84px;height:30px}
+
+/* Namensschild ueber einem Agenten */
+#schild{position:absolute;z-index:4;top:0;left:0;padding:5px 12px 6px;border-radius:8px;background:#fff;color:#0a1028;font-weight:650;font-size:16px;white-space:nowrap;pointer-events:none}
+#schild::after{content:"";position:absolute;left:50%;bottom:-6px;margin-left:-6px;border:6px solid transparent;border-bottom:0;border-top-color:#fff}
+
+/* ---------- Handy und iPad hochkant */
+@media (max-width:999px){
+  .offen{overflow:hidden}
+  :root{--hh:calc(100vh - 46px)}
+  .offen #kopf,.offen #preis{visibility:hidden}
+  #start{padding-top:var(--hh)}
+  #kopf{padding-top:calc(12px + env(safe-area-inset-top))}
+  #platz{position:absolute;top:calc(112px + env(safe-area-inset-top));left:6px;right:6px;height:calc(var(--hh) - 116px - env(safe-area-inset-top))}
+  #preis{position:absolute;top:calc(40px + env(safe-area-inset-top));left:var(--rand);right:var(--rand);display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+  #preis .was,#preis .klein,#preis dl a+a{display:none}
+  #preis .kurs{font-size:46px}#preis .aend{font-size:15px;margin-top:3px}
+  #preis dl{margin:0;border:0}
+  #preis dl a{border:0;padding:0;grid-template-columns:auto auto;gap:0 8px;justify-content:end;line-height:1.3}
+  #preis dl dt{grid-column:1/-1;text-align:right;font-size:15px}
+  #preis dl dd:nth-of-type(1){font:750 25px/1.1 Tafel,sans-serif}#preis dl dd:nth-of-type(2){font-size:15px}
+  #wichtig{padding:16px var(--rand) calc(40px + env(safe-area-inset-bottom));background:var(--erde);max-width:720px;margin:0 auto}
+  #wegweiser:not(.nur){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  body:not(.offen) #haus{cursor:pointer}
+  #blatt>*{padding-left:max(var(--innen),calc(50vw - 360px));padding-right:max(var(--innen),calc(50vw - 360px))}
+  .aufzug.flach{padding-left:max(12px,calc(50vw - 360px));padding-right:max(12px,calc(50vw - 360px))}
+  #band .ziffer{font-size:190px;opacity:.09}
+}
+@media (max-width:999px) and (min-width:700px){#preis .kurs{font-size:64px}#platz{top:140px;height:calc(var(--hh) - 152px)}}
+@supports (height:100svh){@media (max-width:999px){:root{--hh:calc(100svh - 46px)}}}
+@media (max-width:480px){
+  .zeile{grid-template-columns:1fr auto}.zeile .ri{grid-column:1/-1}
+  .rang{grid-template-columns:24px minmax(0,1fr) auto}.rang svg.funke{display:none}
+  .welt{grid-template-columns:22px 1fr auto}.welt svg.funke,.welt .leer{display:none}
+  .wenn li{grid-template-columns:92px 1fr;gap:4px}
+  .jahre{font-size:12.5px;gap:1px}
+  .wahl button{padding:8px 11px;font-size:15.5px}
+}
+
+/* ---------- Computer und iPad quer */
+@media (min-width:1000px){
+  body{overflow:hidden}
+  :root{--innen:clamp(26px,2.6vw,40px)}
+  #start{position:absolute;inset:0;display:grid;grid-template-columns:clamp(250px,24vw,370px) minmax(0,1fr) clamp(270px,27vw,440px);gap:0 clamp(18px,2.2vw,44px);padding:74px var(--rand) 14px}
+  .offen #start{opacity:0;visibility:hidden;transition:opacity .2s,visibility 0s .2s}
+  body::after{content:"";position:absolute;z-index:1;inset:0;pointer-events:none;transition:opacity .4s;background:linear-gradient(90deg,rgba(6,10,28,.93) 0,rgba(6,10,28,.88) 24%,rgba(6,10,28,0) 33%,rgba(6,10,28,0) 64%,rgba(6,10,28,.84) 72%,rgba(6,10,28,.9) 100%)}
+  .offen::after,.vorspann::after{opacity:0}
+  #links{align-self:center;max-height:100%;overflow:hidden;pointer-events:auto}
+  #wichtig{margin-top:clamp(20px,4vh,40px)}
+  #wegweiser{position:relative}
+  #wegweiser li{position:absolute;top:0;left:0;right:0}
+  #wegweiser a{position:relative;padding-left:44px;transform:translateY(-50%)}
+  #wegweiser a::before{content:"";position:absolute;left:var(--lx,0px);top:50%;width:calc(32px - var(--lx,0px));height:3px;border-radius:2px;background:var(--f);transform-origin:left;transition:transform .2s}
+  #wegweiser a:hover::before,#wegweiser a.an::before{transform:scaleX(1.1)}
+  #wegweiser a:hover .n,#wegweiser a.an .n{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:5px}
+  .offen #kopf{right:var(--pw)}
+  .offen #heim{display:flex;align-items:center;gap:10px;background:#080d22;border-radius:999px;padding:9px 18px 10px 15px;font-weight:600;text-decoration:none}.offen #heim:hover{background:#18224c}
+  .offen #mehr,.offen #stand{display:none}
+  #tafel{inset:0 0 0 auto;width:var(--pw)}
+  #tafel[hidden]{transform:translateX(calc(100% + 80px))}
+  #frei{display:none}#blatt{min-height:100%;box-shadow:none}
+  .aufzug.flach{display:none}
+  .aufzug.steil{position:absolute;z-index:2;left:-62px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column-reverse;gap:9px;padding:12px 9px;border-radius:32px 0 0 32px;background:#080d22;width:62px}
+  .aufzug.steil a{width:44px;height:44px;max-width:none;flex:none;transition:background .2s}
+  .aufzug.steil a:not([aria-current]):hover{background:var(--fd);color:#fff}
+  #band{padding-top:32px;padding-bottom:30px}
+}
+@media (min-width:1000px) and (max-width:1120px){#preis dl{font-size:16px}#preis dl a{grid-template-columns:1fr auto minmax(66px,auto)}}
+@media (min-width:1000px) and (max-height:760px){#preis .kurs{font-size:68px}#preis dl{margin-top:14px}#wichtig li a{padding:7px 0}.aufzug.steil{gap:5px}.aufzug.steil a{width:40px;height:40px}}
+
+/* ---------- Ohne 3D: die Stockwerke als farbige Liste */
+.ohne3d #haus,.ohne3d #platz{display:none}
+.ohne3d #wegweiser{position:static!important;width:auto;height:auto;clip-path:none;padding:120px var(--rand) 0}
+.ohne3d #wegweiser li{position:static!important;transform:none!important;margin-bottom:6px}
+.ohne3d #wegweiser a{transform:none;background:var(--fd);color:var(--tinte);padding:12px 18px;border-radius:6px}.ohne3d #wegweiser a::before{display:none}
+.ohne3d #wegweiser .n,.ohne3d #wegweiser .s{color:var(--tinte)}
+@media (max-width:999px){.ohne3d #start{padding-top:0;display:flex;flex-direction:column}.ohne3d #links{order:2}.ohne3d #wegweiser{padding-top:130px}.ohne3d #wichtig{padding-top:26px}}
+
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+@media print{#haus,#kopf,.aufzug{display:none}body{overflow:visible}#tafel{position:static;transform:none}}
