@@ -47,6 +47,8 @@ def test_preise():
     l = [{"name": "Booking.com", "rate": 389, "tax": None}, {"name": "Agoda.com", "rate": 452}, {"name": "Official Site", "rate": 393}, {"name": "Vio.com", "rate": 347}, {"name": "Vio.com", "rate": 340, "tax": 10}, {"name": "X", "rate": 0}, {"rate": 5}, {"name": "Y", "rate": "viel"}]
     r = Q.raten(l); assert r == [[347, "Vio"], [389, "Booking"], [393, "Hotel direkt"], [452, "Agoda"]], r
     assert Q.glaubhaft(r) == 347 and Q.glaubhaft([[100, "a"], [300, "b"], [310, "c"], [330, "d"]]) == 300 and Q.glaubhaft([[80, "a"], [200, "b"]]) == 80 and Q.glaubhaft([]) is None
+    assert Q.glaubhaft([[87, "StayForLong"], [89, "Algotels"], [89, "ZenHotels"], [225, "Agoda"], [225, "Booking"]]) == 225                              # so am 26.12.2026 gesehen: drei kleine Anbieter ohne Verpflegung
+    assert Q.glaubhaft([[259, "StayForLong"], [269, "ZenHotels"], [277, "Agoda"], [312, "Trip"], [394, "Hotels"], [396, "Booking"]]) == 259 and Q.raten([{"name": "Official website", "rate": 90}]) == [[90, "Hotel direkt"]]
     n = Netz({"rates?": lambda u: {"error": None, "result": {"currency": "EUR", "rates": l}}}); assert Q.hole_raten(n, 297968, 581323, "2027-05-08", "2027-05-15") == r and "hotel_key=g297968-d581323&chk_in=2027-05-08&chk_out=2027-05-15&adults=2&rooms=1&currency=EUR" in n.rufe[0][1]
     for falsch in ({"error": {"message": "x"}, "result": None}, {"error": None, "result": {"currency": "USD", "rates": l}}):
         try: Q.hole_raten(Netz({"rates?": falsch}), 1234, 5678, "a", "b"); raise SystemExit("haette scheitern muessen")

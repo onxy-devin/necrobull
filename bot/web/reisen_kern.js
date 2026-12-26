@@ -5,7 +5,7 @@ var RZ = (function () {
   var NB = "\u00a0", MON = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"], AI = 1, FR = 2, ERW = 4, FAM = 8, SPA = 16, STR = 32;
   var EX = ["Pool", "Klimaanlage", "WLAN", "Küche", "Waschmaschine", "Parkplatz", "Direkt am Strand", "Balkon oder Terrasse", "Haustiere erlaubt", "Whirlpool", "Meerblick", "Arbeitsplatz"];
   var ARTEN = { s: "Strand", k: "Kultur und Stadt", f: "Familie", p: "Party", r: "Ruhe", n: "Natur und Wandern", t: "Schnorcheln und Tauchen", w: "Surfen und Kiten", l: "Luxus" };
-  var D = null, H = [], B = [], O = {}, L = [], FL = {}, LP = {}, FERIEN = {}, STRAND = [];
+  var D = null, H = [], B = [], O = {}, L = [], FL = {}, LP = {}, FERIEN = {}, FREI = {}, STRAND = [];
 
   // ================================================================ Tage und Zahlen
   function nr(iso) { return Math.round(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / 864e5); }
@@ -25,19 +25,28 @@ var RZ = (function () {
 
   // ================================================================ Daten einlesen
   function tabelle(J, orte) { var o = [], n = J.w[0] ? J.w[0].length : 0, sp = J.sp; for (var i = 0; i < n; i++) { var q = {}; for (var j = 0; j < sp.length; j++) q[sp[j]] = J.w[j][i]; q.z = orte[q.z]; o.push(q); } return o; }
-  function einlesen(J) { D = J; L = J.orte; O = {}; L.forEach(function (o) { O[o.id] = o; }); FERIEN = {}; Object.keys(J.ferien || {}).forEach(function (b) { J.ferien[b].forEach(function (f) { for (var t = nr(f[0]); t <= nr(f[1]); t++) (FERIEN[t] || (FERIEN[t] = {}))[b] = f[2]; }); }); FAK = {}; }
+  function einlesen(J) { D = J; L = J.orte; O = {}; L.forEach(function (o) { O[o.id] = o; }); FERIEN = {}; FREI = {}; FAK = {};
+    Object.keys(J.ferien || {}).forEach(function (b) { J.ferien[b].forEach(function (f) { var a = nr(f[0]), e = nr(f[1]), F = e - a >= 3 ? FERIEN : FREI; for (var t = a; t <= e; t++) (F[t] || (F[t] = {}))[b] = f[2]; }); });      // ein einzelner freier Tag (Brueckentag) sind keine Ferien
+  }
   function hotels(J) { STRAND = J.strand || []; H = tabelle(J, L); H.forEach(function (q) { q.art = "h"; q.id = String(q.d); }); gruppen(H); }
   function airbnbs(J) { B = tabelle(J, L); B.forEach(function (q) { q.art = "b"; q.id = String(q.d); }); gruppen(B); }
   function fluege(ab, J) { FL[ab] = J || {}; }
   function finde(art, id) { var l = art === "b" ? B : H; for (var i = 0; i < l.length; i++) if (l[i].id === String(id)) return l[i]; return null; }
   function gruppen(l) {                                                                    // Preisplatz unter aehnlichen Unterkuenften im gleichen Ort: 0 = billigste, 1 = teuerste
     var g = {}; l.forEach(function (q) { if (!q.p) return; var k = q.z.id + (q.art === "h" ? (q.f & AI) + (q.r >= 4.5 ? "a" : q.r >= 4 ? "b" : "c") : q.a + "-" + Math.min(4, q.pe >> 1)); (g[k] || (g[k] = [])).push(q); });
-    Object.keys(g).forEach(function (k) { var a = g[k].sort(function (x, y) { return x.p - y.p; }); if (a.length >= 8) a.forEach(function (q, i) { q.pl = i / (a.length - 1); }); });
+    Object.keys(g).forEach(function (k) { var a = g[k].sort(function (x, y) { return x.p - y.p; }); if (a.length >= 8) { var ps = a.map(function (q) { return q.p; }); a.forEach(function (q, i) { q.pl = i / (a.length - 1); q.ps = ps; }); } });
   }
 
   // ================================================================ Ferien, Saison, Flug, Wetter
+  var BL = { NW: ["Nordrhein-Westfalen", 18.1], BY: ["Bayern", 13.4], BW: ["Baden-Württemberg", 11.3], NI: ["Niedersachsen", 8.1], HE: ["Hessen", 6.4], RP: ["Rheinland-Pfalz", 4.2], SN: ["Sachsen", 4.1], BE: ["Berlin", 3.8], SH: ["Schleswig-Holstein", 3], BB: ["Brandenburg", 2.6], ST: ["Sachsen-Anhalt", 2.2], TH: ["Thüringen", 2.1], HH: ["Hamburg", 1.9], MV: ["Mecklenburg-Vorpommern", 1.6], SL: ["dem Saarland", 1], HB: ["Bremen", .7] };          // Name und Einwohner in Millionen
+  var BLA = Object.keys(BL).reduce(function (s, l) { return s + BL[l][1]; }, 0);
   function ferien(t) { var f = FERIEN[t]; return f ? Object.keys(f).length : 0; }
-  function ferienIn(a, b) { var m = 0, n = {}; for (var t = a; t <= b; t++) { m = Math.max(m, ferien(t)); if (FERIEN[t]) Object.keys(FERIEN[t]).forEach(function (l) { n[FERIEN[t][l]] = (n[FERIEN[t][l]] || 0) + 1; }); } return { n: m, name: Object.keys(n).sort(function (x, y) { return n[y] - n[x]; })[0] || "" }; }
+  function anteil(t, F) { var f = (F || FERIEN)[t]; return f ? Object.keys(f).reduce(function (s, l) { return s + (BL[l] ? BL[l][1] : 0); }, 0) / BLA : 0; }        // wie viele Leute in Deutschland gerade Schulferien haben, 0 bis 1. Bayern macht mehr aus als Bremen
+  function ferienIn(a, b) {                                                               // n = meiste Laender am selben Tag, anteil = groesster Anteil der Leute, wo = "Bayern und Sachsen" oder "9 Bundesländern"
+    var m = 0, an = 0, n = {}, u = {}; for (var t = a; t <= b; t++) { m = Math.max(m, ferien(t)); an = Math.max(an, anteil(t)); if (FERIEN[t]) Object.keys(FERIEN[t]).forEach(function (l) { n[FERIEN[t][l]] = 1; u[l] = 1; }); }
+    var na = Object.keys(n), w = Object.keys(BL).filter(function (l) { return u[l]; }).map(function (l) { return BL[l][0]; }); return { n: m, anteil: an, name: na.length > 1 ? "Schulferien" : na[0] || "", wo: w.length > 3 ? w.length + " Bundesländern" : w.length > 1 ? w.slice(0, -1).join(", ") + " und " + w[w.length - 1] : w[0] || "" };
+  }
+  function brueckentag(a, b) { for (var t = a; t <= b; t++) if (anteil(t, FREI) >= .2) return t; return 0; }
   function mitte(f, t) {                                                                  // Faktor am Tag t, weich zwischen den Monatsmitten. null = da hat fast alles zu
     var d = new Date(t * 864e5), m = d.getUTCMonth(), lang = new Date(Date.UTC(d.getUTCFullYear(), m + 1, 0)).getUTCDate(), x = (d.getUTCDate() - .5) / lang - .5, n = (m + (x < 0 ? 11 : 1)) % 12, a = f[m], b = f[n]; if (a === null) return null; return b === null ? a : a + (b - a) * Math.abs(x);
   }
@@ -46,12 +55,12 @@ var RZ = (function () {
     var c = FAK[o.id] || (FAK[o.id] = {}), s = 0, i, t, v; for (i = 0; i < naechte; i++) { t = von + i; v = c[t]; if (v === undefined) v = c[t] = mitte(o.s, t); if (v === null) return null; s += v; } return s / naechte;
   }
   var STRECKE = {};
-  var KORR = { PUJ: 1.3, ZNZ: 1.26, DPS: .88 };                                           // Schaetzung gegen echte Preise ab Frankfurt fuer Mai 2027 gehalten (26.12.2026, zehn Strecken): sieben passten, diese drei nicht
+  var KORR = { PUJ: 1.3, ZNZ: 1.26, DPS: .88 };                                           // Schaetzung gegen echte Preise ab Frankfurt fuer Mai 2027 gehalten (26.12.2026, neun Strecken): sechs passten, diese drei nicht
   function strecke(o, ab) { var k = o.id + ab, s = STRECKE[k]; if (s) return s; var a = D.ab[ab].p, z = D.flughafen[o.f[0]], e = km(a[0], a[1], z.p[0], z.p[1]); return STRECKE[k] = { km: e, h: e / 830 + .6, ziel: o.f[0], name: z.n, basis: (e < 3500 ? 45 + .062 * e : 262 + .065 * (e - 3500)) * (KORR[o.f[0]] || 1) }; }
   function flug(o, ab, von, bis) {                                                        // {p, echt, a, b (Flugtage), um, lo, hi}
     var s = strecke(o, ab), n = bis - von, k = n <= 5 ? 0 : n <= 10 ? 1 : 2, x = FL[ab] && FL[ab][s.ziel], m = x && x[iso(von).slice(0, 7)], e = m && (m[k] || m[1] || m[2] || m[0]);
     if (e) return { p: e[0], echt: 1, a: e[1], b: e[2], um: e[3], lo: e[0], hi: e[0], s: s };
-    var f = Math.max(ferien(von), ferien(bis)), w = monat(von), p = s.basis * (f >= 8 ? 1.35 : f >= 3 ? 1.15 : w === 10 || w < 2 ? .92 : 1); return { p: Math.round(p), echt: 0, lo: Math.round(p * .75 / 10) * 10, hi: Math.round(p * 1.3 / 10) * 10, s: s };
+    var f = Math.max(anteil(von), anteil(bis)), fr = Math.max(anteil(von, FREI), anteil(bis, FREI)), w = monat(von), p = s.basis * (f >= .33 ? 1.35 : f >= .12 || fr >= .2 ? 1.15 : w === 10 || w < 2 ? .92 : 1); return { p: Math.round(p), echt: 0, lo: Math.round(p * .75 / 10) * 10, hi: Math.round(p * 1.3 / 10) * 10, s: s };
   }
   function wetter(o, von, bis) { if (!o.w) return null; var r = [0, 0, 0, 0, 0], n = 0, meer = !!o.w[4]; for (var t = von; t <= bis; t += 1) { var m = monat(t); for (var i = 0; i < 5; i++) if (o.w[i]) r[i] += o.w[i][m]; n++; } return { tag: r[0] / n, nacht: r[1] / n, sonne: r[2] / n, regen: r[3] / n, meer: meer ? r[4] / n : null }; }
 
@@ -61,7 +70,10 @@ var RZ = (function () {
   function zimmer(M) { return M.pers <= 3 ? 1 : M.pers <= 5 ? 2 : 3; }                  // zu dritt nimmt man ein Zimmer mit Zustellbett
   function belegung(q, M) { return (q.f & 1 ? [0, .78, 1, 1.45, 2, 2.45, 3] : [0, .95, 1, 1.35, 2, 2.35, 3])[M.pers] || M.pers / 2; }          // geschaetzt: Ein Doppelzimmer zaehlt 1. Allein ist es kaum billiger, nur bei All-inclusive deutlich
   function lpKey(q, von, n, M) { return q.d + "|" + von + "|" + n + "|" + M.pers; }
-  function glaubhaft(l) { if (!l || !l.length) return null; var m = l[l.length >> 1][0]; if (l.length > 2) for (var i = 0; i < l.length; i++) if (l[i][0] >= .75 * m) return l[i]; return l[0]; }
+  var GROSSE = /^(Booking|Expedia|Hotels|Agoda|Trip|Priceline|Hotel direkt)$/;
+  function glaubhaft(l) {                                                                 // der kleinste Preis, dem man trauen kann. Massstab sind die grossen Seiten: Liegt ein kleiner Anbieter weit darunter, fehlt meist die Verpflegung
+    if (!l || !l.length) return null; var g = l.filter(function (x) { return GROSSE.test(x[1]); }), viele = g.length > 1, m = (viele ? g : l), ab = m[m.length >> 1][0] * (viele ? .62 : l.length > 2 ? .75 : 0); for (var i = 0; i < l.length; i++) if (l[i][0] >= ab) return l[i]; return l[0];
+  }
   function preisNacht(q, von, n, M) {                                                     // {p: je Nacht fuer alle zusammen, live, l: Liste der Buchungsseiten} oder null
     if (q.art === "b") return q.p && q.pe >= M.pers ? { p: q.p, live: 0 } : null;
     var x = LP[lpKey(q, von, n, M)]; if (x) { var g = glaubhaft(x.l); return g ? { p: g[0] * zimmer(M), live: 1, l: x.l, wo: g[1], t: x.t } : { p: null, voll: 1, live: 1, l: [] }; }
@@ -118,10 +130,13 @@ var RZ = (function () {
   }
 
   // ================================================================ Punkte von 0 bis 100
+  function platz(r, M) {                                                                  // Preisplatz dieser Reise, 0 = billigste. Ist der Preis live geprueft, zaehlt der und nicht der gespeicherte
+    var q = r.q, f; if (q.pl === undefined || q.art === "b" || !r.u || !r.u.live || !r.u.p || !(f = saison(q.z, r.von, r.n))) return q.pl; var p = r.u.p / f / belegung(q, M), n = 0; while (n < q.ps.length && q.ps[n] < p) n++; return Math.min(1, n / (q.ps.length - 1));
+  }
   function bayes(q) { var k = q.art === "b" ? 25 : 150, m = q.art === "b" ? 4.7 : 4.15; return (q.r * q.c + m * k) / (q.c + k); }
   function naehe(q) { var e = entf(q); e = e && e[0] + (e[1] === "Meer" ? 60 : 0); if (q.z.stadt || q.z.binnen) return .6; if (e === null) return .3; return e <= 100 ? 1 : e <= 300 ? 1 - (e - 100) / 200 * .12 : e <= 800 ? .88 - (e - 300) / 500 * .3 : e <= 2500 ? .58 - (e - 800) / 1700 * .4 : .1; }
   function teile(r, M) {
-    var q = r.q, o = q.z, w = wetter(o, r.von, r.bis), n = bayes(q), a = q.art === "b" ? (n - 4.4) / .55 : (n - 3.6) / 1.25, wt = !w ? .55 : Math.max(0, 1 - wetterStrafe(w, o) / 55), h = strecke(o, M.ab).h, hin = D.laender[o.l].hin, s = q.pl === undefined ? .5 : 1 - q.pl;
+    var q = r.q, o = q.z, w = wetter(o, r.von, r.bis), n = bayes(q), a = q.art === "b" ? (n - 4.4) / .55 : (n - 3.6) / 1.25, wt = !w ? .55 : Math.max(0, 1 - wetterStrafe(w, o) / 55), h = strecke(o, M.ab).h, hin = D.laender[o.l].hin, pl = platz(r, M), s = pl === undefined ? .5 : 1 - pl;
     return [["Bewertung der Gäste", 38 * Math.max(0, Math.min(1, a)), 38], ["Nähe zum Meer", 20 * naehe(q), 20], ["Preis gegen ähnliche im Ort", 17 * s, 17], ["Wetter in dieser Zeit", 17 * wt, 17], ["Flugzeit", 8 * Math.max(0, 1 - Math.max(0, h - 2) / 10), 8], ["Hinweise und Lücken", -(hin && hin[0] === 3 ? 40 : hin && hin[0] === 2 ? 4 : 0) - (r.unklar ? 5 : 0) - (q.c < 40 && q.art === "h" ? 4 : 0), 0]];
   }
   function punkte(r, M) { return Math.max(1, Math.min(99, Math.round(teile(r, M).reduce(function (a, x) { return a + x[1]; }, 0)))); }
@@ -145,11 +160,11 @@ var RZ = (function () {
       if (q.a) C(6, "Nur ein Zimmer, der Rest der Wohnung wird geteilt"); else P(4, "Ganze Unterkunft für dich allein"); if (q.e & 1) P(5, "Pool"); if (q.e & 64) P(6, "Zugang direkt zum Strand"); if (q.e & 1024) P(4, "Meerblick"); if (q.e & 8) P(3, "Küche, du kannst selbst kochen"); if (q.sh) P(3, "Erfahrener Gastgeber (Superhost)"); if (q.e & 16) P(1, "Waschmaschine"); if (q.e & 32) P(2, "Kostenloser Parkplatz");
       if (w && w.tag > 28) { if (q.e & 2) P(4, "Klimaanlage"); else C(6, "Keine Klimaanlage angegeben, dabei wird es " + grad(w.tag) + " warm"); } C(3, "Preis ist vom " + (o.bs ? MON[+o.bs.slice(5, 7) - 1] + " " + o.bs.slice(0, 4) : "Herbst") + ", Reinigung und Gebühren kommen dazu"); C(2, "Kein Frühstück, keine Rezeption");
     }
-    if (q.pl !== undefined) { if (q.pl <= .25) P(7, "Günstiger als 3 von 4 ähnlichen " + (b ? "Unterkünften" : "Hotels") + " im Ort"); else if (q.pl >= .75) C(5, "Teurer als 3 von 4 ähnlichen " + (b ? "Unterkünften" : "Hotels") + " im Ort"); }
+    var pl = platz(r, M); if (pl !== undefined) { if (pl <= .25) P(7, "Günstiger als 3 von 4 ähnlichen " + (b ? "Unterkünften" : "Hotels") + " im Ort"); else if (pl >= .75) C(5, "Teurer als 3 von 4 ähnlichen " + (b ? "Unterkünften" : "Hotels") + " im Ort"); }
     if (M.bud[1] - r.pp >= 150 && r.pp < M.bud[1] * .85) P(3, "Bleibt " + euro(M.bud[1] - r.pp) + " unter deinem Höchstpreis");
     wetterGruende(o, w, mo, P, C);
     if (!M.ohneflug) { if (h <= 3.3) P(4, "Kurzer Flug, etwa " + stunden(h)); else if (h > 6) C(6, "Langer Flug, etwa " + stunden(h) + (h > 8.5 ? ", meist mit Umsteigen" : "")); if (r.f && r.f.echt && r.f.um > 0) C(3, "Der günstigste Flug hat " + mz(r.f.um, "Umstieg", "Umstiege")); }
-    if (f.n >= 6) C(f.n >= 11 ? 6 : 4, "In " + f.n + " Bundesländern sind " + (f.name || "Ferien") + ", dann ist es voller und teurer"); hinweis(hin, C);
+    if (f.anteil >= .2) C(f.anteil >= .6 ? 6 : 4, "In " + f.wo + " sind " + f.name + ", dann ist es voller und teurer"); else if ((f = brueckentag(r.von, r.bis))) C(2.5, "Um den " + tag(f) + " machen viele ein langes Wochenende, dann ist es voller"); hinweis(hin, C);
     o.g.forEach(function (t, i) { t = gilt(t, r.von, r.bis, q.art); if (t) P(3.5 - i * .6, t); }); o.d.forEach(function (t, i) { t = gilt(t, r.von, r.bis, q.art); if (t) C(4.5 - i * .7, t); }); var s = function (x, y) { return y[0] - x[0]; }; return { pro: p.sort(s).map(function (x) { return x[1]; }), con: c.sort(s).map(function (x) { return x[1]; }) };
   }
   function stunden(h) { var x = Math.round(h * 2) / 2; return (x % 1 ? zahl(Math.floor(x)) + "½" : zahl(x)) + NB + "Stunden"; }
@@ -162,7 +177,7 @@ var RZ = (function () {
   function ortWert(o, von, bis, M) { var w = wetter(o, von, bis), f = flug(o, M.ab, von, bis), s = saison(o, von, Math.max(1, bis - von)); return { o: o, w: w, f: f, nacht: o.mp && s ? Math.round(o.mp * s) : null, wert: w ? 100 - wetterStrafe(w, o) - strecke(o, M.ab).h * 1.5 - (o.stadt ? 8 : 0) : 0 }; }
 
   // ================================================================ Live-Preise eintragen
-  function live(d, von, n, M, l, t) { LP[d + "|" + von + "|" + n + "|" + M.pers] = { l: l, t: t }; }
+  function live(d, von, n, M, l, t) { l = (l || []).map(function (x) { return [x[0], /^official/i.test(x[1]) ? "Hotel direkt" : x[1]]; }); LP[d + "|" + von + "|" + n + "|" + M.pers] = { l: l, t: t }; }
   function hatLive(q, von, n, M) { return !!LP[lpKey(q, von, n, M)]; }
 
   // ================================================================ Links zu anderen Seiten, Filter schon eingetragen
@@ -197,7 +212,7 @@ var RZ = (function () {
 
   return {
     MON: MON, EX: EX, entf: entf, belegung: belegung, inOrt: inOrt, mitLand: mitLand, ohneTag: ohneTag, gilt: gilt, passtPreis: preisNacht, ARTEN: ARTEN, STD: STD, AI: AI, FR: FR, ERW: ERW, FAM: FAM, SPA: SPA, einlesen: einlesen, hotels: hotels, airbnbs: airbnbs, fluege: fluege, finde: finde, nr: nr, iso: iso, monat: monat, zahl: zahl, euro: euro, tag: tag, spanne: spanne, weite: weite, grad: grad, stunden: stunden, mz: mz, km: km,
-    ferien: ferien, ferienIn: ferienIn, saison: saison, strecke: strecke, flug: flug, wetter: wetter, wetterStrafe: wetterStrafe, standard: standard, zimmer: zimmer, glaubhaft: glaubhaft, reise: reise, termine: termine, ortPasst: ortPasst, passt: passt, suche: suche, teile: teile, punkte: punkte, bayes: bayes, gruende: gruende, ortGruende: ortGruende, ortWert: ortWert, live: live, hatLive: hatLive,
+    ferien: ferien, anteil: anteil, ferienIn: ferienIn, saison: saison, strecke: strecke, flug: flug, wetter: wetter, wetterStrafe: wetterStrafe, standard: standard, zimmer: zimmer, glaubhaft: glaubhaft, reise: reise, termine: termine, ortPasst: ortPasst, passt: passt, suche: suche, teile: teile, punkte: punkte, bayes: bayes, gruende: gruende, ortGruende: ortGruende, ortWert: ortWert, live: live, hatLive: hatLive,
     linksHotel: linksHotel, linksBnb: linksBnb, linksFlug: linksFlug, linksOrt: linksOrt, linksPauschal: linksPauschal, wort: wort, D: function () { return D; }, H: function () { return H; }, B: function () { return B; }, O: function () { return O; }, L: function () { return L; }, strand: function (q) { return q.sn >= 0 ? STRAND[q.sn] : ""; }
   };
 })();

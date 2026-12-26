@@ -60,17 +60,20 @@ def hole_raten(netz, g, d, von, bis, erw=2, zimmer=1):
 def raten(l):
     o = {}
     for r in l:
-        try: p = float(r["rate"]) + float(r.get("tax") or 0); n = re.sub(r"\.com$", "", str(r["name"]).strip()).replace("Official Site", "Hotel direkt")[:24]
+        try: p = float(r["rate"]) + float(r.get("tax") or 0); n = re.sub(r"^Official.*", "Hotel direkt", re.sub(r"\.com$", "", str(r["name"]).strip()))[:24]
         except (KeyError, TypeError, ValueError): continue
         if 8 <= p <= 9000 and n and (n not in o or p < o[n]): o[n] = p
     return [[round(p), n] for n, p in sorted(o.items(), key=lambda q: q[1])]
 
 
+GROSSE = {"Booking", "Expedia", "Hotels", "Agoda", "Trip", "Priceline", "Hotel direkt"}
+
+
 def glaubhaft(l):
-    """Der kleinste Preis, dem man trauen kann: Liegt einer weit unter allen anderen, fehlt meist etwas (Verpflegung, Steuern), dann zaehlt der naechste."""
+    """Der kleinste Preis, dem man trauen kann. Massstab sind die grossen Seiten: Liegt ein kleiner Anbieter weit darunter, fehlt meist etwas (Verpflegung, Steuern), dann zaehlt der naechste."""
     if not l: return None
-    p = [x[0] for x in l]; m = sorted(p)[len(p) // 2]
-    return next((x for x in p if x >= .75 * m), p[0]) if len(p) > 2 else p[0]
+    p = [x[0] for x in l]; g = sorted(x[0] for x in l if x[1] in GROSSE); m = g if len(g) > 1 else sorted(p); ab = m[len(m) // 2] * (.62 if len(g) > 1 else .75 if len(p) > 2 else 0)
+    return next((x for x in p if x >= ab), p[0])
 
 
 # ================================================================ OpenStreetMap
