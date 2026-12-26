@@ -46,7 +46,8 @@ var RZ = (function () {
     var c = FAK[o.id] || (FAK[o.id] = {}), s = 0, i, t, v; for (i = 0; i < naechte; i++) { t = von + i; v = c[t]; if (v === undefined) v = c[t] = mitte(o.s, t); if (v === null) return null; s += v; } return s / naechte;
   }
   var STRECKE = {};
-  function strecke(o, ab) { var k = o.id + ab, s = STRECKE[k]; if (s) return s; var a = D.ab[ab].p, z = D.flughafen[o.f[0]], e = km(a[0], a[1], z.p[0], z.p[1]); return STRECKE[k] = { km: e, h: e / 830 + .6, ziel: o.f[0], name: z.n, basis: e < 3500 ? 45 + .062 * e : 262 + .065 * (e - 3500) }; }
+  var KORR = { PUJ: 1.3, ZNZ: 1.26, DPS: .88 };                                           // Schaetzung gegen echte Preise ab Frankfurt fuer Mai 2027 gehalten (26.12.2026, zehn Strecken): sieben passten, diese drei nicht
+  function strecke(o, ab) { var k = o.id + ab, s = STRECKE[k]; if (s) return s; var a = D.ab[ab].p, z = D.flughafen[o.f[0]], e = km(a[0], a[1], z.p[0], z.p[1]); return STRECKE[k] = { km: e, h: e / 830 + .6, ziel: o.f[0], name: z.n, basis: (e < 3500 ? 45 + .062 * e : 262 + .065 * (e - 3500)) * (KORR[o.f[0]] || 1) }; }
   function flug(o, ab, von, bis) {                                                        // {p, echt, a, b (Flugtage), um, lo, hi}
     var s = strecke(o, ab), n = bis - von, k = n <= 5 ? 0 : n <= 10 ? 1 : 2, x = FL[ab] && FL[ab][s.ziel], m = x && x[iso(von).slice(0, 7)], e = m && (m[k] || m[1] || m[2] || m[0]);
     if (e) return { p: e[0], echt: 1, a: e[1], b: e[2], um: e[3], lo: e[0], hi: e[0], s: s };
@@ -86,13 +87,16 @@ var RZ = (function () {
   function entf(q) {                                                                      // [Meter, "Strand" oder "Meer"]. Liegt das Meer viel naeher als der naechste eingetragene Strand, zaehlt das Meer
     var t = q.t === undefined ? null : q.t, m = q.m === undefined ? null : q.m; return t !== null && (t <= 90 || m === null || t <= m + 250) ? [t, "Strand"] : m !== null ? [m, "Meer"] : null;
   }
+  function kaum(q, n) {                                                                   // Sterne unbekannt: was fast sicher keine 4 oder 5 Sterne hat, faellt weg (Pension, oder viel billiger als andere Hotels im Ort)
+    return n >= 4 && (q.a === 4 || /pension|pansiyon|hostel|guest ?house|\bapart(ments?)?\b|\bstudios?\b/i.test(q.n) && !/hotel|resort/i.test(q.n) || !!(q.p && q.z.mp && q.p < q.z.mp * (n === 5 ? .8 : .5)));
+  }
   function passt(q, M) {                                                                  // Filter einer Unterkunft: null = passt, sonst der Grund. "sterne?" = Sterne unbekannt
     if (q.art === "h") {
       if (M.kost === "ai" && !(q.f & AI)) return "kost"; if (M.kost === "ohne" && q.f & AI) return "kost"; if (M.kost === "fr" && !(q.f & (FR | AI))) return "kost";
       if (M.erw && !(q.f & ERW)) return "erw"; if (M.stern && q.s && q.s < M.stern) return "stern";
     } else { if (q.pe < M.pers) return "pers"; if (M.raum === "ganz" && q.a) return "raum"; if (M.sz && q.sz < M.sz) return "sz"; if (M.ex && (q.e & M.ex) !== M.ex) return "ex"; if (q.mn > M.tage[1]) return "naechte"; }
     if (M.note && q.r < M.note) return "note"; var e = entf(q); if (M.meer && (!e || e[0] > M.meer)) return "meer"; if (M.sand && !(q.sa === 1 && q.t !== null && q.t < 800) && q.art === "h") return "sand";
-    return M.stern && q.art === "h" && !q.s ? "sterne?" : null;
+    return M.stern && q.art === "h" && !q.s ? kaum(q, M.stern) ? "stern" : "sterne?" : null;
   }
   function suche(M, hoechstens) {
     var l = M.wer === "b" ? B : H, orte = {}, z = { alle: l.length, ort: 0, filter: 0, geld: 0, billiger: 0, teurer: 0, warm: 0, ohnepreis: 0, orte: 0 }, T = [], offen = [], gruende = {};
@@ -101,11 +105,12 @@ var RZ = (function () {
       var t = orte[q.z.id]; if (!t) return; z.ort++; var g = passt(q, M), unklar = g === "sterne?"; if (g && !unklar) { gruende[g] = (gruende[g] || 0) + 1; return; } z.filter++;
       var r = null, bill = null, teu = null, irgend = false;
       for (var i = 0; i < t.length && !r; i++) { if (q.art === "b" && t[i][1] < q.mn) continue; var x = reise(q, t[i][0], t[i][1], M); if (!x || !x.pp) continue; irgend = true; if (M.nacht ? x.u.p > M.nacht * (q.art === "b" ? 1 : zimmer(M)) : x.pp > M.bud[1]) teu = x; else if (!M.nacht && M.bud[0] > 400 && x.pp < M.bud[0]) bill = bill || x; else r = x; }
-      if (!irgend) { if (!q.p && q.art === "h") { z.ohnepreis++; offen.push(q); } return; }
+      if (!irgend) { if (!q.p && q.art === "h") { z.ohnepreis++; offen.push({ q: q, von: t[0][0], n: t[0][1], bis: t[0][0] + t[0][1], unklar: unklar }); } return; }
       if (!r) { if (bill) { z.billiger++; bill.zu = "billig"; } else z.teurer++; return; }
       r.unklar = unklar; r.pkt = punkte(r, M); z.geld++; T.push(r);
     });
     T.sort(function (a, b) { return b.pkt - a.pkt; }); var klar = T.filter(function (r) { return !r.unklar; }), un = T.filter(function (r) { return r.unklar; });          // Sterne unbekannt: erst nach allen, bei denen sie stimmen
+    offen.forEach(function (r) { r.pkt = punkte(r, M); }); offen.sort(function (a, b) { return !!a.unklar - !!b.unklar || b.pkt - a.pkt; }); if (offen.length > 1) offen = mische(offen, M);          // passt, aber der Preis fehlt noch: die besten zuerst, sie werden live gefragt
     return { l: klar.length ? mische(klar, M).concat(un.length ? mische(un, M) : []) : mische(un, M), z: z, offen: offen, gruende: gruende, n: T.length, u: un.length };
   }
   function mische(T, M) {                                                                 // vorn sollen verschiedene Orte stehen, sonst kaemen zehn Hotels aus einem Ort
@@ -163,15 +168,20 @@ var RZ = (function () {
   // ================================================================ Links zu anderen Seiten, Filter schon eingetragen
   function u(t) { return encodeURIComponent(t); }
   function wort(o) { return o.n.split(" und ")[0].split(" (")[0] + ", " + D.laender[o.l].n; }
+  function b64(b) { return btoa(String.fromCharCode.apply(null, b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
+  function ghotels(text, von, bis) {                                                      // Google Hotels mit Anreise, Abreise und Euro. Die Tage stehen verpackt im Feld ts, so baut Google die Adresse selbst
+    var F = function (nr, b) { return [nr << 3 | 2, b.length].concat(b); }, T = function (d) { var t = iso(d).split("-"), j = +t[0]; return [8, j & 127 | 128, j >> 7, 16, +t[1], 24, +t[2]]; }, n = Math.min(99, bis - von);
+    return "https://www.google.com/travel/search?q=" + u(text) + "&ts=" + b64([8, 1].concat(F(3, F(1, F(3, [])).concat(F(2, F(2, F(1, T(von)).concat(F(2, T(bis)), [24, n])).concat(F(6, [16, 1]))))), F(5, F(1, F(7, [69, 85, 82]))))) + "&hl=de&gl=de&curr=EUR";
+  }
   function linksHotel(q, r, M) {
-    var a = iso(r.von), b = iso(r.bis), n = q.n + ", " + wort(q.z), z = zimmer(M);
+    var a = iso(r.von), b = iso(r.bis), w = wort(q.z).split(", "), n = q.n + ", " + (q.n.toLowerCase().indexOf(w[0].toLowerCase()) < 0 ? w[0] + ", " : "") + w[1], z = zimmer(M);
     return [["Tripadvisor", "https://www.tripadvisor.de/Hotel_Review-" + (q.u || "g" + q.g + "-d" + q.d) + ".html", "alle Angebote auf einen Blick"], ["Booking.com", "https://www.booking.com/searchresults.de.html?ss=" + u(n) + "&checkin=" + a + "&checkout=" + b + "&group_adults=" + M.pers + "&no_rooms=" + z + "&group_children=0&selected_currency=EUR", "mit deinen Tagen"],
-      ["Google Hotels", "https://www.google.com/travel/search?q=" + u(n) + "&hl=de&gl=de&curr=EUR", "Preise und Fotos"], ["HolidayCheck", "https://www.google.com/search?q=" + u("holidaycheck " + n), "Meinungen auf Deutsch, über die Google-Suche"]];
+      ["Google Hotels", ghotels(n, r.von, r.bis), "Preise vieler Seiten für deine Tage"], ["HolidayCheck", "https://www.google.com/search?q=" + u("holidaycheck " + n), "Meinungen auf Deutsch, über die Google-Suche"]];
   }
   function linksBnb(q, r, M) { return [["Airbnb", "https://www.airbnb.de/rooms/" + q.d + "?check_in=" + iso(r.von) + "&check_out=" + iso(r.bis) + "&adults=" + M.pers, "mit deinen Tagen, Endpreis und freie Tage"]]; }
   function gfluege(ab, nach, von, bis, n) {                                               // Adresse, wie Google Fluege sie selbst baut: Strecke, Tage und Personen stehen verpackt im Feld tfs
     var S = function (t) { return t.split("").map(function (c) { return c.charCodeAt(0); }); }, L = function (tag, b) { return [tag, b.length].concat(b); }, F = function (a) { return [8, 1].concat(L(18, S(a))); }, W = function (d, a, b) { return L(26, L(18, S(d)).concat(L(106, F(a)), L(114, F(b)))); }, b = [8, 28, 16, 2].concat(W(von, ab, nach), W(bis, nach, ab)), i;
-    for (i = 0; i < n; i++) b.push(64, 1); b.push(72, 1, 112, 1, 130, 1, 11, 8, 255, 255, 255, 255, 255, 255, 255, 255, 255, 1, 152, 1, 1); return "https://www.google.com/travel/flights/search?tfs=" + btoa(String.fromCharCode.apply(null, b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "") + "&hl=de&gl=de&curr=EUR";
+    for (i = 0; i < n; i++) b.push(64, 1); b.push(72, 1, 112, 1, 130, 1, 11, 8, 255, 255, 255, 255, 255, 255, 255, 255, 255, 1, 152, 1, 1); return "https://www.google.com/travel/flights/search?tfs=" + b64(b) + "&hl=de&gl=de&curr=EUR";
   }
   function linksFlug(o, M, von, bis) {
     var a = iso(von), b = iso(bis), z = strecke(o, M.ab).ziel, k = function (x) { return x.slice(2).replace(/-/g, ""); };
@@ -180,8 +190,8 @@ var RZ = (function () {
   function linksOrt(o, M, von, bis) {
     var a = iso(von), b = iso(bis), n = wort(o), f = [], s = M.stern || 0; for (var i = s; i && i <= 5; i++) f.push("class%3D" + i); if (M.kost === "ai") f.push("mealplan%3D4"); if (M.kost === "fr") f.push("mealplan%3D1"); if (M.meer) f.push("ht_beach%3D1");
     var bn = Math.max(1, bis - von), p2 = Math.round(Math.max(20, (M.bud[1] - (M.ohneflug ? 0 : flug(o, M.ab, von, bis).p)) * M.pers / bn));
-    return { hotel: [["Booking.com", "https://www.booking.com/searchresults.de.html?ss=" + u(n) + "&checkin=" + a + "&checkout=" + b + "&group_adults=" + M.pers + "&no_rooms=" + zimmer(M) + "&group_children=0&selected_currency=EUR" + (f.length ? "&nflt=" + f.join("%3B") : ""), "Tage, Sterne und Verpflegung sind schon eingestellt"], ["Google Hotels", "https://www.google.com/travel/search?q=" + u("Hotels " + n + (s ? " " + s + " Sterne" : "") + (M.kost === "ai" ? " all inclusive" : "")) + "&hl=de&gl=de&curr=EUR", "vergleicht viele Seiten"]],
-      bnb: [["Airbnb", "https://www.airbnb.de/s/" + u(n) + "/homes?checkin=" + a + "&checkout=" + b + "&adults=" + M.pers + "&price_max=" + p2 + (M.raum === "ganz" ? "&room_types%5B%5D=Entire%20home%2Fapt" : "") + (M.sz ? "&min_bedrooms=" + M.sz : "") + [[1, 7], [2, 5], [8, 8], [16, 33], [32, 9], [512, 25]].map(function (x) { return M.ex & x[0] ? "&amenities%5B%5D=" + x[1] : ""; }).join(""), "Tage, Personen und Höchstpreis sind schon eingestellt"]] };
+    return { hotel: [["Booking.com", "https://www.booking.com/searchresults.de.html?ss=" + u(n) + "&checkin=" + a + "&checkout=" + b + "&group_adults=" + M.pers + "&no_rooms=" + zimmer(M) + "&group_children=0&selected_currency=EUR" + (f.length ? "&nflt=" + f.join("%3B") : ""), "Tage, Sterne und Verpflegung sind schon eingestellt"], ["Google Hotels", ghotels("Hotels " + n + (s ? " " + s + " Sterne" : "") + (M.kost === "ai" ? " all inclusive" : ""), von, bis), "vergleicht viele Seiten für deine Tage"]],
+      bnb: [["Airbnb", "https://www.airbnb.de/s/" + u(n.replace(/, /g, "--").replace(/ /g, "-")) + "/homes?checkin=" + a + "&checkout=" + b + "&adults=" + M.pers + "&price_max=" + p2 + (M.raum === "ganz" ? "&room_types%5B%5D=Entire%20home%2Fapt" : "") + (M.sz ? "&min_bedrooms=" + M.sz : "") + [[1, 7], [2, 5], [8, 8], [16, 33], [32, 9], [512, 25]].map(function (x) { return M.ex & x[0] ? "&amenities%5B%5D=" + x[1] : ""; }).join(""), "Tage, Personen und Höchstpreis sind schon eingestellt"]] };
   }
   function linksPauschal() { return [["CHECK24", "https://urlaub.check24.de/", "vergleicht über 90 Reiseveranstalter"], ["HolidayCheck", "https://www.holidaycheck.de/", "Meinungen und Pauschalreisen"], ["TUI", "https://www.tui.com/", "eigener Veranstalter"], ["ab-in-den-urlaub", "https://www.ab-in-den-urlaub.de/", "Pauschalreisen im Vergleich"], ["weg.de", "https://www.weg.de/", "Pauschalreisen im Vergleich"]]; }
 

@@ -359,7 +359,12 @@ a.rang:hover .t b{text-decoration:underline;text-underline-offset:4px}
 @media (max-width:999px){.ohne3d #start{padding-top:0;display:flex;flex-direction:column}.ohne3d #links{order:2}.ohne3d #wegweiser{padding-top:130px}.ohne3d #wichtig{padding-top:26px}}
 
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
-@media (min-width:1000px) and (max-width:1130px){.offen #wechsel a{min-width:74px;padding:0 11px}}
+/* offenes Stockwerk: links neben der Tafel ist wenig Platz, darum nur der Pfeil, die drei Seiten und "KI" */
+@media (min-width:1000px) and (max-width:1250px){
+  .offen #heim{width:42px;height:42px;padding:0;gap:0;justify-content:center;font-size:0}
+  .offen #wechsel{left:calc(var(--rand) + 54px);transform:none}.offen #wechsel a{min-width:0;padding:0 11px;font-size:15px}
+  .offen #kiknopf{padding:0 16px 0 12px}.offen #kiknopf b{display:none}
+}
 @media print{#haus,#kopf,#wechsel,.aufzug{display:none}body{overflow:visible}#tafel{position:static;transform:none}}
 /* drei Punkte im Umschalter: auf dem Handy und dem iPad hochkant stehen sie links neben dem Lichtpunkt, damit rechts Platz fuer die KI bleibt */
 @media (max-width:860px){#kopf #stand{font-size:0}#wechsel{left:calc(var(--rand) + 19px);transform:none}}

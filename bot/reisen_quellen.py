@@ -10,6 +10,7 @@ import csv, gzip, html, io, json, math, re, urllib.parse, urllib.request
 from datetime import datetime, timezone
 
 XO = "https://data.xotelo.com/api/"
+KOPF = {"User-Agent": "NecroBull-Reisen/1.0 (+https://onxy-devin.github.io/necrobull/reisen.html)", "Accept": "application/json, text/html;q=0.9, */*;q=0.8", "Accept-Encoding": "gzip"}      # wer fragt, steht dabei. Der Kartendienst Overpass verlangt das
 TA_BILD = re.compile(r"^https://[a-z0-9.-]*tripadvisor\.com/media/(photo-[a-z]/[^?\"'<>\s]+)$")
 ART = {"Hotel": 0, "Resort": 1, "Resort (All-Inclusive)": 1, "Boutique Hotel": 2, "Small Hotel": 2, "Specialty Hotel": 0, "Aparthotel": 3, "Guest house": 4, "Bed and Breakfast": 4, "Inn": 4, "Lodge": 4, "Condo": 3, "Serviced apartment": 3, "Residence": 3, "Motel": 0, "Special Hotel": 0}
 AI, FR, ERW, FAM, SPA, STR = 1, 2, 4, 8, 16, 32                 # Merkmale eines Hotels als Bits
@@ -28,7 +29,7 @@ def km(a, b, c, d):
 
 # ================================================================ Hotels
 def hole_hotels(netz, schluessel, ab=0, sorte="popularity"):
-    J = _j(netz.hole("Xotelo", XO + "list?location_key=%s&limit=100&offset=%d&sort=%s" % (schluessel, ab, sorte), timeout=20))
+    J = _j(netz.hole("Xotelo", XO + "list?location_key=%s&limit=100&offset=%d&sort=%s" % (schluessel, ab, sorte), KOPF, timeout=20))
     if J.get("error") or not isinstance(J.get("result"), dict): raise ValueError("Xotelo: " + str(J.get("error"))[:80])
     return int(J["result"].get("total_count") or 0), [h for h in map(hotel, J["result"].get("list") or []) if h]
 
@@ -50,7 +51,7 @@ def hotel(x):
 
 def hole_raten(netz, g, d, von, bis, erw=2, zimmer=1):
     """Preise je Nacht und Zimmer in Euro, billigster zuerst: [[Preis, Buchungsseite], ...]. Leer heisst: fuer diese Tage gibt es nichts. erw = alle Reisenden zusammen."""
-    J = _j(netz.hole("Xotelo", XO + "rates?hotel_key=g%d-d%d&chk_in=%s&chk_out=%s&adults=%d&rooms=%d&currency=EUR" % (g, d, von, bis, erw, zimmer), timeout=18))
+    J = _j(netz.hole("Xotelo", XO + "rates?hotel_key=g%d-d%d&chk_in=%s&chk_out=%s&adults=%d&rooms=%d&currency=EUR" % (g, d, von, bis, erw, zimmer), KOPF, timeout=18))
     if J.get("error") or not isinstance(J.get("result"), dict): raise ValueError("Xotelo: " + str(J.get("error"))[:80])
     if (J["result"].get("currency") or "EUR") != "EUR": raise ValueError("falsche Waehrung")
     return raten(J["result"].get("rates") or [])
@@ -79,7 +80,7 @@ OVERPASS = ("https://overpass-api.de/api/interpreter", "https://overpass.private
 def hole_osm(netz, kiste, nr=0):
     """Kueste, Straende und Hotels mit Sterne-Angabe in einem Rechteck (Sued, West, Nord, Ost)."""
     k = "%.3f,%.3f,%.3f,%.3f" % tuple(kiste); f = '[out:json][timeout:50];way[natural=coastline](%s);out geom;nwr[natural=beach](%s);out geom;nwr[tourism~"^(hotel|resort|guest_house|apartment)$"][stars](%s);out tags center;' % (k, k, k)
-    return osm_lesen(_j(netz.hole("Overpass %d" % (nr % 2), OVERPASS[nr % 2] + "?data=" + urllib.parse.quote(f, safe=""), timeout=60)))
+    return osm_lesen(_j(netz.hole("Overpass %d" % (nr % 2), OVERPASS[nr % 2] + "?data=" + urllib.parse.quote(f, safe=""), KOPF, timeout=60)))
 
 
 def osm_lesen(J):
@@ -162,7 +163,7 @@ def sterne_finden(la, lo, name, liste):
 # ================================================================ Wetter
 def hole_wetter(netz, la, lo, jahre):
     """Monatsmittel: [Tag, Nacht, Sonnenstunden am Tag, Regentage im Monat], je 12 Werte."""
-    J = _j(netz.hole("Open-Meteo", "https://archive-api.open-meteo.com/v1/archive?latitude=%.3f&longitude=%.3f&start_date=%d-01-01&end_date=%d-12-31&daily=temperature_2m_max,temperature_2m_min,sunshine_duration,precipitation_sum&timezone=auto" % (la, lo, jahre[0], jahre[-1]), timeout=40))["daily"]
+    J = _j(netz.hole("Open-Meteo", "https://archive-api.open-meteo.com/v1/archive?latitude=%.3f&longitude=%.3f&start_date=%d-01-01&end_date=%d-12-31&daily=temperature_2m_max,temperature_2m_min,sunshine_duration,precipitation_sum&timezone=auto" % (la, lo, jahre[0], jahre[-1]), KOPF, timeout=40))["daily"]
     m = [[[], [], [], 0, set()] for _ in range(12)]
     for i, t in enumerate(J["time"]):
         q = m[int(t[5:7]) - 1]; a, b, c, d = (J[k][i] for k in ("temperature_2m_max", "temperature_2m_min", "sunshine_duration", "precipitation_sum")); q[4].add(t[:4])
@@ -176,7 +177,7 @@ def hole_wetter(netz, la, lo, jahre):
 
 def hole_meer(netz, la, lo, jahr):
     """Meerestemperatur je Monat, 12 Werte."""
-    J = _j(netz.hole("Open-Meteo Meer", "https://marine-api.open-meteo.com/v1/marine?latitude=%.3f&longitude=%.3f&start_date=%d-01-01&end_date=%d-12-31&hourly=sea_surface_temperature&cell_selection=sea" % (la, lo, jahr, jahr), timeout=40))["hourly"]
+    J = _j(netz.hole("Open-Meteo Meer", "https://marine-api.open-meteo.com/v1/marine?latitude=%.3f&longitude=%.3f&start_date=%d-01-01&end_date=%d-12-31&hourly=sea_surface_temperature&cell_selection=sea" % (la, lo, jahr, jahr), KOPF, timeout=40))["hourly"]
     m = [[] for _ in range(12)]
     for t, v in zip(J["time"], J["sea_surface_temperature"]):
         if v is not None: m[int(t[5:7]) - 1].append(v)
@@ -188,7 +189,7 @@ def hole_meer(netz, la, lo, jahr):
 AA = "https://www.auswaertiges-amt.de/opendata/travelwarning"
 def hole_hinweise(netz, laender):
     """{Land: [Nummer, Art, Titel, Stand]}. Art: 3 Reisewarnung, 2 Teilreisewarnung, 0 nur Hinweise"""
-    R = _j(netz.hole("Auswärtiges Amt", AA, timeout=30))["response"]; o = {}
+    R = _j(netz.hole("Auswärtiges Amt", AA, KOPF, timeout=30))["response"]; o = {}
     for nr, x in R.items():
         if isinstance(x, dict) and x.get("countryCode") in laender and "title" in x: o[x["countryCode"]] = [str(nr), 3 if x.get("warning") or x.get("situationWarning") else 2 if x.get("partialWarning") or x.get("situationPartWarning") else 0, str(x["title"])[:160], int(x.get("effective") or x.get("lastModified") or 0)]
     if len(o) < len(laender) * .7: raise ValueError("Reisehinweise unvollstaendig (%d)" % len(o))
@@ -197,7 +198,7 @@ def hole_hinweise(netz, laender):
 
 def hole_einreise(netz, nr):
     """Ausweise, Visum und die Seite des Landes, wie das Amt sie nennt."""
-    R = _j(netz.hole("Auswärtiges Amt", AA + "/" + nr, timeout=30))["response"]; return einreise(next(x for k, x in R.items() if isinstance(x, dict) and "content" in x)["content"])
+    R = _j(netz.hole("Auswärtiges Amt", AA + "/" + nr, KOPF, timeout=30))["response"]; return einreise(next(x for k, x in R.items() if isinstance(x, dict) and "content" in x)["content"])
 
 
 def einreise(h):
@@ -216,7 +217,7 @@ def einreise(h):
 def hole_ferien(netz, von, bis):
     """{Bundesland: [[Anfang, Ende, Name], ...]}"""
     o = {}
-    for x in _j(netz.hole("Ferien", "https://openholidaysapi.org/SchoolHolidays?countryIsoCode=DE&languageIsoCode=DE&validFrom=%s&validTo=%s" % (von, bis), timeout=25)):
+    for x in _j(netz.hole("Ferien", "https://openholidaysapi.org/SchoolHolidays?countryIsoCode=DE&languageIsoCode=DE&validFrom=%s&validTo=%s" % (von, bis), KOPF, timeout=25)):
         n = next((q["text"] for q in x.get("name") or [] if q.get("language") == "DE"), "Ferien")
         for u in x.get("subdivisions") or []:
             b = str(u.get("code") or "")[:5]
@@ -229,7 +230,7 @@ def hole_ferien(netz, von, bis):
 def hole_bnb_liste(netz):
     """Neueste Datei je Gebiet: {"spain/islas-baleares/mallorca": (Datum, Adresse)}"""
     o = {}
-    for u, k, d in re.findall(r"(https?://data\.insideairbnb\.com/([^\"'<>\s]+?)/(\d{4}-\d\d-\d\d)/data/listings\.csv\.gz)", html.unescape(netz.hole("Inside Airbnb", "https://insideairbnb.com/get-the-data/", timeout=30).decode("utf-8", "replace"))):
+    for u, k, d in re.findall(r"(https?://data\.insideairbnb\.com/([^\"'<>\s]+?)/(\d{4}-\d\d-\d\d)/data/listings\.csv\.gz)", html.unescape(netz.hole("Inside Airbnb", "https://insideairbnb.com/get-the-data/", KOPF, timeout=30).decode("utf-8", "replace"))):
         k = urllib.parse.unquote(k).lower()
         if k not in o or d > o[k][0]: o[k] = (d, u)
     if len(o) < 40: raise ValueError("Liste von Inside Airbnb unvollstaendig (%d)" % len(o))
@@ -261,7 +262,7 @@ def hole_bnbs(netz, url, orte, kurs, hoechstens=170, sekunden=70):
     teile = urllib.parse.urlsplit(url); url = urllib.parse.urlunsplit((teile.scheme, teile.netloc, urllib.parse.quote(urllib.parse.unquote(teile.path)), "", ""))
     if netz.rest() < 5: raise TimeoutError("keine Zeit")
     ende, haufen, n, mit = time.monotonic() + min(sekunden, netz.rest()), {o[0]: {} for o in orte}, 0, 0; csv.field_size_limit(10 ** 7)
-    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "necrobull-reisen (privates Projekt)"}), timeout=30) as r, gzip.GzipFile(fileobj=r) as g:
+    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": KOPF["User-Agent"]}), timeout=30) as r, gzip.GzipFile(fileobj=r) as g:
         for z in csv.DictReader(io.TextIOWrapper(g, encoding="utf-8", errors="replace", newline="")):
             n += 1
             if n % 500 == 0 and time.monotonic() > ende: raise TimeoutError("zu gross")

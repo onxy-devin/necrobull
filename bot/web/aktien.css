@@ -32,6 +32,7 @@
 .regler input::-moz-range-thumb{width:var(--k);height:var(--k);border:0;border-radius:50%;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.45)}
 .regler input:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 4px rgba(255,197,49,.65)}.regler input:focus-visible::-moz-range-thumb{box-shadow:0 0 0 4px rgba(255,197,49,.65)}
 .regler span{position:relative;display:block;height:19px;margin-top:-4px;font-size:14.5px;line-height:19px;color:var(--leise)}.regler span i{position:absolute;font-style:normal;white-space:nowrap}.regler span i:nth-child(2){left:calc(var(--k)/2 + .5714*(100% - var(--k)));transform:translateX(-50%)}.regler span i:nth-child(3){right:0}
+@media (min-width:1000px) and (max-width:1380px){.regler span i:nth-child(2){visibility:hidden}}          /* schmale Spalte: die mittlere Zahl stiess an die rechte */
 .kasten{display:none}
 #auftrag .wahl{display:flex;flex-wrap:nowrap;margin:6px 0 0;padding:3px;background:rgba(120,140,220,.2)}
 #auftrag .wahl button{flex:1 1 auto;padding:8px 10px;white-space:nowrap}

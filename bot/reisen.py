@@ -111,8 +111,8 @@ def listen(S, O, netz, jetzt, bis):
     """Hotels je Ziel. Schluessel, die nicht passen, fallen durch den Umkreis von selbst heraus."""
     H = S.setdefault("h", {}); a = []
     for o in O["orte"]:
-        e = H.get(o["id"]) or {}
-        if not o["k"] or jetzt - e.get("t", 0) < (ALT_LISTE if e.get("l") else 6 * 3600): continue
+        e = H.get(o["id"]) or {}; k = ",".join(o["k"]); gleich = e.get("k", k if e.get("l") else "") == k
+        if not o["k"] or gleich and jetzt - e.get("t", 0) < (ALT_LISTE if e.get("l") else 6 * 3600): continue
         n = o.get("seiten", 2); a += [(o["id"], k, s, ab) for k in o["k"] for s, ab in [("popularity", i * 100) for i in range(n)] + [("best_value", 0)]]
     if not a: return
     a.sort(key=lambda q: bool((H.get(q[0]) or {}).get("l"))); neu, schloss = {}, threading.Lock(); orte = {o["id"]: o for o in O["orte"]}
@@ -134,7 +134,7 @@ def listen(S, O, netz, jetzt, bis):
             for h in l:
                 if h[4] >= 3 and h[5] >= 15 and Q.km(h[6], h[7], *o["p"]) <= o["km"]: d[h[0]] = h
         if len(teile) < soll[i] and (H.get(i) or {}).get("l"): continue                 # nicht alle Seiten da: alte Liste behalten, naechstes Mal wieder versuchen
-        l = sorted(d.values(), key=beliebt, reverse=True)[:JE_ORT + 40]; H[i] = {"t": jetzt if len(teile) == soll[i] else jetzt - ALT_LISTE + 3600, "l": l}
+        l = sorted(d.values(), key=beliebt, reverse=True)[:JE_ORT + 40]; H[i] = {"t": jetzt if len(teile) == soll[i] else jetzt - ALT_LISTE + 3600, "k": ",".join(o["k"]), "l": l}
         if len(l) < 5: print("Reisen: %s hat nur %d Hotels" % (i, len(l)))
     fertig = [i for i in neu if len(neu[i]) == soll[i]]
     if neu: print("Reisen: Hotellisten fuer %d Ziele geholt, noch offen %d" % (len(fertig), len(soll) - len(fertig)))
@@ -153,7 +153,8 @@ def hotels(S, O):
 
 
 def aufgaben(S, O, H, jetzt):
-    """Welche Preise fehlen am meisten? [(Rang, Ziel, Hotel, Monat oder 0)], Rang 0 bis 3 = fehlt noch, 5 = nur alt."""
+    """Welche Preise fehlen am meisten? [(Rang, Ziel, Hotel, Monat oder 0)], Rang 0 bis 4 = fehlt noch, 5 = nur alt.
+    Zuerst die sechs besten Hotels jedes Ziels, damit die Suche ueberall schnell etwas findet und es einen mittleren Preis gibt, dann die Saison am ersten Messhotel, dann die 14 besten, der Rest danach."""
     P, K, a = S.setdefault("p", {}), S.setdefault("k", {}), []
     for i, o in enumerate(O["orte"]):
         l = H[o["id"]]
@@ -162,11 +163,11 @@ def aufgaben(S, O, H, jetzt):
         for j, d in enumerate(k["h"]):
             for m in range(1, 13):
                 x = k["m"].get("%02d" % m, {}).get(str(d))
-                if x is None: a.append(((0 if j == 0 else 2, j, i, m), o["id"], d, m))
+                if x is None: a.append(((1 if j == 0 else 3, j, i, m), o["id"], d, m))
                 elif jetzt - x[1] > ALT_SAISON: a.append(((5, x[1], i, m), o["id"], d, m))
         for n, h in enumerate(l):
             x = P.get(str(h[0]))
-            if x is None: a.append(((1 if n < SPITZE else 3, n, i, 0), o["id"], h[0], 0))
+            if x is None: a.append(((0 if n < 6 else 2 if n < SPITZE else 4, n, i, 0), o["id"], h[0], 0))
             elif jetzt - x[2] > (ALT_PREIS if x[0] else ALT_PREIS / 3): a.append(((5, x[2], i, 0), o["id"], h[0], 0))
     return sorted(a)
 
@@ -190,7 +191,7 @@ def preise(S, O, netz, jetzt, bis):
             z[0] += 1; z[1] += p > 0
             if m: S["k"][i]["m"].setdefault("%02d" % m, {})[str(d)] = [p, jetzt]
             if not m or p and str(d) not in S["p"] and mm == messmonat(f[i], jetzt): S["p"][str(d)] = [p, mm, jetzt, len(l), l[0][0] if l else 0, l[-1][0] if l else 0]
-    with ThreadPoolExecutor(5) as ex: list(ex.map(eine, a))
+    with ThreadPoolExecutor(6 if offen > 500 else 4) as ex: list(ex.map(eine, a))
     # Preise von Hotels, die es in keiner Liste mehr gibt, nach einem Vierteljahr vergessen
     for d in [d for d, x in S["p"].items() if int(d) not in nr and jetzt - x[2] > ALT_KARTE]: del S["p"][d]
     print("Reisen: %d Preise geholt (%d mit Angebot, %d Fehler), %d fehlen noch" % (z[0], z[1], z[2], max(0, offen - z[0])))
@@ -214,35 +215,54 @@ def entfernungen(S, i, H, fest, osm=None):
 
 
 def karte(S, O, netz, jetzt, H, fest):
-    """OpenStreetMap: je Lauf ein Ziel. Wechselt den Server, wenn einer nicht antwortet."""
-    C, M = S.setdefault("osm", {}), S.get("m") or {}; best = None
+    """OpenStreetMap: je Lauf zwei Ziele, auf jedem der beiden Server eins. Klappt eins nicht, tauschen sie beim naechsten Mal."""
+    C, M = S.setdefault("osm", {}), S.get("m") or {}; l_ = []
     for n, o in enumerate(O["orte"]):
         i = o["id"]; e = C.get(i, {}); l = [str(h[0]) for h in H[i]] + ["b" + str(b[0]) for b in ((S.get("b") or {}).get("l") or {}).get(i, [])]
         if not l or o.get("binnen") or jetzt - e.get("v", 0) < 3 * 3600 or i in ("malediven",): continue
         grob = sum(1 for d in l if not (M.get(d) or [0] * 5)[4]) / len(l)
         if e.get("t") and jetzt - e["t"] < ALT_KARTE and (grob < .1 or jetzt - e["t"] < TAG): continue
-        q = (bool(e.get("t")), e.get("n", 0), n)
-        if best is None or q < best[0]: best = (q, o)
-    if not best: return
-    o = best[1]; i = o["id"]; e = C.setdefault(i, {}); e["v"] = jetzt; p = [(h[6], h[7]) for h in H[i]] + [(b[10], b[11]) for b in ((S.get("b") or {}).get("l") or {}).get(i, [])]
-    la, lo = sorted(x[0] for x in p), sorted(x[1] for x in p); k = [la[0] - .03, lo[0] - .04, la[-1] + .03, lo[-1] + .04]; nr = S["osmnr"] = S.get("osmnr", 0)
-    try: osm = Q.hole_osm(netz, k, nr)
-    except AQ.Pause: S["osmnr"] = nr + 1; return
-    except Exception as x: S["osmnr"] = nr + 1; e["n"] = e.get("n", 0) + 1; return fehler("Karte %s" % i, x)
-    n = entfernungen(S, i, H, fest, osm); C[i] = {"t": jetzt, "v": jetzt, "s": len(osm["sterne"]), "b": len(osm["strand"])}
-    print("Reisen: Karte %s: %d Unterkuenfte, %d Straende, %d Hotels mit Sternen" % (i, n, len(osm["strand"]), len(osm["sterne"])))
+        l_.append(((bool(e.get("t")), e.get("n", 0), n), i))
+    wahl = [i for _, i in sorted(l_)[:2]]; nr = S.get("osmnr", 0)
+    def eins(q):
+        n, i = q; p = [(h[6], h[7]) for h in H[i]] + [(b[10], b[11]) for b in ((S.get("b") or {}).get("l") or {}).get(i, [])]; la, lo = sorted(x[0] for x in p), sorted(x[1] for x in p)
+        try: return Q.hole_osm(netz, [la[0] - .03, lo[0] - .04, la[-1] + .03, lo[-1] + .04], nr + n)
+        except AQ.Pause: return None
+        except Exception as x: return x
+    with ThreadPoolExecutor(2) as ex: r = list(ex.map(eins, enumerate(wahl)))
+    if any(not isinstance(osm, dict) for osm in r): S["osmnr"] = (nr + 1) % 2
+    for i, osm in zip(wahl, r):
+        e = C.setdefault(i, {}); e["v"] = jetzt
+        if osm is None: continue
+        if not isinstance(osm, dict): e["n"] = e.get("n", 0) + 1; fehler("Karte %s" % i, osm); continue
+        n = entfernungen(S, i, H, fest, osm); C[i] = {"t": jetzt, "v": jetzt, "s": len(osm["sterne"]), "b": len(osm["strand"])}
+        print("Reisen: Karte %s: %d Unterkuenfte, %d Straende, %d Hotels mit Sternen" % (i, n, len(osm["strand"]), len(osm["sterne"])))
+
+
+def wetterpunkt(S, o, H):
+    """Fuer das Wetter ein echtes Hotel nahe am Strand, mitten unter den anderen. Die Mitte einer Insel liegt oft im Gebirge, dort ist es zehn Grad kaelter."""
+    l, M = H[o["id"]], S.get("m") or {}; nah = [h for h in l if (M.get(str(h[0])) or [None])[0] is not None and M[str(h[0])][0] <= 1000]
+    if o.get("binnen") or o.get("stadt") or len(nah) < 5: nah = l
+    nah = nah[:60]
+    if len(nah) < 5: return tuple(o["p"])
+    b = min(nah, key=lambda h: sorted(Q.km(h[6], h[7], x[6], x[7]) for x in nah)[len(nah) // 2]); return b[6], b[7]
 
 
 def wetter(S, O, netz, jetzt, H):
     """Wetter der letzten drei Jahre: je Lauf drei Ziele, das bleibt dann ein Jahr so stehen."""
     W = S.setdefault("w", {}); j = heute(jetzt).year; n = 0
     for o in O["orte"]:
-        i = o["id"]; e = W.get(i, {})
-        if (e.get("t") and e.get("meer") or e.get("t") and o.get("binnen")) and jetzt - e["t"] < 330 * TAG or jetzt - e.get("v", 0) < 4 * 3600: continue
-        e = W.setdefault(i, {}); e["v"] = jetzt; l = H[i][:40]; la, lo = (sorted(h[6] for h in l)[len(l) // 2], sorted(h[7] for h in l)[len(l) // 2]) if len(l) > 4 and o["km"] < 80 else o["p"]
+        i = o["id"]; e = W.get(i, {}); la, lo = wetterpunkt(S, o, H)
+        if e.get("t") and not e.get("o"):                                              # frueher zaehlte die Mitte des Ziels: weit weg vom neuen Punkt gilt das nicht mehr
+            l = H[i][:40]; a = (sorted(h[6] for h in l)[len(l) // 2], sorted(h[7] for h in l)[len(l) // 2]) if len(l) > 4 and o["km"] < 80 else o["p"]
+            if Q.km(*a, la, lo) <= 8: e["o"] = [round(a[0], 3), round(a[1], 3)]
+        falsch = bool(e.get("t")) and not e.get("o"); neu = not e.get("t") or falsch or jetzt - e["t"] >= 330 * TAG
+        if not neu and (e.get("meer") or o.get("binnen")) or jetzt - e.get("v", 0) < 4 * 3600 and not (falsch and not e.get("noch")): continue
+        e = W.setdefault(i, {}); e["v"] = jetzt
+        if falsch: e["noch"] = 1                                                        # einmal sofort neu messen, danach wie alle hoechstens alle vier Stunden
         try:
-            if not e.get("t"): e.update(zip(("tag", "nacht", "sonne", "regen"), Q.hole_wetter(netz, la, lo, [j - 3, j - 1])), t=jetzt, von=j - 3, bis=j - 1)
-            if not o.get("binnen") and not e.get("meer"): e["meer"] = Q.hole_meer(netz, *(o.get("see") or (la, lo)), j - 1)
+            if neu: e.update(zip(("tag", "nacht", "sonne", "regen"), Q.hole_wetter(netz, la, lo, [j - 3, j - 1])), t=jetzt, von=j - 3, bis=j - 1, o=[round(la, 3), round(lo, 3)])
+            if not o.get("binnen") and (neu or not e.get("meer")): e["meer"] = Q.hole_meer(netz, *(o.get("see") or (la, lo)), j - 1)
         except AQ.Pause: return
         except Exception as x: fehler("Wetter %s" % i, x)
         n += 1

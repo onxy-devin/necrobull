@@ -144,6 +144,53 @@ def test_ganzer_lauf():
         finally: R.CACHE = alt
 
 
+def test_reihenfolge_und_schluessel():
+    aus = io.StringIO(); S = {}
+    with contextlib.redirect_stdout(aus): R.listen(S, O, Netz(nachgestellt()), JETZT, time.monotonic() + 20)
+    H = R.hotels(S, O); a = R.aufgaben(S, O, H, JETZT); erste = a[:18]                                                                                # zuerst je Ziel die sechs besten Hotels, dann erst die Saison
+    assert {q[1] for q in erste} == {"side", "kreta", "hurghada"} and all(q[0][0] == 0 and q[3] == 0 for q in erste) and a[18][0][0] == 1 and a[18][3] == 1 and [q[0][0] for q in a] == sorted(q[0][0] for q in a) and max(q[0][0] for q in a) == 4
+    n = Netz(nachgestellt()); R.listen(S, O, n, JETZT + 600, time.monotonic() + 20); assert not n.rufe                                                # frische Listen und leere Ziele werden nicht gleich noch einmal geholt
+    S["h"]["side"]["k"] = "g1"; del S["h"]["kreta"]["k"]; S["h"]["sal"] = {"t": JETZT, "l": []}
+    with contextlib.redirect_stdout(aus): R.listen(S, O, n, JETZT + 600, time.monotonic() + 20)
+    k = {re.search(r"location_key=(g\d+)", r[1])[1] for r in n.rufe}; assert k == set(ORT["side"]["k"] + ORT["sal"]["k"]), k                          # neuer Schluessel: sofort neu holen. Alte Eintraege ohne Schluessel gelten als passend
+    assert all(o["k"] for o in O["orte"]) and all(r[2] is Q.KOPF for r in n.rufe) and "github.io" in Q.KOPF["User-Agent"]
+
+
+def test_wetterpunkt():
+    """Das Wetter kommt vom Strand, nicht aus dem Gebirge in der Mitte der Insel. Alte Werte von dort werden einmal neu geholt."""
+    k = ORT["kreta"]; h = lambda d, la, lo: [d, 1, "Hotel %d" % d, "", 4.5, 500, la, lo, "", 0, 0]
+    H = {o["id"]: [] for o in O["orte"]}; H["kreta"] = [h(n, 35.33 + n * .001, 25.35 + n * .004) for n in range(12)] + [h(50 + n, 35.21, 24.9) for n in range(9)]; S = {"m": {str(q[0]): [200 if q[0] < 50 else 14000, None, 0, "", 0] for q in H["kreta"]}}
+    p = R.wetterpunkt(S, k, H); assert 35.33 <= p[0] <= 35.35 and 25.35 <= p[1] <= 25.4 and any(p == (q[6], q[7]) for q in H["kreta"]); assert R.wetterpunkt(S, ORT["side"], H) == tuple(ORT["side"]["p"])
+    rufe = []; hw, hm = Q.hole_wetter, Q.hole_meer
+    try:
+        Q.hole_wetter = lambda netz, la, lo, j: rufe.append(("w", round(la, 2), round(lo, 2))) or [[25] * 12, [18] * 12, [9] * 12, [2] * 12]; Q.hole_meer = lambda netz, la, lo, j: rufe.append(("m", round(la, 2), round(lo, 2))) or [22] * 12
+        nur = {"orte": [k]}; S["w"] = {"kreta": {"t": JETZT - 9000, "v": JETZT - 300, "tag": [8] * 12, "meer": [17] * 12}}
+        R.wetter(S, nur, None, JETZT, H); assert [r[0] for r in rufe] == ["w", "m"] and rufe[0][1:] == (round(p[0], 2), round(p[1], 2)) and S["w"]["kreta"]["tag"] == [25] * 12 and S["w"]["kreta"]["o"]
+        R.wetter(S, nur, None, JETZT + 300, H); assert len(rufe) == 2                                                                                 # danach bleibt es ein Jahr so
+        S["w"]["kreta"] = {"t": JETZT - 9000, "v": JETZT - 300, "tag": [8] * 12, "meer": [17] * 12}; Q.hole_wetter = lambda *a: 1 / 0; aus = io.StringIO()
+        with contextlib.redirect_stdout(aus): R.wetter(S, nur, None, JETZT, H); R.wetter(S, nur, None, JETZT + 300, H)
+        assert aus.getvalue().count("ging nicht") == 1 and S["w"]["kreta"]["tag"] == [8] * 12                                                          # klappt es nicht, bleibt der alte Wert, und erst nach vier Stunden kommt der naechste Versuch
+        with contextlib.redirect_stdout(aus): R.wetter(S, nur, None, JETZT + 5 * 3600, H)
+        assert aus.getvalue().count("ging nicht") == 2
+    finally: Q.hole_wetter, Q.hole_meer = hw, hm
+
+
+def test_karte():
+    aus = io.StringIO(); S = {}
+    with contextlib.redirect_stdout(aus): R.listen(S, O, Netz(nachgestellt()), JETZT, time.monotonic() + 20)
+    H = R.hotels(S, O); fest = Q.kueste_fest(R.FEST / "kueste.json.gz")
+    for i in H: R.entfernungen(S, i, H, fest)
+    osm = {"elements": [{"type": "node", "lat": H[i][0][6], "lon": H[i][0][7], "tags": {"tourism": "hotel", "stars": "5", "name": H[i][0][2]}} for i in ("side", "hurghada", "kreta")]}
+    n = Netz({"overpass-api.de": osm, "overpass.private.coffee": osm})
+    with contextlib.redirect_stdout(aus): R.karte(S, O, n, JETZT, H, fest)
+    assert len(n.rufe) == 2 and len({r[0] for r in n.rufe}) == 2 and all(r[2] is Q.KOPF for r in n.rufe) and sum(1 for v in S["osm"].values() if v.get("t")) == 2 and 5 in S["s"].values(), (n.rufe, S["osm"])
+    S["osm"], S["s"] = {}, {}; n = Netz({"overpass.private.coffee": osm})                                                                             # ein Server faellt aus: ein Ziel klappt, das andere kommt spaeter dran
+    with contextlib.redirect_stdout(aus): R.karte(S, O, n, JETZT, H, fest)
+    assert sorted(bool(v.get("t")) for v in S["osm"].values()) == [False, True] and S["osmnr"] == 1 and "ging nicht" in aus.getvalue()
+    with contextlib.redirect_stdout(aus): R.karte(S, O, n, JETZT + 300, H, fest)
+    assert sum(1 for v in S["osm"].values() if v.get("t")) == 2
+
+
 def test_ki():
     E = {"D": {"ts": JETZT, "orte": [{"id": "a", "l": "TR", "nb": 3}, {"id": "b", "l": "GR", "nb": 0}], "ab": {"FRA": 1}, "stand": {"hotels": 9604, "bnb": 4080, "sterne": 2954}, "flug": [], "wj": [2022, 2025]}}; k = KR.wissen(E)
     assert "9.604" in k["lage"] and "2 in 2 Ländern" in k["lage"] and "geschätzt" in k["lage"] and "26.12.2026" in k["lage"] and len(k["lage"]) < 7000 and len(k["anweisung"]) < 6000 and "%s" not in k["anweisung"]
