@@ -5,3 +5,13 @@ haus.js, app.js, seite.html, seite.css gehoeren zu diesem Projekt.
 firma.js, aktien.js, aktien.html, aktien.css gehoeren ebenfalls zu diesem Projekt.
 bot/aktien/firmen.json   Firmennamen, Branchen, ISIN aus der FinanceDatabase von Jeroen Bouma (MIT-Lizenz), https://github.com/JerBouma/FinanceDatabase
 bot/aktien/start.bin.gz  Tagesschlusskurse bis 16.12.2026 aus den oeffentlichen Nasdaq-Listen, gesammelt in https://github.com/rreichel3/US-Stock-Symbols
+reisen_kern.js, reisen_ki.js, reisen.js, reisen.html, reisen.css, terminal.js gehoeren ebenfalls zu diesem Projekt.
+bot/reisen/kueste.json.gz  Kuestenlinien (Auszug, vereinfacht) aus @geo-maps/earth-coastlines-10m, Grundlage OpenStreetMap, Lizenz ODbL, https://github.com/simonepri/geo-maps
+
+Daten der Reise-Seite (stehen auch auf der Seite unter "Ueber die Seite"):
+Hotels, Bewertungen und Hotelpreise   Xotelo, auf Grundlage von Tripadvisor, https://xotelo.com
+Airbnbs                               Inside Airbnb, CC BY 4.0, https://insideairbnb.com
+Straende, Kueste, Sterne              OpenStreetMap-Mitwirkende, ODbL, https://www.openstreetmap.org/copyright
+Wetter und Meer                       Open-Meteo, CC BY 4.0, https://open-meteo.com
+Reisehinweise                         Auswaertiges Amt, https://www.auswaertiges-amt.de/opendata
+Schulferien                           OpenHolidays API, https://www.openholidaysapi.org

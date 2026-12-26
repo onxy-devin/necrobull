@@ -361,3 +361,7 @@ a.rang:hover .t b{text-decoration:underline;text-underline-offset:4px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 @media (min-width:1000px) and (max-width:1130px){.offen #wechsel a{min-width:74px;padding:0 11px}}
 @media print{#haus,#kopf,#wechsel,.aufzug{display:none}body{overflow:visible}#tafel{position:static;transform:none}}
+/* drei Punkte im Umschalter: auf dem Handy und dem iPad hochkant stehen sie links neben dem Lichtpunkt, damit rechts Platz fuer die KI bleibt */
+@media (max-width:860px){#kopf #stand{font-size:0}#wechsel{left:calc(var(--rand) + 19px);transform:none}}
+@media (max-width:460px){#wechsel a{padding:0 10px;font-size:14.5px}}
+@media (max-width:349px){#wechsel{left:calc(var(--rand) + 14px)}#wechsel a{padding:0 7px;font-size:13.5px}}

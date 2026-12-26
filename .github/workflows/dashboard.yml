@@ -54,12 +54,19 @@ jobs:
           cp "$A/Strategie-Dashboard.html" public/index.html
           cp "$A/Strategie-Daten.json" public/daten.json
           if [ -f "$A/Strategie-KI.json" ]; then cp "$A/Strategie-KI.json" public/ki.json; fi      # Wissen fuer den Knopf "KI fragen"
-      - name: Aktien-Zentrale rechnen (geht hier etwas schief, kommt die Bitcoin-Seite trotzdem online)
+      # Beide warten fast nur auf Antworten aus dem Internet, darum laufen sie gleichzeitig. Das Protokoll der Reisen kommt danach am Stueck.
+      - name: Aktien und Reisen rechnen (geht hier etwas schief, kommt die Bitcoin-Seite trotzdem online)
         continue-on-error: true
         timeout-minutes: 5
         env:
           SEC_KONTAKT: ${{ secrets.SEC_KONTAKT }}      # Mail-Adresse fuer die US-Boersenaufsicht, steht nur im Geheimnis und geht nur dorthin
-        run: python bot/aktien.py public
+          TRAVELPAYOUTS_TOKEN: ${{ secrets.TRAVELPAYOUTS_TOKEN }}      # freiwillig, fuer echte Flugpreise. Ohne geht alles, die Flugpreise sind dann geschaetzt
+        run: |
+          env -u SEC_KONTAKT python bot/reisen.py public > reisen.log 2>&1 &
+          r=$!; a=0
+          env -u TRAVELPAYOUTS_TOKEN python bot/aktien.py public || a=$?
+          wait "$r" || echo "Reisen: mit Fehler beendet"
+          cat reisen.log; exit "$a"
       - name: Zwischenspeicher sichern
         uses: actions/cache/save@v4
         with:

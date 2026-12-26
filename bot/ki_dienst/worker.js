@@ -1,16 +1,18 @@
 // NecroBull KI-Auskunft: kleiner Dienst zwischen der Website und der KI von Cloudflare (Workers AI).
 // Er braucht keinen Schluessel. Was die KI wissen und wie sie antworten soll, holt er sich frisch von der Website (ki.json fuer Bitcoin,
-// ki_aktien.json fuer Aktien, dazu aktien/<Kuerzel>.json je Aktie). Darum muss hier fast nie etwas geaendert werden.
+// ki_aktien.json fuer Aktien, dazu aktien/<Kuerzel>.json je Aktie, ki_reisen.json fuer Reisen). Darum muss hier fast nie etwas geaendert werden.
 //
 // POST {frage, verlauf, ...}                 Gespraech, die Antwort kommt als Datenstrom
 // POST {seite:"aktien", auftrag:"tief", ..}  gruendliche Pruefung einer Aktie in mehreren Schritten (Zahlen, Meldungen, Chancen, Risiken, Leitung)
 // GET  /pruefung?s=<Kuerzel>&k=<Klasse>      fertige Pruefung aus dem Speicher
 // GET  /pruefungen                           Kurzliste aller fertigen Pruefungen
+// GET  /hotelpreise?h=g1-d2,..&von=&bis=&p=&z=  Reisen: Preise der Buchungsseiten fuer genau diese Tage (offene Schnittstelle von Xotelo)
+// GET  /hoteltage?h=g1-d2&bis=               Reisen: billige, normale und teure Tage eines Hotels
 // Nachts (cron) prueft der Dienst die vordersten Aktien aus ki_plan.json, solange das kostenlose Tageskontingent reicht.
 // Gespeichert werden nur diese Pruefungen (oeffentliche Zahlen zu Aktien), nichts ueber Besucher.
 const SEITE = "https://onxy-devin.github.io", ORDNER = SEITE + "/necrobull/";
-const WISSEN = { btc: "ki.json", aktien: "ki_aktien.json" };
-const MAX_FRAGE = 400, MAX_VERLAUF = 6, MAX_TEXT = 900, MAX_KOERPER = 12000, MAX_AKTIEN = 3, KUERZEL = /^[A-Z0-9][A-Z0-9.-]{0,17}$/;
+const WISSEN = { btc: "ki.json", aktien: "ki_aktien.json", reisen: "ki_reisen.json" };
+const MAX_FRAGE = 400, MAX_VERLAUF = 6, MAX_TEXT = 900, MAX_KOERPER = 18000, MAX_ANGEBOTE = 5600, MAX_AKTIEN = 3, KUERZEL = /^[A-Z0-9][A-Z0-9.-]{0,17}$/;
 
 const kopf = (mehr) => ({
   "Access-Control-Allow-Origin": SEITE, "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type",
@@ -56,6 +58,14 @@ function geradeAktien(k, anfrage, a) {
   return z.join("\n");
 }
 
+// Fuer die Reise-Seite. Suche und Rechnung macht die Seite im Browser des Besuchers, weil die Liste der Hotels zu gross fuer die KI ist. Hier kommt das Ergebnis an.
+function geradeReisen(k, anfrage, b) {
+  const z = [b ? "Das hat die Seite für diese Frage herausgesucht und gerechnet:\n" + b : "# ANGEBOTE\nZu dieser Frage hat die Seite nichts herausgesucht.", "# Gerade jetzt", uhrzeit()];
+  const l = text(anfrage.lage, 900), schalter = text(anfrage.ort, 60).split("/")[0]; if (l) z.push("Aus dem Browser des Besuchers: " + l);
+  if (schalter && Object.hasOwn(k.orte || {}, schalter)) z.push("Der Besucher ist gerade " + k.orte[schalter] + ".");
+  return z.join("\n");
+}
+
 export default {
   async fetch(req, env, ctx) {
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: kopf() });
@@ -69,7 +79,7 @@ export default {
       if (roh.length > MAX_KOERPER) return json(413, { fehler: "zulang" });
       anfrage = JSON.parse(roh);
     } catch { return json(400, { fehler: "anfrage" }); }
-    const seite = anfrage && anfrage.seite === "aktien" ? "aktien" : "btc", auftrag = seite === "aktien" ? text(anfrage.auftrag, 20) : "", frage = text(anfrage && anfrage.frage, MAX_FRAGE);
+    const seite = anfrage && ["aktien", "reisen"].includes(anfrage.seite) ? anfrage.seite : "btc", auftrag = seite === "aktien" ? text(anfrage.auftrag, 20) : "", frage = text(anfrage && anfrage.frage, MAX_FRAGE);
     if (!frage && !auftrag) return json(400, { fehler: "anfrage" });
 
     // Bremse: je Besucher 8 Fragen pro Minute, alle zusammen 40. So kann niemand das Tageskontingent im Alleingang leeren.
@@ -91,9 +101,10 @@ export default {
       const f = alt[i], b = alt[i + 1]; if (!f || !b || f.r !== "f" || b.r !== "a") continue;
       const ft = text(f.t, MAX_FRAGE), at = text(b.t, MAX_TEXT); if (ft && at) verlauf.push({ role: "user", content: ft }, { role: "assistant", content: at });
     }
-    const messages = [{ role: "system", content: k.anweisung + "\n\nDATEN:\n" + k.lage + "\n\n" + (seite === "aktien" ? geradeAktien(k, anfrage, a) : gerade(k, anfrage)) }, ...verlauf, { role: "user", content: frage }];
+    const b = seite === "reisen" ? text(anfrage.angebote, MAX_ANGEBOTE) : "";
+    const messages = [{ role: "system", content: k.anweisung + "\n\nDATEN:\n" + k.lage + "\n\n" + (seite === "reisen" ? geradeReisen(k, anfrage, b) : seite === "aktien" ? geradeAktien(k, anfrage, a) : gerade(k, anfrage)) }, ...verlauf, { role: "user", content: frage }];
     const denkt = k.modelle[0] && k.modelle[0].opt && k.modelle[0].opt.chat_template_kwargs && k.modelle[0].opt.chat_template_kwargs.enable_thinking;
-    if (denkt && !(Number(anfrage.versuch) > 1)) return gruendlich(env, ctx, k.modelle, messages, a.length ? messages.map((m) => m.content).join("\n") : "");
+    if (denkt && !(Number(anfrage.versuch) > 1)) return gruendlich(env, ctx, k.modelle, messages, a.length || /# (ANGEBOTE|RECHNUNG)/.test(b) ? messages.map((m) => m.content).join("\n") : "", seite === "reisen" ? rechnung(b) : "Dazu habe ich gerade keine sicheren Zahlen. Schau dir die Aktie in Abteilung 3 an, dort steht alles, was die Seite weiß.\n[analyse]", seite === "reisen");
     return antworte(env, k.modelle, anfrage.versuch, messages);
   },
 
@@ -119,15 +130,18 @@ async function antworte(env, liste, versuch, messages) {
   return json(503, { fehler: "ki" });
 }
 
-// Erst nachdenken, dann antworten: Die KI bekommt Zeit, und bei Fragen zu einer Aktie wird jede Zahl der Antwort mit den Daten verglichen.
+// Reise-Seite: Die Seite hat die Frage schon selbst beantwortet, nur trockener. Schreibt die KI zweimal falsche Zahlen, kommt diese Antwort.
+const rechnung = (b) => { const t = (b.split("# RECHNUNG DER SEITE ZU DIESER FRAGE\n")[1] || "").split("\n\n# ")[0].trim(); return t ? t + "\n[" + (/# ANGEBOTE/.test(b) ? "hotels" : "ziele") + "]" : "Dazu habe ich gerade keine sicheren Zahlen. Frag mich noch einmal anders, oder schau an Schalter 3 bei den Zielen nach.\n[ziele]"; };
+
+// Erst nachdenken, dann antworten: Die KI bekommt Zeit, und bei Fragen zu einer Aktie oder einem Hotel wird jede Zahl der Antwort mit den Daten verglichen.
 // Der Besucher sieht solange, dass sie nachdenkt (alle paar Sekunden kommt ein Lebenszeichen).
-function gruendlich(env, ctx, modelle, messages, daten) {
+function gruendlich(env, ctx, modelle, messages, daten, notfall, streng) {      // streng: bleibt nach dem Streichen nur ein Rest, nimmt sie lieber gleich die Antwort der Seite
   return strom(ctx, async (sende) => {
     let r = await frageModell(env, modelle, messages, (t) => t.replace(/\[[a-z]+\]/g, "").trim().length > 1);
     const falsch = daten ? fremdeZahlen(r.t, daten) : [];
     if (falsch.length) {
       const n = await frageModell(env, modelle.slice(1), [...messages, { role: "assistant", content: r.t }, { role: "user", content: "In deiner Antwort stehen Zahlen, die nicht in den DATEN vorkommen: " + falsch.join(", ") + ". Schreib die Antwort noch einmal ohne sie, ohne die Korrektur zu erwähnen." }], (t) => t.length > 20).catch((e) => { if (e.message === "limit") throw e; return null; });
-      if (n) r = n; const f = fremdeZahlen(r.t, daten), ende = (r.t.match(/\[[a-z]+\]\s*$/) || [""])[0], rest = r.t.replace(/\[[a-z]+\]\s*$/, "").split("\n").map((z) => ohneFremde(z, f).trim()).filter(Boolean).join("\n"); r.t = rest.length > 20 ? rest + "\n" + ende : "Dazu habe ich gerade keine sicheren Zahlen. Schau dir die Aktie in Abteilung 3 an, dort steht alles, was die Seite weiß.\n[analyse]";
+      if (n) r = n; const f = fremdeZahlen(r.t, daten), ende = (r.t.match(/\[[a-z]+\]\s*$/) || [""])[0], rest = r.t.replace(/\[[a-z]+\]\s*$/, "").split("\n").map((z) => ohneFremde(z, f).trim()).filter(Boolean).join("\n"); r.t = rest.length > 20 && !(streng && f.length && rest.length < r.t.length * .6) ? rest + "\n" + ende : notfall;
     }
     sende({ response: r.t });
   });
@@ -159,7 +173,40 @@ async function lies(req, env) {
     if (!KUERZEL.test(s) || !/^[a-z]{1,10}$/.test(w)) return json(400, { fehler: "anfrage" });
     const p = await gemerkt(env, "p:" + s + ":" + w); return json(200, p || { leer: 1 });
   }
-  return json(200, { dienst: "necrobull-ki", ok: true, fassung: 3, kann: [...Object.keys(WISSEN), "tief"], speicher: !!speicher(env) });
+  if (u.pathname === "/hotelpreise" || u.pathname === "/hoteltage") return hotels(req, env, u);
+  return json(200, { dienst: "necrobull-ki", ok: true, fassung: 4, kann: [...Object.keys(WISSEN), "tief", "preise"], speicher: !!speicher(env) });
+}
+
+// ---------------------------------------------------------------- Reisen: Hotelpreise. Die Schnittstelle von Xotelo ist offen, erlaubt aber keine Abfrage direkt aus dem Browser, darum geht sie hier durch.
+const XOTELO = "https://data.xotelo.com/api/", HOTEL = /^g\d{3,9}-d\d{3,9}$/, DATUM = /^20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+async function xotelo(was) {
+  const r = await fetch(XOTELO + was, { cf: { cacheTtl: 1200, cacheEverything: true }, signal: AbortSignal.timeout(14000) });
+  if (!r.ok) throw new Error("Xotelo " + r.status);
+  const j = await r.json(); if (!j || j.error || !j.result) throw new Error("Xotelo leer"); return j.result;
+}
+// [[Preis je Nacht und Zimmer in Euro, Buchungsseite], ...], billigster zuerst. Leer heisst: fuer diese Tage bietet niemand etwas an. Gerechnet wird wie in reisen_quellen.py.
+function raten(l) {
+  const o = new Map();
+  for (const r of Array.isArray(l) ? l : []) {
+    const p = Number(r && r.rate) + (Number(r && r.tax) || 0), n = text(String((r && r.name) || ""), 40).replace(/\.com$/, "").replace(/^Official Site$/, "Hotel direkt").slice(0, 24);
+    if (p >= 8 && p <= 9000 && n && !(o.get(n) <= p)) o.set(n, p);
+  }
+  return [...o].sort((x, y) => x[1] - y[1]).map(([n, p]) => [Math.round(p), n]);
+}
+async function hotels(req, env, u) {
+  if (req.headers.get("Origin") !== SEITE) return json(403, { fehler: "herkunft" });
+  const q = (n) => u.searchParams.get(n) || "", h = [...new Set(q("h").split(","))].slice(0, 6), bis = q("bis"), heut = heute(), tage = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
+  if (!h.length || !h.every((x) => HOTEL.test(x)) || !DATUM.test(bis) || tage(heut, bis) < 0 || tage(heut, bis) > 400) return json(400, { fehler: "anfrage" });
+  const von = q("von"), p = Math.floor(Number(q("p"))) || 2, zi = Math.min(8, Math.max(1, Math.floor(Number(q("z"))) || 1)), preise = u.pathname === "/hotelpreise";
+  if (preise && (!DATUM.test(von) || tage(heut, von) < 0 || tage(von, bis) < 1 || tage(von, bis) > 30)) return json(400, { fehler: "anfrage" });
+  if (env.BREMSE_PREISE && !(await env.BREMSE_PREISE.limit({ key: req.headers.get("CF-Connecting-IP") || "unbekannt" })).success) return json(429, { fehler: "bremse" });
+  if (!preise) {
+    try { const r = await xotelo("heatmap?hotel_key=" + h[0] + "&chk_out=" + bis), m = r.heatmap || {}, l = (x) => (Array.isArray(x) ? x : []).filter((d) => DATUM.test(d)).slice(0, 400); return json(200, { b: l(m.cheap_price_days), n: l(m.average_price_days), t: l(m.high_price_days) }); }
+    catch (e) { return json(502, { fehler: "daten" }); }
+  }
+  const pers = Math.min(16, Math.max(zi, p)), l = {};                            // "adults" sind alle Reisenden zusammen, der Preis gilt je Zimmer (nachgemessen am 26.12.2026)
+  await Promise.all(h.map(async (x) => { try { l[x] = raten((await xotelo("rates?hotel_key=" + x + "&chk_in=" + von + "&chk_out=" + bis + "&adults=" + pers + "&rooms=" + zi + "&currency=EUR")).rates); } catch (e) { l[x] = null; console.log("Preis:", x, String(e.message || e).slice(0, 80)); } }));
+  return json(200, { l, t: sek() });
 }
 
 // ---------------------------------------------------------------- Gruendliche Pruefung
@@ -185,7 +232,8 @@ async function frageModell(env, modelle, messages, gut) {
 
 // Zahlen im Text muessen woertlich in den Daten stehen. Kleine Zahlen (Aufzaehlungen, "2 Jahre") und Uebliches wie "200 Tage" sind frei.
 const FREI = /^(\d|1[0-2]|50|100|200)$/, zahlen = (t) => t.match(/\d+(?:[.,]\d+)*/g) || [];
-function fremdeZahlen(t, daten) { const da = new Set(zahlen(daten)); return [...new Set(zahlen(t).filter((z) => !da.has(z) && !FREI.test(z)))]; }
+const glatt = (z) => (/^\d{1,3}(\.\d{3})+$/.test(z) ? z.replaceAll(".", "") : z);          // "1.249" und "1249" sind dieselbe Zahl
+function fremdeZahlen(t, daten) { const da = new Set(zahlen(daten).flatMap((z) => [z, glatt(z)])); return [...new Set(zahlen(t).filter((z) => !da.has(z) && !da.has(glatt(z)) && !FREI.test(z)))]; }
 const RAT = /(solltest|musst|kannst) du[^.]{0,60}(kaufen|verkaufen|einsteigen|aussteigen)|jetzt (kaufen|einsteigen|zugreifen)|kaufempfehlung|klarer kauf|kursziel|garantiert|wird (sicher|bestimmt|garantiert) (steigen|fallen)/i;
 function ohneFremde(t, fremd) { return !fremd.length ? t : t.split(/(?<=[.!?])\s+/).filter((s) => !fremd.some((z) => zahlen(s).includes(z)) && !RAT.test(s)).join(" "); }
 

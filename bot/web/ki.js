@@ -70,7 +70,7 @@
     var s = sauber(a.t || ""), f = G[i - 1] ? G[i - 1].t : "", l = G[i - 1] && G[i - 1].l || [], letzte = i === G.length - 1;
     if (a.x) return (s.t ? html(s.t) : "") + '<p class="kifehler">' + (FEHLER[a.x] || FEHLER.ki)() + "</p>" + (letzte && a.x !== "limit" ? '<button type="button" class="mehrzeigen" data-nochmal="1">Noch einmal fragen</button>' : "") + stock(rate(f) || K.erst || "trades", "Solange hier selbst nachsehen");
     if (!s.t) return '<p class="kiwarte">' + LAEUFER + "<span>" + wartetext(a) + "</span></p>";
-    var e = s.e === "keins" ? "" : s.e || rate(f + " " + s.t); return html(s.t, l) + (a.selbst ? '<p class="kinote">' + notiz(a.selbst, G.slice(0, i).some(function (x) { return x.selbst; })) + "</p>" : "") + (a.an ? "" : (l.length && (e === "analyse" || !e) ? ansehen(l) : stock(e)) + (letzte && a.selbst && a.selbst !== "limit" ? '<button type="button" class="mehrzeigen" data-nochmal="1">Noch einmal die KI fragen</button>' : "") + (letzte ? nachfragen(l) : ""));
+    var e = s.e === "keins" ? "" : s.e || rate(f + " " + s.t); return html(s.t, l) + (a.selbst ? '<p class="kinote">' + notiz(a.selbst, G.slice(0, i).some(function (x) { return x.selbst; })) + "</p>" : "") + (a.an ? "" : (K.karten ? K.karten(l, f) + (l.length ? "" : stock(e)) : l.length && (e === "analyse" || !e) ? ansehen(l) : stock(e)) + (letzte && a.selbst && a.selbst !== "limit" ? '<button type="button" class="mehrzeigen" data-nochmal="1">Noch einmal die KI fragen</button>' : "") + (letzte ? nachfragen(l) : ""));
   }
   function male() {
     neu.hidden = !G.length; fenster.classList.toggle("leer", !G.length);
@@ -102,11 +102,15 @@
   }
   function mische(a, b) { for (var k in b) a[k] = b[k]; return a; }
   function zusatz(f) { try { return K.mit ? K.mit(f, G.slice(0, -2)) : {}; } catch (e) { if (window.console) console.error(e); return {}; } }
-  function hole(f, a, verlauf, versuch) {
+  function hole(f, a, verlauf, versuch) {                                                  // K.vorab: die Seite sucht und rechnet erst selbst, die KI bekommt das Ergebnis dazu
+    if (!K.vorab || versuch) return holeKi(f, a, verlauf, versuch); laeuft = { ab: null, a: a }; sende(); return K.vorab(f).catch(function () { }).then(function () { if (!a.weg) return holeKi(f, a, verlauf, 0); });
+  }
+  function holeKi(f, a, verlauf, versuch) {
+    if (K.immer && !kann) { var nur = zusatz(f), vf = G[G.length - 2]; if (vf && vf.r === "f") { vf.l = nur.aktien || []; vf.b = NB.Z.b || ""; } laeuft = { ab: null, a: a }; return ohneKi(f, a, nur.aktien || [], "ki"); }          // der Dienst kennt diese Seite noch nicht: Die Seite antwortet selbst
     var ab = window.AbortController ? new AbortController() : null, uhr = 0, wecker = function () { clearTimeout(uhr); uhr = setTimeout(function () { if (ab) ab.abort(); }, WARTEN); }, L = NB.live, jetzt = Date.now() / 1000, mit = zusatz(f), fr = G[G.length - 2]; if (fr && fr.r === "f") { fr.l = mit.aktien || []; fr.b = NB.Z.b || ""; } laeuft = { ab: ab, a: a }; a.t = ""; wecker(); sende();
     return fetch(NB.D().ki, { method: "POST", headers: { "Content-Type": "application/json" }, signal: ab ? ab.signal : undefined, body: JSON.stringify(mische({ frage: f, verlauf: verlauf, ort: ort(), versuch: versuch, kurs: L.px && jetzt - L.t < 120 ? Math.round(L.px) : undefined }, mit)) })
       .then(function (r) { if (!r.ok) return r.json().catch(function () { return {}; }).then(function (j) { throw { code: FEHLER[j.fehler] ? j.fehler : "ki" }; }); return lies(r, function (t) { if (a.weg) return; wecker(); a.t += t; maleLetzte(); }, wecker); })
-      .then(function () { clearTimeout(uhr); if (a.weg) return; if (!sauber(a.t).t) { if (versuch < 3) return hole(f, a, verlauf, versuch + 1); throw { code: "ki" }; } fertig(a); }, function (e) { clearTimeout(uhr); if (a.weg) return; return ohneKi(f, a, mit.aktien || [], e && e.code || (e && e.name === "AbortError" ? "ki" : "netz")); })
+      .then(function () { clearTimeout(uhr); if (a.weg) return; if (!sauber(a.t).t) { if (versuch < 3) return holeKi(f, a, verlauf, versuch + 1); throw { code: "ki" }; } fertig(a); }, function (e) { clearTimeout(uhr); if (a.weg) return; return ohneKi(f, a, mit.aktien || [], e && e.code || (e && e.name === "AbortError" ? "ki" : "netz")); })
       .catch(function (e) { if (!a.weg) return ohneKi(f, a, mit.aktien || [], e && e.code || "ki"); });
   }
   // Die KI kann gerade nicht (Tageskontingent leer, kein Netz): Haeufige Fragen beantwortet die Seite selbst, mit den gleichen geprueften Zahlen.
@@ -163,13 +167,13 @@
   }
   function sperre() { var zu = offen && !breit(); ["#kopf", "#tafel", "#start"].forEach(function (s) { var el = $(s); if (zu) el.setAttribute("inert", ""); else if (s !== "#start" || !NB.Z.e) el.removeAttribute("inert"); }); fenster.setAttribute("aria-modal", zu ? "true" : "false"); }
   function auf() {
-    if (!NB.D().ki || K.braucht && !kann) return; if (/^(file|app):$/.test(location.protocol)) { window.open(SEITE, "_blank", "noopener"); return; }
+    if (!NB.D().ki || K.braucht && !kann && !K.immer) return; if (/^(file|app):$/.test(location.protocol)) { window.open(SEITE, "_blank", "noopener"); return; }
     if (offen) { feld.focus(); return; } offen = true; if (!laeuft) male(); fenster.hidden = false; document.body.classList.add("kiauf"); knopf.setAttribute("aria-expanded", "true"); masse(); sperre(); hoch(); if (G.length) nachOben(); if (finger) $("#kititel").focus({ preventScroll: true }); else feld.focus({ preventScroll: true }); merke();
   }
   function zu(ohneFokus) { if (!offen) return; offen = false; fenster.hidden = true; document.body.classList.remove("kiauf"); knopf.setAttribute("aria-expanded", "false"); masse(); sperre(); merke(); if (!ohneFokus) knopf.focus({ preventScroll: true }); }
-  // Die Aktien-Seite braucht die neue Fassung des Dienstes. Kann er noch keine Aktien, bleibt der Knopf weg, statt Falsches zu antworten.
+  // Die Aktien-Seite braucht die neue Fassung des Dienstes. Kann er noch keine Aktien, bleibt der Knopf weg, statt Falsches zu antworten. Die Reise-Seite (K.immer) antwortet dann selbst.
   var kann = null, spaeter = false; function faehig() { if (!K.braucht || kann !== null || !NB.D().ki) return; kann = false; fetch(NB.D().ki).then(function (r) { return r.json(); }).then(function (j) { kann = !!(j && j.kann && j.kann.indexOf(K.braucht) >= 0); tiefKann = !!(j && j.kann && j.kann.indexOf("tief") >= 0); ladeListe(); pruefe(); if (K.bereit) K.bereit(); if (kann && spaeter) { spaeter = false; auf(); } }).catch(function () { setTimeout(function () { kann = null; faehig(); }, 60000); }); }
-  function pruefe() { faehig(); var da = !!NB.D().ki && (!K.braucht || !!kann); knopf.hidden = !da; document.body.classList.toggle("mitki", da); if (!da) zu(true); }
+  function pruefe() { faehig(); var da = !!NB.D().ki && (!K.braucht || !!kann || !!K.immer); knopf.hidden = !da; document.body.classList.toggle("mitki", da); if (!da) zu(true); }
 
   knopf.addEventListener("click", function () { if (offen) zu(); else auf(); });
   $("#kizu").addEventListener("click", function () { zu(); }); neu.addEventListener("click", vonVorn);

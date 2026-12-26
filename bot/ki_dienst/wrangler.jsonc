@@ -13,6 +13,7 @@
   "ratelimits": [
     { "name": "BREMSE", "namespace_id": "4711", "simple": { "limit": 8, "period": 60 } },
     { "name": "BREMSE_AUFTRAG", "namespace_id": "4713", "simple": { "limit": 12, "period": 60 } },
+    { "name": "BREMSE_PREISE", "namespace_id": "4714", "simple": { "limit": 30, "period": 60 } },
     { "name": "GESAMT", "namespace_id": "4712", "simple": { "limit": 40, "period": 60 } }
   ],
   "observability": { "enabled": false }
