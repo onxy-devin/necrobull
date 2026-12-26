@@ -99,15 +99,23 @@ var RZ = (function () {
   function entf(q) {                                                                      // [Meter, "Strand" oder "Meer"]. Liegt das Meer viel naeher als der naechste eingetragene Strand, zaehlt das Meer
     var t = q.t === undefined ? null : q.t, m = q.m === undefined ? null : q.m; return t !== null && (t <= 90 || m === null || t <= m + 250) ? [t, "Strand"] : m !== null ? [m, "Meer"] : null;
   }
-  function kaum(q, n) {                                                                   // Sterne unbekannt: was fast sicher keine 4 oder 5 Sterne hat, faellt weg (Pension, oder viel billiger als andere Hotels im Ort)
-    return n >= 4 && (q.a === 4 || /pension|pansiyon|hostel|guest ?house|\bapart(ments?)?\b|\bstudios?\b/i.test(q.n) && !/hotel|resort/i.test(q.n) || !!(q.p && q.z.mp && q.p < q.z.mp * (n === 5 ? .8 : .5)));
+  // Sterne schaetzen, wo die offene Karte keine kennt. Die Gewichte sind an 958 Hotels mit bekannten Sternen gelernt (26.12.2026): "ab 4" stimmt in 86 von 100 Faellen, "5" in 75 von 100
+  var ST_L = /ritz|four seasons|regis|waldorf|mandarin|kempinski|rixos|regnum|maxx|gloria|cornelia|titanic|barut|voyage|iberostar selection|grand|palace|luxur|premium|deluxe|de luxe|royal|imperial|hyatt|jumeirah|anantara|banyan|sofitel|fairmont|intercontinental|conrad|raffles|one&only|steigenberger|marriott|hilton|sheraton|westin|meridien|radisson blu|swiss|collection|excelsior|m(ö|o)venpick|pullman|w hotel|ikos|lopesan|gran /i, ST_M = /ibis|novotel|mercure|holiday inn|best western|ramada|tui blue|riu|h10|barcel|melia|nh |leonardo|doubletree|hampton|courtyard|sol |globales|labranda|blau|thb|hsm|roc |smy|sunrise|be live|pestana|vila gal/i, ST_K = /hostel|pension|pansiyon|apart|studio|villa|guest|b&b|rooms|casa |residence|homes|hostal|inn\b/i,
+    W4 = [.84, .34, -.4, 0, .17, .04, .3, -.07, .97, .73, .64, -.2, .91, .45, -.24, .62, .51, -.12, -.3, -.35, -.47, .24, -.64], W5 = [-2.05, .49, -.21, 0, -.08, -.25, .41, -.05, .55, 1.21, 1.29, -.18, 1.52, -.04, .22, .39, .11, .03, -.26, -.63, -.68, .44, -.17];
+  function vermutet(q) {                                                                  // [Wahrscheinlichkeit fuer mindestens 4 Sterne, fuer 5 Sterne]
+    if (q.vs && q.vp === q.p) return q.vs; var l = q.z.l, e = function (b) { return b ? 1 : 0; }, x = [1, e(q.a === 1), e(q.a === 2), e(q.a === 3), e(q.a === 4), e(q.f & AI), e(q.f & FR), e(q.f & ERW), Math.log(q.c || 1) / Math.LN10 - 2.5, (q.r - 4.3) * 2, q.p && q.z.mp ? Math.max(-1.5, Math.min(1.5, Math.log(q.p / q.z.mp))) : 0, e(!q.p), e(ST_L.test(q.n)), e(ST_M.test(q.n)), e(ST_K.test(q.n)), e(/spa\b|thalasso|wellness/i.test(q.n)), e(/resort|beach/i.test(q.n)), e(l === "TR"), e(l === "GR"), e(l === "ES"), e(l === "IT"), e(l === "EG"), e(q.z.stadt)], p = function (w) { return 1 / (1 + Math.exp(-w.reduce(function (s, v, i) { return s + v * x[i]; }, 0))); }; q.vp = q.p; return q.vs = [p(W4), p(W5)];
   }
+  function sterneText(q) { if (q.s) return q.s + (q.s === 1 ? " Stern" : " Sterne"); var v = vermutet(q); return "Sterne nicht bekannt" + (v[1] >= .6 ? ", vermutlich 5" : v[0] >= .8 ? ", vermutlich 4 oder 5" : ""); }
+  function kaum(q, n) {                                                                   // Sterne unbekannt: was wahrscheinlich keine 4 oder 5 Sterne hat, faellt weg (Pension, viel billiger als andere im Ort oder laut Schaetzung)
+    if (n < 4) return false; if (q.a === 4 || /pension|pansiyon|hostel|guest ?house|\bapart(ments?)?\b|\bstudios?\b/i.test(q.n) && !/hotel|resort/i.test(q.n) || q.p && q.z.mp && q.p < q.z.mp * (n === 5 ? .8 : .5)) return true; var v = vermutet(q); return n === 5 ? v[1] < .22 : v[0] < .55;
+  }
+  function sandig(o) { return /[Ss]and/.test([o.i].concat(o.g).join(" ")) && !/[Kk]ies/.test(o.d.join(" ")); }          // solange die Strandkarte eines Ortes fehlt, zaehlt seine Beschreibung
   function passt(q, M) {                                                                  // Filter einer Unterkunft: null = passt, sonst der Grund. "sterne?" = Sterne unbekannt
     if (q.art === "h") {
       if (M.kost === "ai" && !(q.f & AI)) return "kost"; if (M.kost === "ohne" && q.f & AI) return "kost"; if (M.kost === "fr" && !(q.f & (FR | AI))) return "kost";
       if (M.erw && !(q.f & ERW)) return "erw"; if (M.stern && q.s && q.s < M.stern) return "stern";
     } else { if (q.pe < M.pers) return "pers"; if (M.raum === "ganz" && q.a) return "raum"; if (M.sz && q.sz < M.sz) return "sz"; if (M.ex && (q.e & M.ex) !== M.ex) return "ex"; if (q.mn > M.tage[1]) return "naechte"; }
-    if (M.note && q.r < M.note) return "note"; var e = entf(q); if (M.meer && (!e || e[0] > M.meer || q.z.stadt && q.t !== null && q.t !== undefined && q.t > M.meer)) return "meer"; if (M.sand && !(q.sa === 1 && q.t !== null && q.t < 800) && q.art === "h") return "sand";
+    if (M.note && q.r < M.note) return "note"; var e = entf(q); if (M.meer && (!e || e[0] > M.meer || q.z.stadt && q.t !== null && q.t !== undefined && q.t > M.meer)) return "meer"; if (M.sand && !(q.sa === 1 && q.t !== null && q.t < 800) && q.art === "h" && (q.z.kt || !sandig(q.z))) return "sand";
     return M.stern && q.art === "h" && !q.s ? kaum(q, M.stern) ? "stern" : "sterne?" : null;
   }
   function suche(M, hoechstens) {
@@ -121,8 +129,8 @@ var RZ = (function () {
       if (!r) { if (bill) { z.billiger++; bill.zu = "billig"; } else z.teurer++; return; }
       r.unklar = unklar; r.pkt = punkte(r, M); z.geld++; T.push(r);
     });
-    T.sort(function (a, b) { return b.pkt - a.pkt; }); var klar = T.filter(function (r) { return !r.unklar; }), un = T.filter(function (r) { return r.unklar; });          // Sterne unbekannt: erst nach allen, bei denen sie stimmen
-    offen.forEach(function (r) { r.pkt = punkte(r, M); }); offen.sort(function (a, b) { return !!a.unklar - !!b.unklar || b.pkt - a.pkt; }); if (offen.length > 1) offen = mische(offen, M);          // passt, aber der Preis fehlt noch: die besten zuerst, sie werden live gefragt
+    T.sort(function (a, b) { return b.pkt - a.pkt; }); var klar = T.filter(function (r) { return !r.unklar; }), un = T.filter(function (r) { return r.unklar; }), wie = function (r) { return r.pkt + 40 * vermutet(r.q)[M.stern === 5 ? 1 : 0]; }; if (M.stern > 3) un.sort(function (a, b) { return wie(b) - wie(a); });          // Sterne unbekannt: erst nach allen, bei denen sie stimmen
+    offen.forEach(function (r) { r.pkt = punkte(r, M); }); offen.sort(function (a, b) { return !!a.unklar - !!b.unklar || (a.q.p === 0) - (b.q.p === 0) || (a.unklar && M.stern > 3 ? wie(b) - wie(a) : b.pkt - a.pkt); }); if (offen.length > 1) offen = mische(offen, M);          // passt, aber der Preis fehlt noch: die besten zuerst, sie werden live gefragt
     return { l: klar.length ? mische(klar, M).concat(un.length ? mische(un, M) : []) : mische(un, M), z: z, offen: offen, gruende: gruende, n: T.length, u: un.length };
   }
   function mische(T, M) {                                                                 // vorn sollen verschiedene Orte stehen, sonst kaemen zehn Hotels aus einem Ort
@@ -212,7 +220,7 @@ var RZ = (function () {
 
   return {
     MON: MON, EX: EX, entf: entf, belegung: belegung, inOrt: inOrt, mitLand: mitLand, ohneTag: ohneTag, gilt: gilt, passtPreis: preisNacht, ARTEN: ARTEN, STD: STD, AI: AI, FR: FR, ERW: ERW, FAM: FAM, SPA: SPA, einlesen: einlesen, hotels: hotels, airbnbs: airbnbs, fluege: fluege, finde: finde, nr: nr, iso: iso, monat: monat, zahl: zahl, euro: euro, tag: tag, spanne: spanne, weite: weite, grad: grad, stunden: stunden, mz: mz, km: km,
-    ferien: ferien, anteil: anteil, ferienIn: ferienIn, saison: saison, strecke: strecke, flug: flug, wetter: wetter, wetterStrafe: wetterStrafe, standard: standard, zimmer: zimmer, glaubhaft: glaubhaft, reise: reise, termine: termine, ortPasst: ortPasst, passt: passt, suche: suche, teile: teile, punkte: punkte, bayes: bayes, gruende: gruende, ortGruende: ortGruende, ortWert: ortWert, live: live, hatLive: hatLive,
+    ferien: ferien, anteil: anteil, ferienIn: ferienIn, saison: saison, strecke: strecke, flug: flug, wetter: wetter, wetterStrafe: wetterStrafe, standard: standard, zimmer: zimmer, glaubhaft: glaubhaft, vermutet: vermutet, sterneText: sterneText, reise: reise, termine: termine, ortPasst: ortPasst, passt: passt, suche: suche, teile: teile, punkte: punkte, bayes: bayes, gruende: gruende, ortGruende: ortGruende, ortWert: ortWert, live: live, hatLive: hatLive,
     linksHotel: linksHotel, linksBnb: linksBnb, linksFlug: linksFlug, linksOrt: linksOrt, linksPauschal: linksPauschal, wort: wort, D: function () { return D; }, H: function () { return H; }, B: function () { return B; }, O: function () { return O; }, L: function () { return L; }, strand: function (q) { return q.sn >= 0 ? STRAND[q.sn] : ""; }
   };
 })();

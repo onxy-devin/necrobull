@@ -388,6 +388,7 @@ def werte_aus(S, O, H, jetzt):
         for h in H[i]:
             m = M.get(str(h[0])) or [None, None, 0, "", 0]; p = P.get(str(h[0])); basis = pm = pn = None
             if p and p[0]: k = f[p[1] - 1] or 1; basis, pm, pn = round(p[0] / k), p[1], p[3]; mitte.append(basis)
+            elif p: basis = 0          # schon gefragt, aber keine Buchungsseite hatte ein Angebot
             if m[3] and m[3] not in namen: namen.append(m[3])
             hz.append([n, h[0], h[1], h[2], h[3], h[4], h[5], h[6], h[7], h[8], h[9], h[10], ST.get(str(h[0]), 0), m[0], m[1], m[2], namen.index(m[3]) if m[3] else -1, basis, pm, pn])
         for b in B.get("l", {}).get(i, []):
@@ -396,6 +397,7 @@ def werte_aus(S, O, H, jetzt):
         q["s"] = f; q["sg"] = gemessen; q["nh"] = len(H[i]); q["nb"] = len(B.get("l", {}).get(i, [])); q["mp"] = sorted(mitte)[len(mitte) // 2] if len(mitte) > 4 else None
         if w.get("tag"): q["w"] = [w["tag"], w["nacht"], w["sonne"], w["regen"], w.get("meer")]
         if B.get("stand", {}).get(i): q["bs"] = B["stand"][i]
+        if ((S.get("osm") or {}).get(i) or {}).get("t"): q["kt"] = 1          # Strandkarte ist da, vorher weiss die Seite nicht, wo Sand liegt
         orte.append(q)
     laender = {}
     for k, l in O["laender"].items():

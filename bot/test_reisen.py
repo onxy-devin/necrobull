@@ -137,6 +137,8 @@ def test_ganzer_lauf():
             hz = [dict(zip(sp, z)) for z in zip(*H["w"])]; assert all(h["m"] is not None for h in hz) and any(h["f"] & 1 for h in hz) and all(20 < h["p"] < 160 for h in hz if h["p"])
             assert s.startswith("<!doctype html>") and "/*APP*/" not in s and "/*KERN*/" not in s and "__SCHRIFT" not in s and "__BAU__" not in s and 6e5 < len(s) < 2e6 and D["bau"] in s
             assert set(K) == {"v", "ts", "modelle", "orte", "anweisung", "lage", "woerter"} and K["modelle"][0]["id"].startswith("@cf/") and S2["p"]
+            S2["p"][str(hz[0]["d"])] = [0, 5, JETZT, 0, 0, 0]; S2.setdefault("osm", {})["side"] = {"t": JETZT}; X = R.werte_aus(S2, O, R.hotels(S2, O), JETZT); hx = {z[1]: z[sp.index("p")] for z in zip(*X["hotels"]["w"])}
+            assert hx[hz[0]["d"]] == 0 and [o.get("kt") for o in X["D"]["orte"] if o["id"] == "side"] == [1] and X["D"]["stand"]["preis"] < 60                                # gefragt, aber kein Angebot = 0 (nie gefragt = leer). kt = Strandkarte ist da
             with contextlib.redirect_stdout(aus):                                                                                                                              # Netz weg: die Seite bleibt mit den alten Daten
                 E3, _ = R.lauf(P, JETZT + 600, zeit=8, netz=Netz())
             assert E3["D"]["stand"]["hotels"] == 60 and E3["D"]["stand"]["preis"] >= E2["D"]["stand"]["preis"]
