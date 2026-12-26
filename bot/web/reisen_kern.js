@@ -65,7 +65,7 @@ var RZ = (function () {
   function wetter(o, von, bis) { if (!o.w) return null; var r = [0, 0, 0, 0, 0], n = 0, meer = !!o.w[4]; for (var t = von; t <= bis; t += 1) { var m = monat(t); for (var i = 0; i < 5; i++) if (o.w[i]) r[i] += o.w[i][m]; n++; } return { tag: r[0] / n, nacht: r[1] / n, sonne: r[2] / n, regen: r[3] / n, meer: meer ? r[4] / n : null }; }
 
   // ================================================================ Suche
-  var STD = { wer: "h", bud: [400, 1200], tage: [6, 9], ab: "FRA", pers: 2, stern: 0, kost: "", meer: 0, note: 0, warm: 0, flug: 0, sand: 0, erw: 0, land: [], stil: [], raum: "", sz: 0, ex: 0, ohneflug: 0, orte: [], region: "", text: "" };
+  var STD = { wer: "h", bud: [400, 1200], tage: [6, 9], ab: "FRA", pers: 2, stern: 0, kost: "", meer: 0, note: 0, warm: 0, flug: 0, sand: 0, erw: 0, land: [], stil: [], raum: "", sz: 0, ex: 0, ohneflug: 0, orte: [], region: "", text: "", we: 0 };
   function standard(heute) { var d = new Date(heute * 864e5), m = d.getUTCMonth(), j = d.getUTCFullYear(), a, b; if (m >= 10 || m <= 2) { if (m >= 10) j++; a = Date.UTC(j, 4, 1); b = Date.UTC(j, 5, 30); } else { a = Date.UTC(j, m + 2, 1); b = Date.UTC(j, m + 4, 0); } var s = JSON.parse(JSON.stringify(STD)); s.von = new Date(a).toISOString().slice(0, 10); s.bis = new Date(b).toISOString().slice(0, 10); return s; }
   function zimmer(M) { return M.pers <= 3 ? 1 : M.pers <= 5 ? 2 : 3; }                  // zu dritt nimmt man ein Zimmer mit Zustellbett
   function belegung(q, M) { return (q.f & 1 ? [0, .78, 1, 1.45, 2, 2.45, 3] : [0, .95, 1, 1.35, 2, 2.35, 3])[M.pers] || M.pers / 2; }          // geschaetzt: Ein Doppelzimmer zaehlt 1. Allein ist es kaum billiger, nur bei All-inclusive deutlich
@@ -84,8 +84,8 @@ var RZ = (function () {
   }
   function termine(o, M, fest) {                                                          // je Zahl der Naechte der beste Start im Zeitraum: der billigste aus Flug und Saison, bei Gleichstand das bessere Wetter
     var a = nr(M.von), b = nr(M.bis), n1 = Math.max(1, M.tage[0]), n2 = Math.max(n1, M.tage[1]), aus = []; if (b - a < n1) return [[a, Math.max(1, b - a)]]; n2 = Math.min(n2, b - a);
-    var schritt = b - a - n1 > 45 ? 2 : 1, mp = (fest || o.mp || 70) * belegung({ f: 0 }, M) / M.pers;
-    for (var n = n2; n >= n1; n--) { var best = null, wert = 1e9; for (var s = a; s <= b - n; s += schritt) { var f = saison(o, s, n); if (f === null) continue; var w = wetter(o, s, s + n), k = (M.ohneflug ? 0 : flug(o, M.ab, s, s + n).p) + mp * f * n + (w ? wetterStrafe(w, o) * 3.5 : 0); if (k < wert - .5) { wert = k; best = s; } } if (best !== null) aus.push([best, n]); }
+    var schritt = b - a - n1 > 45 && !M.we ? 2 : 1, mp = (fest || o.mp || 70) * belegung({ f: 0 }, M) / M.pers;
+    for (var n = n2; n >= n1; n--) { var best = null, wert = 1e9; for (var s = a; s <= b - n; s += schritt) { if (M.we) { var d = new Date(s * 864e5).getUTCDay(); if (d < 4 && d || !d || (d + n) % 7 > 1) continue; } var f = saison(o, s, n); if (f === null) continue; var w = wetter(o, s, s + n), k = (M.ohneflug ? 0 : flug(o, M.ab, s, s + n).p) + mp * f * n + (w ? wetterStrafe(w, o) * 3.5 : 0); if (k < wert - .5) { wert = k; best = s; } } if (best !== null) aus.push([best, n]); }
     return aus;
   }
   function gilt(t, von, bis, art) {                                                       // Texte wie "Im August sehr voll@8" oder "...@h,11-3" gelten nur in diesen Monaten und nur bei Hotels. Rueckgabe: Text oder ""
@@ -107,7 +107,7 @@ var RZ = (function () {
       if (M.kost === "ai" && !(q.f & AI)) return "kost"; if (M.kost === "ohne" && q.f & AI) return "kost"; if (M.kost === "fr" && !(q.f & (FR | AI))) return "kost";
       if (M.erw && !(q.f & ERW)) return "erw"; if (M.stern && q.s && q.s < M.stern) return "stern";
     } else { if (q.pe < M.pers) return "pers"; if (M.raum === "ganz" && q.a) return "raum"; if (M.sz && q.sz < M.sz) return "sz"; if (M.ex && (q.e & M.ex) !== M.ex) return "ex"; if (q.mn > M.tage[1]) return "naechte"; }
-    if (M.note && q.r < M.note) return "note"; var e = entf(q); if (M.meer && (!e || e[0] > M.meer)) return "meer"; if (M.sand && !(q.sa === 1 && q.t !== null && q.t < 800) && q.art === "h") return "sand";
+    if (M.note && q.r < M.note) return "note"; var e = entf(q); if (M.meer && (!e || e[0] > M.meer || q.z.stadt && q.t !== null && q.t !== undefined && q.t > M.meer)) return "meer"; if (M.sand && !(q.sa === 1 && q.t !== null && q.t < 800) && q.art === "h") return "sand";
     return M.stern && q.art === "h" && !q.s ? kaum(q, M.stern) ? "stern" : "sterne?" : null;
   }
   function suche(M, hoechstens) {
