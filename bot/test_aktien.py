@@ -1,5 +1,5 @@
 """Tests fuer aktien.py und ki_aktien.py: python3 test_aktien.py (kein Internet noetig)."""
-import json, math, random, re, tempfile, urllib.error
+import contextlib, gzip, io, json, math, random, re, tempfile, urllib.error, zlib
 from datetime import datetime, timezone
 from pathlib import Path
 import aktien as A
@@ -103,7 +103,7 @@ def test_ganzer_lauf_ohne_internet():
             d = json.loads((p / "aktien" / (s + ".json")).read_text(encoding="utf-8")); assert len(d["c"]) <= 252 and len(d["d"]) == len(d["c"]) - 1 and max(d["c"]) == 9999 and all(len(q) == 3 and q[0].endswith((".", "!", ")")) for q in d["pro"] + d["con"]), s
             assert not VERBOTEN.search(d["wissen"]) and len(d["wissen"]) < 7000 and "# Fertige Antworten" in d["wissen"] and X[s]["f"].name in d["wissen"], (s, VERBOTEN.search(d["wissen"]))
         k = json.loads((p / "ki_aktien.json").read_text(encoding="utf-8")); assert not VERBOTEN.search(k["lage"]) and 4000 < len(k["lage"]) < 14000 and k["auftraege"]["fazit"]["anweisung"] and all(m["id"].startswith("@cf/") for m in k["modelle"]) and k["auftraege"]["fazit"]["modelle"][0]["opt"]["max_completion_tokens"] == 420
-        h = (p / "aktien.html").read_text(encoding="utf-8"); assert not re.search(r"/\*(CSS|THREE|HAUS|STATION|APP|KI)\*/|__(BAU|SCHRIFT_TAFEL|SCHRIFT_TEXT)__", h) and h.count("<script>") == 5 and 'data-bau="' + J["bau"] in h
+        h = (p / "aktien.html").read_text(encoding="utf-8"); assert not re.search(r"/\*(CSS|THREE|HAUS|FIRMA|APP|KI)\*/|__(BAU|SCHRIFT_TAFEL|SCHRIFT_TEXT)__", h) and h.count("<script>") == 5 and 'data-bau="' + J["bau"] in h
 
 
 def test_wikipedia():
@@ -117,6 +117,30 @@ def test_trade_republic_abgleich():
     w["US0000000019"] = f.name; assert A.tr_abgleich(FIRMEN, w)[f.sym] == ["US0000000019", 1]                   # neue ISIN, gleicher Name
     try: A.tr_abgleich(FIRMEN, dict(list(alle.items())[:500])); assert False
     except ValueError: pass
+
+
+def test_abruf():
+    """Gepackte Antworten, Pause nach einer Absage, Grund im Protokoll, alte Pausen verfallen nach einer Aenderung."""
+    alt, roh = A.urllib.request.urlopen, b'{"a": 1}'; pack = zlib.compressobj(9, zlib.DEFLATED, -15)
+    antworten = [("gzip", gzip.compress(roh)), ("deflate", zlib.compress(roh)), ("deflate", pack.compress(roh) + pack.flush()), ("", roh)]
+    class R(io.BytesIO): headers = {}
+    def gut(req, timeout=0): art, b = antworten.pop(0); r = R(b); r.headers = {"Content-Encoding": art} if art else {}; return r
+    def absage(req, timeout=0): raise urllib.error.HTTPError("x", 403, "Forbidden", {}, io.BytesIO(b"<html><style>a{}</style><h1>Request Rate Threshold Exceeded</h1></html>"))
+    try:
+        n = A.Netz({}, 1000, 60); A.urllib.request.urlopen = gut; assert [n.hole("SEC", "https://x.invalid/") for _ in range(4)] == [roh] * 4
+        A.urllib.request.urlopen = absage; aus = io.StringIO()
+        for lauf in range(3):                                                                               # jede weitere Absage verlaengert die Pause: 20, 40, 60 Minuten
+            n = A.Netz(n.p, n.p.get("SEC", 1000) + 1, 60)
+            with contextlib.redirect_stdout(aus):
+                try: n.hole("SEC", "https://x.invalid/"); assert False
+                except urllib.error.HTTPError: pass
+            assert n.p["SEC"] - n.jetzt == 1200 * (lauf + 1), n.p
+            try: n.hole("SEC", "https://x.invalid/"); assert False
+            except A.Pause: pass
+        assert aus.getvalue().count("SEC sagt 403: Request Rate Threshold Exceeded") == 3, aus.getvalue()
+        antworten.append(("", roh)); A.urllib.request.urlopen = gut; n = A.Netz(n.p, n.p["SEC"] + 1, 60); n.hole("SEC", "https://x.invalid/"); assert "SEC Absagen" not in n.p
+    finally: A.urllib.request.urlopen = alt
+    S = {"pause": {"SEC": 9e9}}; assert A.pausen(S) == {} and S["abruf"] and A.pausen({"pause": {"SEC": 5}, "abruf": S["abruf"]}) == {"SEC": 5}
 
 
 if __name__ == "__main__":

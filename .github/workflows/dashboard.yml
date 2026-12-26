@@ -36,7 +36,7 @@ jobs:
           cp "$A/Strategie-Dashboard.html" public/index.html
           cp "$A/Strategie-Daten.json" public/daten.json
           if [ -f "$A/Strategie-KI.json" ]; then cp "$A/Strategie-KI.json" public/ki.json; fi      # Wissen fuer den Knopf "KI fragen"
-      - name: Aktien-Station rechnen (geht hier etwas schief, kommt die Bitcoin-Seite trotzdem online)
+      - name: Aktien-Zentrale rechnen (geht hier etwas schief, kommt die Bitcoin-Seite trotzdem online)
         continue-on-error: true
         timeout-minutes: 4
         run: python bot/aktien.py public

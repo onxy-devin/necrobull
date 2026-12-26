@@ -1,4 +1,4 @@
-"""Aktien-Station fuer NecroBull: sammelt Kurse, Meldungen und Firmenzahlen und rechnet daraus Punkte, Gruende und Risiken.
+"""Aktien-Zentrale fuer NecroBull: sammelt Kurse, Meldungen und Firmenzahlen und rechnet daraus Punkte, Gruende und Risiken.
 
 Laeuft nur auf GitHub, direkt nach der Bitcoin-Seite:   python bot/aktien.py public
 Geht hier etwas schief, bleibt die Bitcoin-Seite heil. Jede Quelle wird einzeln geholt, faellt eine aus, gilt der letzte gute Stand.
@@ -7,7 +7,7 @@ Quellen (alle oeffentlich, ohne Schluessel): Yahoo (Kurse), SEC (Pflichtmeldunge
 EZB (Wechselkurse), FinanzNachrichten.de (Ueberschriften und Analysten, nur Ueberschrift, Quelle, Zeit und Link),
 Trade Republic (Liste der handelbaren Aktien), Wikipedia (ein, zwei Saetze, was die Firma macht, mit Link). Startkurse bis 16.12.2026 liegen in bot/aktien/ (oeffentliche Nasdaq-Tageslisten).
 Die Punkte-Regel ist mit echten Kursen von 2022 bis 2026 nachgerechnet, siehe bot/aktien/pruefung.json. Keine Anlageberatung."""
-import bisect, email.utils, gzip, hashlib, html, io, json, math, re, struct, sys, threading, time, traceback, urllib.error, urllib.request
+import bisect, email.utils, gzip, hashlib, html, io, json, math, re, struct, sys, threading, time, traceback, urllib.error, urllib.request, zlib
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
@@ -23,7 +23,7 @@ CACHE = Path.home() / ".cache" / "necrobull" / "aktien.json.gz"
 SEITE = "https://onxy-devin.github.io/necrobull/"
 NY, BERLIN = ZoneInfo("America/New_York"), ZoneInfo("Europe/Berlin")
 UA = {"User-Agent": "Mozilla/5.0 (compatible; necrobull-dashboard)", "Accept": "*/*"}
-UA_SEC = {"User-Agent": "NecroBull Papierhandel onxy-devin@users.noreply.github.com", "Accept": "application/json"}      # die SEC moechte wissen, wer fragt
+UA_SEC = {"User-Agent": "NecroBull onxy-devin@users.noreply.github.com", "Accept-Encoding": "gzip, deflate"}      # genau diese Angaben verlangt die SEC: wer fragt, und gepackte Antworten
 TAG, ATEM = 86400, 1.0                                # ATEM: Pausen zwischen den Abrufen (im Test 0)
 MUT = {"r": 0.018, "n": 0.028, "m": 0.055}            # ruhig, normal, mutig: so stark darf eine Aktie an einem normalen Tag schwanken
 TAGE = {1: 21, 2: 42, 3: 63}                          # Haltedauer in Handelstagen
@@ -36,18 +36,27 @@ class Pause(Exception): pass
 
 class Netz:
     """Holt Adressen, zaehlt mit und macht Pause, sobald eine Seite "zu viel" sagt."""
+    @staticmethod
+    def grund(wer, e):
+        """Was die Seite zur Absage schreibt, kurz ins Protokoll. So sieht man, ob es an der Angabe, am Tempo oder an der Adresse liegt."""
+        try: b = e.read(6000); b = gzip.decompress(b) if b[:2] == b"\x1f\x8b" else b; tx = re.sub(r"\s+", " ", re.sub(r"<(script|style).*?</\1>|<[^>]+>", " ", b.decode("utf-8", "replace"), flags=re.S)).strip()
+        except Exception: tx = ""
+        print("Aktien: %s sagt %s: %s" % (wer, e.code, tx[:260] or "ohne Begründung"))
     def __init__(s, pausen, jetzt, zeit): s.p, s.jetzt, s.ende, s.gut, s.schlecht, s.schloss = pausen, jetzt, time.monotonic() + zeit, {}, {}, threading.Lock()
     def rest(s): return s.ende - time.monotonic()
     def hole(s, wer, url, kopf=UA, timeout=12):
         if s.p.get(wer, 0) > s.jetzt or s.rest() < 1: raise Pause(wer)
         try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers=kopf), timeout=min(timeout, max(2, s.rest()))) as r: b = r.read()
-            with s.schloss: s.gut[wer] = s.gut.get(wer, 0) + 1
+            with urllib.request.urlopen(urllib.request.Request(url, headers=kopf), timeout=min(timeout, max(2, s.rest()))) as r: b, art = r.read(), (r.headers.get("Content-Encoding") or "").lower()
+            if art == "gzip": b = gzip.decompress(b)
+            elif art == "deflate": b = zlib.decompress(b) if b[:1] == b"x" else zlib.decompress(b, -15)
+            with s.schloss: s.gut[wer] = s.gut.get(wer, 0) + 1; s.p.pop(wer + " Absagen", None)
             return b
         except urllib.error.HTTPError as e:
             with s.schloss:
                 s.schlecht.setdefault(wer, []).append(str(e.code))
-                if e.code in (401, 403, 429, 503, 999): s.p[wer] = int(s.jetzt + (1800 if e.code in (429, 503) else 3 * 3600))
+                if e.code in (401, 403, 429, 503, 999):
+                    if s.p.get(wer, 0) <= s.jetzt: s.p[wer + " Absagen"] = n = s.p.get(wer + " Absagen", 0) + 1; s.p[wer] = int(s.jetzt + min(3 * 3600, 1200 * n)); s.grund(wer, e)        # erst 20 Minuten Pause, bei jeder weiteren Absage laenger
             raise
         except Exception as e:
             with s.schloss:
@@ -586,11 +595,17 @@ def termine(jetzt):
 def r3(v): return None if v is None else float("%.4g" % v)
 
 
+def pausen(S):
+    """Merkliste der Pausen. Nach einer Aenderung an den Abrufen (Nummer hochzaehlen) gelten alte Pausen nicht mehr."""
+    if S.get("abruf") != 2: S["abruf"] = 2; S["pause"] = {}
+    return S.setdefault("pause", {})
+
+
 def lauf(ordner, jetzt=None, zeit=75, netz=None, neu=False):
     jetzt = jetzt or time.time(); firmen, branchen, sektoren, stand = lade_firmen(); S = {} if neu else lade_stand()
     if not S.get("k"):
         S = {"k": startkurse(firmen)}; print("Aktien: Zwischenspeicher leer, starte mit den Kursen vom %s" % stand)
-    S.setdefault("fx", {"EUR": 1.0, "USD": 1.0707, "GBP": 0.83743, "CHF": 0.9277, "SEK": 11.2465, "DKK": 7.4757, "NOK": 10.6535, "PLN": 4.4253}); netz = netz or Netz(S.setdefault("pause", {}), jetzt, zeit)
+    S.setdefault("fx", {"EUR": 1.0, "USD": 1.0707, "GBP": 0.83743, "CHF": 0.9277, "SEK": 11.2465, "DKK": 7.4757, "NOK": 10.6535, "PLN": 4.4253}); netz = netz or Netz(pausen(S), jetzt, zeit)
     try: P = json.loads(netz.hole("eigene Seite", SEITE + "aktien_bilanz.json")) if not S.get("bil") else None
     except Exception: P = None
     B = S.setdefault("bil", P if P and isinstance(P.get("z"), list) else {"z": [], "seit": int(jetzt)})
@@ -628,7 +643,7 @@ def schreibe(ordner, S, X, L, br, se, branchen, sektoren, B, jetzt):
 
 
 # ================================================================ Die Seite selbst
-DATEIEN = ("aktien.html", "seite.css", "aktien.css", "haus.js", "station.js", "aktien.js", "ki.js")
+DATEIEN = ("aktien.html", "seite.css", "aktien.css", "haus.js", "firma.js", "aktien.js", "ki.js")
 def bau():
     h = hashlib.sha1()
     for n in DATEIEN: h.update((WEB / n).read_bytes())
@@ -640,7 +655,7 @@ def html_seite(kennung):
     lies = lambda n: (WEB / n).read_text(encoding="utf-8")
     css = (lies("seite.css") + "\n" + lies("aktien.css")).replace("__SCHRIFT_TAFEL__", SE._b64("tafel.woff2")).replace("__SCHRIFT_TEXT__", SE._b64("text.woff2"))
     s = lies("aktien.html").replace("__BAU__", kennung).replace("/*CSS*/", css)
-    for a, b in (("/*THREE*/", "three.min.js"), ("/*HAUS*/", "haus.js"), ("/*STATION*/", "station.js"), ("/*APP*/", "aktien.js"), ("/*KI*/", "ki.js")): s = s.replace(a, lies(b))
+    for a, b in (("/*THREE*/", "three.min.js"), ("/*HAUS*/", "haus.js"), ("/*FIRMA*/", "firma.js"), ("/*APP*/", "aktien.js"), ("/*KI*/", "ki.js")): s = s.replace(a, lies(b))
     return s
 
 

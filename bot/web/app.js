@@ -450,7 +450,7 @@
   });
   $("#rolle").addEventListener("scroll", pausePruefen, { passive: true }); addEventListener("scroll", pausePruefen, { passive: true });
 
-  // Umschalter: kurz abheben, dann zur Aktien-Station. Auf dem Mac (Datei) liegt die Aktien-Seite nur online.
+  // Umschalter: kurz abheben, dann zur Aktien-Zentrale. Auf dem Mac (Datei) liegt die Aktien-Seite nur online.
   alle("#wechsel a").forEach(function (a) {
     if (!a.hasAttribute("aria-current") && !/^https?:$/.test(location.protocol)) a.href = "https://onxy-devin.github.io/necrobull/aktien.html";
     a.addEventListener("click", function (ev) { if (a.hasAttribute("aria-current")) { ev.preventDefault(); gehe(""); return; } if (ruhig || ev.metaKey || ev.ctrlKey || ev.shiftKey || !/^https?:$/.test(location.protocol)) return; ev.preventDefault(); document.body.classList.add("abflug"); setTimeout(function () { location.href = a.href; }, 420); });

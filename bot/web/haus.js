@@ -200,21 +200,21 @@ var Haus = (function () {
     });
     for (var k in t) { if (t[k].instanceColor) t[k].instanceColor.needsUpdate = true; for (var i = this.a.length; i < this.n; i++) t[k].setMatrixAt(i, NULLM); } for (i = this.a.length; i < this.n; i++) this.schatten.setMatrixAt(i, NULLM);
   };
-  function wegZu(a, p) { var e = a.e, b = e.bahnen || [-1], lane = b[Math.floor(Math.random() * b.length)], w = []; if (Math.abs(p.x - a.x) > .4) w.push({ x: a.x, z: lane }, { x: p.x, z: lane }); w.push({ x: p.x, z: p.z, ende: p }); return w; }
+  function wegZu(a, p) { var e = a.e, b = e.bahnen || [-1]; if (!b.length) return [{ x: p.x, z: p.z, ende: p }]; var lane = b[Math.floor(Math.random() * b.length)], w = []; if (Math.abs(p.x - a.x) > .4) w.push({ x: a.x, z: lane }, { x: p.x, z: lane }); w.push({ x: p.x, z: p.z, ende: p }); return w; }
   Figuren.prototype.tick = function (dt) {
     var t = this.t, me = this;
     this.a.forEach(function (a, i) {
       var geht = 0;
-      if (a.weg.length) { var p = a.weg[0], dx = p.x - a.x, dz = p.z - a.z, d = Math.hypot(dx, dz), s = a.tempo * dt; if (d <= s || d < .02) { a.x = p.x; a.z = p.z; if (p.ende) { a.zr = p.ende.ry === undefined ? (rnd(a.s + uhr) - .5) * 1.2 : p.ende.ry; a.art = p.ende.art || "stehen"; a.warte = 3 + Math.random() * 7; } a.weg.shift(); } else { a.x += dx / d * s; a.z += dz / d * s; a.zr = Math.atan2(dx, dz); geht = 1; a.ph += s * 6.2; } }
-      else if (!a.fest) { a.warte -= dt; if (a.warte <= 0 && !ruhig) { var pl = a.e.plaetze || [], q = Math.random() < .6 && pl.length ? pl[Math.floor(Math.random() * pl.length)] : { x: (Math.random() - .5) * ((a.e.w || W) - 2), z: (a.e.bahnen || [-1])[Math.floor(Math.random() * (a.e.bahnen || [1]).length)] }; if (!me.a.some(function (b) { return b !== a && b.e === a.e && Math.hypot(b.x - q.x, b.z - q.z) < .7; })) a.weg = wegZu(a, q); else a.warte = 1; a.art = "stehen"; } }
+      if (a.weg.length) { var p = a.weg[0], dx = p.x - a.x, dz = p.z - a.z, d = Math.hypot(dx, dz), s = a.tempo * dt * (a.e.eifer || 1); if (d <= s || d < .02) { a.x = p.x; a.z = p.z; if (p.ende) { a.zr = p.ende.ry === undefined ? (rnd(a.s + uhr) - .5) * 1.2 : p.ende.ry; a.art = p.ende.art || "stehen"; a.warte = 3 + Math.random() * 7; } a.weg.shift(); } else { a.x += dx / d * s; a.z += dz / d * s; a.zr = Math.atan2(dx, dz); geht = 1; a.ph += s * 6.2; } }
+      else if (!a.fest) { a.warte -= dt; if (a.warte <= 0 && !ruhig) { var pl = a.e.plaetze || [], q = (a.e.nurPlatz || Math.random() < .6) && pl.length ? pl[Math.floor(Math.random() * pl.length)] : { x: (Math.random() - .5) * ((a.e.w || W) - 2), z: (a.e.bahnen || [-1])[Math.floor(Math.random() * (a.e.bahnen || [1]).length)] }; if (!me.a.some(function (b) { return b !== a && b.e === a.e && Math.hypot(b.x - q.x, b.z - q.z) < .7; })) a.weg = wegZu(a, q); else a.warte = 1; a.art = "stehen"; } }
       if (a.zr !== undefined) { var u = a.zr - a.ry; while (u > Math.PI) u -= 2 * Math.PI; while (u < -Math.PI) u += 2 * Math.PI; a.ry += u * Math.min(1, dt * 9); }
       var z = uhr * 1.6 + a.s, sw = geht ? Math.sin(a.ph) * .62 : 0, hub = geht ? Math.abs(Math.cos(a.ph)) * .045 : Math.sin(z) * .008, aL = -sw * .85, aR = sw * .85, zL = .1, zR = -.1, nick = 0, dreh = geht ? 0 : Math.sin(z * .45) * .25;
       if (!geht) { if (a.art === "tippen") { aL = -1.05 + Math.sin(uhr * 11 + a.s) * .07; aR = -1.05 + Math.sin(uhr * 13 + a.s * 2) * .07; nick = .12; dreh *= .5; } else if (a.art === "zeigen") { aR = -1.75 + Math.sin(z) * .1; zR = -.3; } else if (a.art === "reden") { aL = -.55 + Math.sin(z * 2.1) * .3; aR = -.45 + Math.cos(z * 1.7) * .3; nick = Math.sin(z * 3) * .04; } else if (a.art === "schauen") { nick = -.08; } else if (a.art === "winken") { var wi = (uhr + 1) % 9 < 2.4; aR = wi ? -2.8 : -.1; zR = wi ? -.32 + Math.sin(uhr * 10) * .3 : -.1; dreh *= .6; } } if (a.pp && geht) aR = -.9;
-      eu.set(0, a.ry, 0); qu.setFromEuler(eu); v1.set(a.x, a.e.y + (a.fest ? a.fest.y || 0 : 0) + hub, a.z); m0.compose(v1, qu, new T.Vector3(a.gr, a.gr, a.gr)); if (a.e.M) m0.premultiply(a.e.M);
+      eu.set(0, a.ry, 0); qu.setFromEuler(eu); var ho = a.e.y + (a.fest ? a.fest.y || 0 : 0) + (a.e.hoehe ? a.e.hoehe(a.x, a.z) : 0); v1.set(a.x, ho + hub, a.z); m0.compose(v1, qu, new T.Vector3(a.gr, a.gr, a.gr)); if (a.e.M) m0.premultiply(a.e.M);
       teil(t.rumpf, i, m0, 0, .95, 0); teil(t.kopf, i, m0, 0, 1.5, 0, nick, dreh, 0); teil(t.auge, i, m0, 0, 1.5, 0, nick, dreh, 0); teil(t.beinL, i, m0, .1, .62, 0, sw); teil(t.beinR, i, m0, -.1, .62, 0, -sw); teil(t.schuhL, i, m0, .1, .62, 0, sw); teil(t.schuhR, i, m0, -.1, .62, 0, -sw);
       teil(t.armL, i, m0, .255, 1.17, 0, aL, 0, zL); teil(t.armR, i, m0, -.255, 1.17, 0, aR, 0, zR); teil(t.handL, i, m0, .255, 1.17, 0, aL, 0, zL); teil(t.handR, i, m0, -.255, 1.17, 0, aR, 0, zR); teil(t.schild, i, m0, 0, .98, .015);
       ["haar", "lang", "dutt", "helm"].forEach(function (n) { if (a.fr === n || a.fr === "dutt" && n === "haar") teil(t[n], i, m0, 0, 1.5, 0, nick, dreh, 0); else t[n].setMatrixAt(i, NULLM); }); if (a.kh) teil(t.kopfh, i, m0, 0, 1.52, 0, nick, dreh, 0); else t.kopfh.setMatrixAt(i, NULLM); if (a.pp) teil(t.papier, i, m0, -.255, 1.17, 0, aR, 0, zR); else t.papier.setMatrixAt(i, NULLM);
-      m1.makeTranslation(a.x, a.e.y + (a.fest ? a.fest.y || 0 : 0) + .03, a.z); if (a.e.M) m1.premultiply(a.e.M); me.schatten.setMatrixAt(i, m1);
+      m1.makeTranslation(a.x, ho + .03, a.z); if (a.e.M) m1.premultiply(a.e.M); me.schatten.setMatrixAt(i, m1);
     });
     for (var k in t) t[k].instanceMatrix.needsUpdate = true; this.schatten.instanceMatrix.needsUpdate = true;
   };
@@ -323,7 +323,7 @@ var Haus = (function () {
   }
 
   // Bausteine fuer die Raumstation der Aktien-Seite (station.js), damit es sie nur einmal gibt
-  var teile = { FONT: FONT, hex: hex, mix: mix, rgba: rgba, leinwand: leinwand, textur: textur, rnd: rnd, rr: rr, Bausatz: Bausatz, Schirme: Schirme, schirmAtlas: schirmAtlas, verlauf: verlauf, tisch: tisch, monitor: monitor, pflanze: pflanze, uhrBauen: uhrBauen, globusTextur: globusTextur, schein: schein, dyn: dynamisch, Figuren: Figuren, ease: ease, takt: function (u, r) { uhr = u; ruhig = r; } };
+  var teile = { FONT: FONT, hex: hex, mix: mix, rgba: rgba, leinwand: leinwand, textur: textur, rnd: rnd, rr: rr, Bausatz: Bausatz, Schirme: Schirme, schirmAtlas: schirmAtlas, verlauf: verlauf, tisch: tisch, monitor: monitor, pflanze: pflanze, uhrBauen: uhrBauen, globusTextur: globusTextur, schein: schein, dyn: dynamisch, Figuren: Figuren, maleLogo: maleLogo, maleBlase: maleBlase, ease: ease, takt: function (u, r) { uhr = u; ruhig = r; } };
 
   return {
     teile: teile,
