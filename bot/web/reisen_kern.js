@@ -160,7 +160,7 @@ var RZ = (function () {
       if (e > 1500 && e < 1e9) C(8, "Weit weg vom Meer: " + weite(e)); else if (e > 600 && e < 1e9) C(5, weite(e) + " bis zum " + d[1]); if (q.sa === 1 && t !== null && t < 600) P(3, "Der nächste Strand hat Sand"); if (q.sa === 2 && t !== null && t < 1200) C(4, "Der nächste Strand hat Kies oder Steine");
     }
     if (!b) {
-      if (q.f & AI) P(M.kost === "ai" ? 8 : 5, "All-inclusive möglich"); else if (q.f & FR) P(2, "Frühstück möglich"); if (q.s >= 4) P(q.s === 5 ? 5 : 3, q.s + " Sterne"); if (q.s && q.s < 3) C(4, "Nur " + mz(q.s, "Stern", "Sterne")); if (r.unklar) C(6, "Sterne sind nicht bekannt, bitte beim Buchen prüfen");
+      if (q.f & AI) P(M.kost === "ai" ? 8 : 5, "All-inclusive möglich"); else if (q.f & FR) P(2, "Frühstück möglich"); if (q.s >= 4) P(q.s === 5 ? 5 : 3, q.s + " Sterne"); if (q.s && q.s < 3) C(4, "Nur " + mz(q.s, "Stern", "Sterne")); if (r.unklar) C(6, "Sterne sind " + (/vermutlich/.test(sterneText(q)) ? "nur geschätzt" : "nicht bekannt") + ", bitte beim Buchen prüfen");
       if (q.f & ERW) P(M.erw ? 7 : 2, "Nur für Erwachsene"); if (q.f & FAM) P(2, "Auf Familien eingestellt"); if (q.a === 4) C(2, "Kleine Pension, meist wenig Extras");
       if (r.u.live && r.u.l.length > 2) { var lo = r.u.l[0][0], hi = r.u.l[r.u.l.length - 1][0]; if (hi > lo * 1.3) C(3, "Preise liegen weit auseinander: " + euro(lo) + " bis " + euro(hi) + " je Nacht, also genau vergleichen"); else P(3, mz(r.u.l.length, "Buchungsseite", "Buchungsseiten") + " verglichen, Preise liegen nah beieinander"); }
       if (!r.u.live) C(3, "Hotelpreis ist geschätzt, der echte kann abweichen");
