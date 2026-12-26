@@ -2,7 +2,7 @@
 
 Alles hier ist gerechnet, nichts geraten. Die KI bekommt genau diese Ergebnisse und darf keine anderen Zahlen nennen.
 Die Erfahrungswerte (bot/aktien/erfahrung.json) sagen, was seit 2022 aus US-Aktien in aehnlicher Lage wurde. Keine Anlageberatung."""
-import bisect, json, math
+import bisect, contextlib, json, math
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -64,20 +64,37 @@ GTEXT = {"g": "große Firma", "m": "mittlere Firma", "k": "kleine Firma", "w": "
 def kaptext(kap, usd): return geld(kap * 1e9 / usd) if kap and kap > 0 else {-3: "über 200 Mrd. €", -2: "über 10 Mrd. €", -1: "2 bis 10 Mrd. €", -4: "300 Mio. bis 2 Mrd. €", -5: "50 bis 300 Mio. €", -6: "unter 50 Mio. €"}.get(int(kap) if kap else 0, "unbekannt")
 
 
+# ================================================================ Ein Fehler bei einer Aktie darf nicht den ganzen Lauf umwerfen
+class Kaputt(Exception):
+    """Diese Aktien lassen sich nicht rechnen. l = [(Kuerzel, Grund)]"""
+    def __init__(s, l): super().__init__("; ".join("%s (%s)" % q for q in l[:6]) + (" und %d weitere" % (len(l) - 6) if len(l) > 6 else "")); s.l = l
+
+
+@contextlib.contextmanager
+def einzeln(sym, fehl):
+    """Merkt sich den Fehler und macht mit der naechsten Aktie weiter. Danach wirft der Aufrufer Kaputt(fehl)."""
+    try: yield
+    except Exception as e: fehl.append((sym, "%s: %s" % (type(e).__name__, str(e)[:80])))
+
+
 # ================================================================ Erfahrungswerte: was wurde aus Aktien in aehnlicher Lage?
+WILD = 0.3          # mehr als 30 % an einem normalen Tag: Das sind Pfennigaktien oder kaputte Kurse, daraus laesst sich nichts ableiten
+def _proz(x): return round(100 * (math.exp(min(x, 2.4)) - 1), 1)          # hoechstens rund +1.000 %, sonst wird die Zahl unsinnig gross
+
+
 def lade_erfahrung(ort): return json.loads((Path(ort) / "erfahrung.json").read_text(encoding="utf-8"))
 
 
 def erfahrung(E, pa, pb, v, gr):
     """Je Haltedauer [schlechteste 10 %, unteres Viertel, Mitte, oberes Viertel, beste 10 %, im Plus von 100, Faelle]. Die ersten fuenf in Prozent, passend zur Schwankung dieser Aktie."""
-    if pa is None or not v: return None
+    if pa is None or not v or v > WILD: return None
     tr = bisect.bisect_right(E["grenzen"], (pa + pb) / 2) - 1; vk = 0 if v <= E["schwankung"][0] else 1 if v <= E["schwankung"][1] else 2
-    return [[round(100 * (math.exp(z * v * math.sqrt(h)) - 1), 1) for z in w[:5]] + [w[5], w[6]] for h, w in zip(E["tage"], E["t"]["gmkw".index(gr)][vk][max(0, tr)])]
+    return [[_proz(z * v * math.sqrt(h)) for z in w[:5]] + [w[5], w[6]] for h, w in zip(E["tage"], E["t"]["gmkw".index(gr)][vk][max(0, tr)])]
 
 
 def schwankband(v):
     """Fuer Fonds, Rohstoffe und Muenzen gibt es keine Erfahrungswerte. Hier zaehlt nur die eigene Schwankung (Normalverteilung, Mitte 0)."""
-    return [[round(100 * (math.exp(z * v * math.sqrt(h)) - 1), 1) for z in (-1.28, -0.67, 0, 0.67, 1.28)] + [None, 0] for h in TAGE] if v else None
+    return [[_proz(z * v * math.sqrt(h)) for z in (-1.28, -0.67, 0, 0.67, 1.28)] + [None, 0] for h in TAGE] if v and v <= WILD else None
 
 
 # ================================================================ Firmenzahlen in eine Form bringen (alles in Euro)

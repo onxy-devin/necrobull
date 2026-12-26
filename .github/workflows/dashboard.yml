@@ -20,11 +20,29 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt -r bot/aktien/requirements.txt
       - name: Zwischenspeicher holen (Kurse, Funding, Nachrichten)
+        id: holen
         uses: actions/cache/restore@v4
         with:
           path: ~/.cache/necrobull
           key: necrobull-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: necrobull-
+      - name: Noch ein Versuch, falls GitHub nichts geliefert hat
+        id: nochmal
+        if: steps.holen.outputs.cache-matched-key == ''
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/necrobull
+          key: necrobull-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: necrobull-
+      # Ohne den alten Stand wuerde das Sammeln der Aktien von vorn anfangen und alles Gesammelte ueberschreiben.
+      # Darum bricht der Lauf hier ab: Die Seite bleibt online, wie sie ist, und der naechste Lauf versucht es wieder. Nur beim allerersten Mal gibt es noch keinen Stand.
+      - name: Ohne den alten Stand nicht weiterrechnen
+        if: steps.holen.outputs.cache-matched-key == '' && steps.nochmal.outputs.cache-matched-key == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          n=$(gh api "repos/$GITHUB_REPOSITORY/actions/caches?key=necrobull-&per_page=1" --jq .total_count || echo unbekannt)
+          echo "Gespeicherte Staende bei GitHub: $n"; [ "$n" = "0" ]
       - name: Auswertung rechnen
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}

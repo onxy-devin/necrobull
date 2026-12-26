@@ -8,7 +8,7 @@ aktien_quellen.py  holt alles: Yahoo (Kurse, Firmenzahlen, Ueberschriften), SEC 
 aktien_tiefe.py    rechnet die Pruefpunkte, die Noten und die Erfahrungswerte
 aktien.py          fuehrt alles zusammen, macht die Rangliste und schreibt die Dateien fuer die Seite
 Die Regel fuer die Rangliste ist mit echten Kursen von 2022 bis 2026 nachgerechnet, siehe bot/aktien/pruefung.json. Keine Anlageberatung."""
-import bisect, gzip, hashlib, json, struct, sys, time, traceback, urllib.error
+import bisect, copy, gzip, hashlib, json, math, os, struct, sys, time, traceback, urllib.error
 from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -179,8 +179,21 @@ def lade_stand():
 
 
 def sichere(S):
-    try: CACHE.parent.mkdir(parents=True, exist_ok=True); CACHE.write_bytes(gzip.compress(json.dumps(S, ensure_ascii=False, separators=(",", ":")).encode("utf-8"), 4))
+    """Erst in eine Nebendatei, dann tauschen: Wird der Lauf mittendrin abgebrochen, bleibt der alte Stand heil."""
+    try: CACHE.parent.mkdir(parents=True, exist_ok=True); n = CACHE.with_name(CACHE.name + ".neu"); n.write_bytes(gzip.compress(json.dumps(S, ensure_ascii=False, separators=(",", ":")).encode("utf-8"), 4)); os.replace(n, CACHE)
     except Exception as e: print("Aktien: Zwischenspeicher nicht geschrieben (%s)" % e)
+
+
+def js(o):
+    """JSON ohne NaN und Unendlich, daran wuerde der Browser scheitern."""
+    try: return json.dumps(o, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+    except ValueError: return json.dumps(endlich(o), ensure_ascii=False, separators=(",", ":"))
+
+
+def endlich(o):
+    if isinstance(o, float): return o if math.isfinite(o) else None
+    if isinstance(o, dict): return {k: endlich(v) for k, v in o.items()}
+    return [endlich(v) for v in o] if isinstance(o, (list, tuple)) else o
 
 
 LANDVON = {"US": "USA", "CA": "Kanada", "DE": "Deutschland", "FR": "Frankreich", "GB": "Großbritannien", "JP": "Japan", "AU": "Australien", "SE": "Schweden", "CH": "Schweiz", "CN": "China", "IT": "Italien", "FI": "Finnland", "BM": "Bermuda", "NO": "Norwegen", "NL": "Niederlande", "ES": "Spanien", "HK": "Hongkong", "GR": "Griechenland", "BE": "Belgien",
@@ -289,19 +302,23 @@ def sammle(S, firmen, jetzt, netz, wichtig, branchen, sektoren):
 
 def werte_aus(S, firmen, branchen, sektoren, jetzt):
     """Kennzahlen, Prozentraenge, Branchen. Rueckgabe: je Aktie alle Angaben, Zeilen fuer die Rangliste, Branchen, Bereiche."""
-    K, fx, tr, X, Z, neu = S["k"], S["fx"], S.get("tr", {}), {}, [], {}
+    K, fx, tr, X, Z, neu, krank, fehl = S["k"], S["fx"], S.get("tr", {}), {}, [], {}, S.get("krank", {}), []
     for f in firmen:                                                       # juengster Kurs je Boerse: Wer weit dahinter liegt, wurde noch nicht aufgefrischt und kommt nicht in die Rangliste
         k = K.get(f.sym)
         if k and k.get("c"): neu[f.markt] = max(neu.get(f.markt, 0), k["kt"])
     for f in firmen:
         k = K.get(f.sym)
-        if not k or not k.get("c"): continue
-        z = kennzahlen(k["c"]); rate = fx.get(k["cur"])
+        if not k or not k.get("c") or f.sym in krank: continue
+        z = rate = None
+        with T.einzeln(f.sym, fehl):
+            z = kennzahlen(k["c"]); rate = fx.get(k["cur"])
+            if z and not (k["c"][-1] > 0 and all(math.isfinite(v) for v in z.values() if isinstance(v, float))): z = None; raise ValueError("unbrauchbare Kurse")
         if not z or not rate: continue
         eur = k["c"][-1] / rate; usd = eur * fx["USD"]; kap = k.get("kap") or f.kap0; g = groesse(kap); isin, da = tr.get(f.sym, [f.isin, int(f.tr)]); alt = jetzt - k["kt"] > 16 * TAG or k["kt"] < neu[f.markt] - 4.5 * TAG
         voll = not f.fremd and g != "w" and len(k["c"]) >= 252 and (k.get("u") or 0) >= {"g": 2e7, "m": 1e7, "k": 3e6}[g] and usd >= (5 if f.reg == 0 else 0.3 if g in "gm" else 1)
         m = (BEI_TR if da else 0) | (KRYPTO if f.krypto else 0) | (KLEBT if z["klebt"] and not f.fremd else 0) | (GENUG if voll else 0) | (ALT if alt else 0) | (NEBEN if f.neben else 0) | (FREMD if f.fremd else 0)
         X[f.sym] = dict(f=f, k=k, z=z, m=m, isin=isin, kap=kap, gr=g, cur=k["cur"], eur=eur, fremd=f.fremd); Z.append((f.sym, f.br, f.reg, m) + tuple(r3(z[n]) for n in ("a", "b", "r5", "v250", "s200")) + (g,))
+    if fehl: raise T.Kaputt(fehl)
     feld = [q for q in Z if q[3] & GENUG and not q[3] & (NEBEN | ALT) and q[4] is not None]; oa, ob = sorted(q[4] for q in feld), sorted(q[5] for q in feld)
     for x in X.values():
         if x["z"]["a"] is not None and oa and not x["fremd"]: x["pa"], x["pb"] = bisect.bisect_left(oa, x["z"]["a"]) / len(oa), bisect.bisect_left(ob, x["z"]["b"]) / len(ob)
@@ -320,20 +337,24 @@ def werte_aus(S, firmen, branchen, sektoren, jetzt):
 
 def ergaenze(X, S, genug, jetzt):
     """Meldungen, Analysten, Firmenzahlen und SEC zu jeder Aktie, dann Pruefpunkte, Noten und Erfahrungswerte."""
-    fx = S["fx"]; E = T.lade_erfahrung(FEST); heute = int(jetzt // TAG); fr = S.get("fr", {}); usd = fx["USD"]
+    fx = S["fx"]; E = T.lade_erfahrung(FEST); heute = int(jetzt // TAG); fr = S.get("fr", {}); usd = fx["USD"]; fehl = []
     for s, x in X.items():
-        f, k = x["f"], x["k"]; sec = S.get("sec", {}).get(s) or {}; z = sec.get("z") or [q for q in k.get("zt") or [] if q <= jetzt]
-        n = [q + ["FinanzNachrichten.de"] for q in S.get("n", {}).get(x["isin"], [])] if x["isin"] else []; da = {q[1] for q in n}
-        x["news"] = sorted(n + [q for q in (S.get("ym", {}).get(s) or {}).get("z", []) if q[1] not in da and Q.passt(q[1], f.name, s)], key=lambda q: -q[0])[:14]
-        x["ana"], x["sec"] = S.get("ana", {}).get(x["isin"], []) if x["isin"] else [], {**sec, "m": Q.pflicht(sec.get("m"))}; x["naechste"] = min([q for q in k.get("zt") or [] if q > jetzt - 2 * TAG], default=None) or Q.naechste_zahlen(z, jetzt); x["reakt"] = Q.reaktionen(z, k["d"], k["c"])
-        x["zahlen"] = {} if x["fremd"] else T.zahlen(S.get("fz", {}).get(s), fx, Q.firmenzahlen(fr, f.cik, jetzt, x["branche"] is not None and x["branche"][2] in T.FINANZ) if f.cik and fr else None, (k["dv"], heute, k["c"][-1]) if k.get("dv") is not None else None, x["kap"] * 1e9 / usd if x["kap"] and x["kap"] > 0 else None)
-        x["gefragt"] = bool(x["news"]) or jetzt - (S.get("ym", {}).get(s) or {}).get("ts", 0) < 5 * TAG          # haben wir ueberhaupt nach Meldungen gefragt?
-        w = S.get("wiki", {}).get(s, [0])[1:]; x["wiki"] = [Q.ganze_saetze(w[0])] + w[1:] if w else []
+        with T.einzeln(s, fehl):
+            f, k = x["f"], x["k"]; sec = S.get("sec", {}).get(s) or {}; z = sec.get("z") or [q for q in k.get("zt") or [] if q <= jetzt]
+            n = [q + ["FinanzNachrichten.de"] for q in S.get("n", {}).get(x["isin"], [])] if x["isin"] else []; da = {q[1] for q in n}
+            x["news"] = sorted(n + [q for q in (S.get("ym", {}).get(s) or {}).get("z", []) if q[1] not in da and Q.passt(q[1], f.name, s)], key=lambda q: -q[0])[:14]
+            x["ana"], x["sec"] = S.get("ana", {}).get(x["isin"], []) if x["isin"] else [], {**sec, "m": Q.pflicht(sec.get("m"))}; x["naechste"] = min([q for q in k.get("zt") or [] if q > jetzt - 2 * TAG], default=None) or Q.naechste_zahlen(z, jetzt); x["reakt"] = Q.reaktionen(z, k["d"], k["c"])
+            x["zahlen"] = {} if x["fremd"] else T.zahlen(S.get("fz", {}).get(s), fx, Q.firmenzahlen(fr, f.cik, jetzt, x["branche"] is not None and x["branche"][2] in T.FINANZ) if f.cik and fr else None, (k["dv"], heute, k["c"][-1]) if k.get("dv") is not None else None, x["kap"] * 1e9 / usd if x["kap"] and x["kap"] > 0 else None)
+            x["gefragt"] = bool(x["news"]) or jetzt - (S.get("ym", {}).get(s) or {}).get("ts", 0) < 5 * TAG          # haben wir ueberhaupt nach Meldungen gefragt?
+            w = S.get("wiki", {}).get(s, [0])[1:]; x["wiki"] = [Q.ganze_saetze(w[0])] + w[1:] if w else []
+    if fehl: raise T.Kaputt(fehl)
     V = T.vergleich(X, genug)
     for s, x in X.items():
-        x["pruef"] = P = T.pruefe(x, jetzt, V, usd); x["pro"], x["con"] = T.sortiert(P, 1), T.sortiert(P, -1); x["zahl"] = T.zaehle(P)
-        x["noten"] = None if x["fremd"] else T.noten(x, V); v = x["z"]["v250"] or x["z"]["va"]
-        x["erf"] = (T.erfahrung(E, x.get("pa"), x.get("pb"), x["z"]["v250"], x["gr"]) if not x["fremd"] else None) or T.schwankband(v)
+        with T.einzeln(s, fehl):
+            x["pruef"] = P = T.pruefe(x, jetzt, V, usd); x["pro"], x["con"] = T.sortiert(P, 1), T.sortiert(P, -1); x["zahl"] = T.zaehle(P)
+            x["noten"] = None if x["fremd"] else T.noten(x, V); v = x["z"]["v250"] or x["z"]["va"]
+            x["erf"] = (T.erfahrung(E, x.get("pa"), x.get("pb"), x["z"]["v250"], x["gr"]) if not x["fremd"] else None) or T.schwankband(v)
+    if fehl: raise T.Kaputt(fehl)
     return V
 
 
@@ -355,7 +376,8 @@ def pausen(S):
 FX0 = {"EUR": 1.0, "USD": 1.0707, "GBP": 0.83743, "CHF": 0.9277, "SEK": 11.2465, "DKK": 7.4757, "NOK": 10.6535, "PLN": 4.4253, "JPY": 163.0, "HKD": 8.35, "AUD": 1.63, "CAD": 1.48, "SGD": 1.40}      # nur fuer den allerersten Lauf ohne Netz
 
 
-def lauf(ordner, jetzt=None, zeit=110, netz=None, neu=False):
+def lauf(ordner, jetzt=None, zeit=110, netz=None, neu=False, merken=True):
+    """neu = ohne den gesammelten Stand rechnen (Notfall). merken = am Ende sichern, aber nur, wenn alles geklappt hat."""
     jetzt = jetzt or time.time(); S = {} if neu else lade_stand(); firmen, branchen, sektoren, stand, anzahl = lade_firmen(S)
     if not S.get("k"): S = {"k": {}}; print("Aktien: Zwischenspeicher leer, starte mit den Kursen vom %s" % stand)
     if any(f.sym not in S["k"] for f in firmen[:anzahl]): S["k"].update({s: k for s, k in startkurse(firmen, anzahl).items() if not S["k"].get(s, {}).get("c")})
@@ -365,15 +387,24 @@ def lauf(ordner, jetzt=None, zeit=110, netz=None, neu=False):
     B = bilanz_alt(S.setdefault("bil", P if P and isinstance(P.get("z"), list) else {"z": [], "seit": int(jetzt)}))
     try: sammle(S, firmen, jetzt, netz, set(S.get("vorn", [])), branchen, sektoren)
     except Exception: print("Aktien: Beim Sammeln ging etwas schief, es geht mit dem letzten Stand weiter\n" + traceback.format_exc()[-900:])
-    sichere(S); firmen = lade_firmen(S)[0]; uhr = time.time()
-    X, Z, br, se = werte_aus(S, firmen, branchen, sektoren, jetzt)
-    L = {(a, g, r, q): reihenfolge(Z, 21 if a == "k" else 126, g, r, q) for a in "kl" for g in MUT for r in (None, 0, 1, 2) for q in (None, "g", "m", "k")}
-    haupt = [L[a, g, None, None][:45] for a in "kl" for g in MUT]; S["vorn"] = list(dict.fromkeys([s for i in range(45) for l in haupt for s in l[i:i + 1]] + [s for l in L.values() for s in l[:10]] + [x["f"].sym for x in sorted(X.values(), key=lambda x: -(x["k"].get("u") or 0))[:60]] + [f.sym for f in firmen if f.fremd]))
-    genug = [q[0] for q in Z if q[3] & GENUG and not q[3] & (NEBEN | ALT) and q[4] is not None]; namen = {f.sym: f.name for f in firmen}; kurz = {(a, g): L[a, g, None, None] for a in "kl" for g in MUT}
-    neu = bilanz_fort(B, namen, kurz, S["k"], durchschnitt(S["k"], genug), genug, jetzt); V = ergaenze(X, S, genug, jetzt)
+    firmen = lade_firmen(S)[0]; uhr = time.time(); S["krank"] = {s: t for s, t in S.get("krank", {}).items() if t > jetzt - 3 * TAG}; B0 = copy.deepcopy(B)
     import ki_aktien as KA
-    if (S.get("ki_ab") or [0])[0] != KA.TIEF["v"]: S["ki_ab"] = [KA.TIEF["v"], int(jetzt)]          # neue Anweisungen fuer die KI: aeltere Pruefungen gelten nicht mehr
-    D = schreibe(ordner, S, firmen, X, br, se, branchen, sektoren, B, jetzt); KA.schreibe({**D, "markt": V["markt"]}, X, kurz, ordner, jetzt); sichere(S)
+    for runde in range(6):          # Laesst sich eine Aktie nicht rechnen, bleibt nur sie 3 Tage draussen, und alle anderen werden noch einmal gerechnet
+        B = S["bil"] = copy.deepcopy(B0)
+        try:
+            X, Z, br, se = werte_aus(S, firmen, branchen, sektoren, jetzt)
+            L = {(a, g, r, q): reihenfolge(Z, 21 if a == "k" else 126, g, r, q) for a in "kl" for g in MUT for r in (None, 0, 1, 2) for q in (None, "g", "m", "k")}
+            haupt = [L[a, g, None, None][:45] for a in "kl" for g in MUT]; S["vorn"] = list(dict.fromkeys([s for i in range(45) for l in haupt for s in l[i:i + 1]] + [s for l in L.values() for s in l[:10]] + [x["f"].sym for x in sorted(X.values(), key=lambda x: -(x["k"].get("u") or 0))[:60]] + [f.sym for f in firmen if f.fremd]))
+            genug = [q[0] for q in Z if q[3] & GENUG and not q[3] & (NEBEN | ALT) and q[4] is not None]; namen = {f.sym: f.name for f in firmen}; kurz = {(a, g): L[a, g, None, None] for a in "kl" for g in MUT}
+            neu = bilanz_fort(B, namen, kurz, S["k"], durchschnitt(S["k"], genug), genug, jetzt); V = ergaenze(X, S, genug, jetzt)
+            if (S.get("ki_ab") or [0])[0] != KA.TIEF["v"]: S["ki_ab"] = [KA.TIEF["v"], int(jetzt)]          # neue Anweisungen fuer die KI: aeltere Pruefungen gelten nicht mehr
+            D = schreibe(ordner, S, firmen, X, br, se, branchen, sektoren, B, jetzt); KA.schreibe({**D, "markt": V["markt"]}, X, kurz, ordner, jetzt)
+            break
+        except T.Kaputt as e:
+            print("Aktien: FEHLER bei einzelnen Aktien, sie bleiben 3 Tage draussen: %s" % e)
+            if runde == 5 or len(e.l) > 300: raise
+            S["krank"].update({s: int(jetzt) for s, _ in e.l})
+    if merken: sichere(S)
     print("Aktien: %d auf der Liste, %d mit Kurs, davon %d frisch, %d gut handelbar, %d mit Firmenzahlen, %d Vorschlaege in der Bilanz (%d neu), gerechnet in %.0f s. Vorn (1 Monat, mittel): %s" % (len(firmen), len(X), sum(1 for x in X.values() if x["k"]["ts"]), len(genug), sum(1 for x in X.values() if x["zahlen"].get("bis")), len(B["z"]), neu, time.time() - uhr, ", ".join(namen[s] for s in kurz["k", "n"][:5])))
     return D, X, kurz, S
 
@@ -386,22 +417,24 @@ def schreibe(ordner, S, firmen, X, br, se, branchen, sektoren, B, jetzt):
     """Alle Dateien fuer die Seite: aktien.json (Tabelle der gut handelbaren), aktien_mehr.json (alle uebrigen), aktien_test.json (Test und Rueckblick),
     aktien/<Kuerzel>.json (eine Aktie), aktien_bilanz.json, aktien.html"""
     import ki as KI
-    ordner = Path(ordner); (ordner / "aktien").mkdir(parents=True, exist_ok=True); laender = sorted({f.land for f in firmen}); waehr = sorted({x["cur"] for x in X.values()}); li, wi = {l: i for i, l in enumerate(laender)}, {w: i for i, w in enumerate(waehr)}; haupt, rest = [], []
+    ordner = Path(ordner); (ordner / "aktien").mkdir(parents=True, exist_ok=True); laender = sorted({f.land for f in firmen}); waehr = sorted({x["cur"] for x in X.values()}); li, wi = {l: i for i, l in enumerate(laender)}, {w: i for i, w in enumerate(waehr)}; haupt, rest, fehl = [], [], []
     for f in firmen:
         s, x = f.sym, X.get(f.sym)
         if not x: rest.append([s, f.name, f.isin, f.reg, li[f.land], f.br, f.sek, f.kap0 or None, None, None, (BEI_TR if f.tr else 0) | (NEBEN if f.neben else 0) | (FREMD if f.fremd else 0) | "gmkw".index(groesse(f.kap0)) << 8] + [None] * 8 + [0, 0, 0]); continue
-        k, q = x["k"], x["z"]
-        z = [s, f.name, x["isin"], f.reg, li[f.land], f.br, f.sek, r3(x["kap"]), float("%.6g" % x["eur"]), wi[x["cur"]], x["m"] | "gmkw".index(x["gr"]) << 8] + [r3(q[n]) for n in ("a", "b", "r5", "r21", "r126", "r252")] + [r3(q["v250"] or (q["va"] if x["fremd"] else None)), r3(q["s200"]), int(k["kt"]), x["naechste"] or 0, len(x["news"])]
-        (haupt if x["m"] & (GENUG | FREMD) else rest).append(z)
-        c = k["c"][-252:]; mx = max(c); d = k["d"][-252:]; a = k["c"]; n = len(a); sm = [sum(a[i - 199:i + 1]) / 200 if i >= 199 else None for i in range(max(0, n - 252), n, 5)]        # Schnitt der letzten 200 Tage, jeder fuenfte Punkt genuegt
-        x["eins"] = {"s": s, "ts": int(jetzt), "kt": k["kt"], "px": k["c"][-1], "c": [round(y / mx * 9999) for y in c], "mx": float("%.6g" % mx), "l": [y and round(y / mx * 9999) for y in sm], "d0": d[0], "d": [b - a for a, b in zip(d, d[1:])], "pro": x["pro"], "con": x["con"], "neutral": [q[2] for q in x["pruef"] if q[1] == 0], "zahl": x["zahl"],
-                     "noten": x["noten"], "erf": x["erf"], "zahlen": x["zahlen"], "reakt": x["reakt"], "naechste": x["naechste"], "sec": x["sec"].get("m", []), "news": x["news"], "ana": x["ana"], "wiki": x["wiki"], "rueck": r3(q["rueck"]), "wo": q["wo"], "u": round((k.get("u") or 0) / S["fx"]["USD"])}
+        with T.einzeln(s, fehl):
+            k, q = x["k"], x["z"]
+            z = [s, f.name, x["isin"], f.reg, li[f.land], f.br, f.sek, r3(x["kap"]), float("%.6g" % x["eur"]), wi[x["cur"]], x["m"] | "gmkw".index(x["gr"]) << 8] + [r3(q[n]) for n in ("a", "b", "r5", "r21", "r126", "r252")] + [r3(q["v250"] or (q["va"] if x["fremd"] else None)), r3(q["s200"]), int(k["kt"]), x["naechste"] or 0, len(x["news"])]
+            if any(isinstance(v, float) and not math.isfinite(v) for v in z): raise ValueError("unendliche Zahl")
+            (haupt if x["m"] & (GENUG | FREMD) else rest).append(z)
+            c = k["c"][-252:]; mx = max(c); d = k["d"][-252:]; a = k["c"]; n = len(a); sm = [sum(a[i - 199:i + 1]) / 200 if i >= 199 else None for i in range(max(0, n - 252), n, 5)]        # Schnitt der letzten 200 Tage, jeder fuenfte Punkt genuegt
+            x["eins"] = {"s": s, "ts": int(jetzt), "kt": k["kt"], "px": k["c"][-1], "c": [round(y / mx * 9999) for y in c], "mx": float("%.6g" % mx), "l": [y and round(y / mx * 9999) for y in sm], "d0": d[0], "d": [b - a for a, b in zip(d, d[1:])], "pro": x["pro"], "con": x["con"], "neutral": [q[2] for q in x["pruef"] if q[1] == 0], "zahl": x["zahl"],
+                         "noten": x["noten"], "erf": x["erf"], "zahlen": x["zahlen"], "reakt": x["reakt"], "naechste": x["naechste"], "sec": x["sec"].get("m", []), "news": x["news"], "ana": x["ana"], "wiki": x["wiki"], "rueck": r3(q["rueck"]), "wo": q["wo"], "u": round((k.get("u") or 0) / S["fx"]["USD"])}
+    if fehl: raise T.Kaputt(fehl)
     nach = {x["isin"]: s for s, x in X.items() if x["isin"]}; news = sorted([[n[0], nach[i], n[1], n[2], "FinanzNachrichten.de"] for i, l in S.get("n", {}).items() if i in nach for n in l], reverse=True)[:40]; ana = sorted([[a[0], nach[i]] + a[1:] for i, l in S.get("ana", {}).items() if i in nach for a in l], reverse=True)[:40]
     g = lambda G: sorted([[b["n"], b["z"], r3(b["r21"]), r3(b["r126"]), r3(b["r252"]), r3(b["ueber"])] for b in G.values() if b["n"] != "Sonstige"], key=lambda y: -y[3]); spalte = lambda L: [list(q) for q in zip(*L)] if L else [[] for _ in SPALTEN]
     fertig = [z for z in B["z"] if z["r"] == "k" and "21" in z["e"]]; test = {"pruefung": json.loads((FEST / "pruefung.json").read_text(encoding="utf-8")), "rueckblick": json.loads((FEST / "rueckblick.json").read_text(encoding="utf-8"))}
     D = {"v": 2, "ts": int(jetzt), "kt": max((x["k"]["kt"] for x in X.values()), default=0), "ki": KI.adresse(), "kiab": (S.get("ki_ab") or [0, 0])[1], "usd": S["fx"]["USD"], "laender": laender, "waehrungen": waehr, "branchen": branchen, "sektoren": sektoren, "sp": SPALTEN, "w": spalte(haupt), "anz": {"alle": len(haupt) + len(rest), "tr": sum(1 for z in haupt + rest if z[10] & BEI_TR), "mehr": len(rest)},
          "br": g(br), "se": g(se), "news": news, "ana": ana, "termine": termine(jetzt), "quellen": [[k] + v for k, v in sorted(S.get("quellen", {}).items())], "bilanz": {"seit": B.get("seit"), "n": len(B["z"]), "fertig": len(fertig), "plus": sum(1 for z in fertig if z["e"]["21"][0] > 0)}, "bau": bau()}
-    js = lambda o: json.dumps(o, ensure_ascii=False, separators=(",", ":"))
     for name, o in (("aktien.json", D), ("aktien_mehr.json", {"ts": int(jetzt), "laender": laender, "waehrungen": waehr, "w": spalte(rest)}), ("aktien_test.json", test), ("aktien_bilanz.json", B)): (ordner / name).write_text(js(o), encoding="utf-8")
     (ordner / "aktien.html").write_text(html_seite(D["bau"]), encoding="utf-8"); return {**D, **test, "bilanz": B}
 
@@ -423,11 +456,14 @@ def html_seite(kennung):
     return s
 
 
+def start(ziel):
+    """Geht etwas grundsaetzlich schief: erst der letzte gute Stand ohne neue Daten, dann die Startkurse. Beides ueberschreibt den gesammelten Stand nicht."""
+    for was, dann in (({}, "neuer Versuch mit dem letzten guten Stand"), ({"zeit": 0, "merken": False}, "neuer Versuch mit den Startkursen"), ({"zeit": 40, "neu": True, "merken": False}, "die Seite kommt diesmal ohne Zahlen")):
+        try: return lauf(ziel, **was)
+        except Exception: print("Aktien: FEHLER, %s\n%s" % (dann, traceback.format_exc()[-1500:]))
+    Path(ziel).mkdir(exist_ok=True); (Path(ziel) / "aktien.html").write_text(html_seite(bau()), encoding="utf-8")
+
+
 if __name__ == "__main__":
-    t = time.time(); ziel = sys.argv[1] if len(sys.argv) > 1 else "public"
-    try: lauf(ziel)
-    except Exception:
-        print("Aktien: FEHLER, neuer Versuch ohne den Zwischenspeicher\n" + traceback.format_exc()[-1500:])
-        try: lauf(ziel, zeit=40, neu=True)
-        except Exception: print("Aktien: FEHLER, die Seite kommt diesmal ohne Zahlen\n" + traceback.format_exc()[-1500:]); Path(ziel).mkdir(exist_ok=True); (Path(ziel) / "aktien.html").write_text(html_seite(bau()), encoding="utf-8")
+    t = time.time(); start(sys.argv[1] if len(sys.argv) > 1 else "public")
     print("Aktien: fertig nach %.0f Sekunden" % (time.time() - t))

@@ -202,6 +202,38 @@ def test_ganzer_lauf_ohne_internet():
         h = (p / "aktien.html").read_text(encoding="utf-8"); assert not re.search(r"/\*(CSS|THREE|HAUS|FIRMA|APP|KI)\*/|__(BAU|SCHRIFT_TAFEL|SCHRIFT_TEXT)__", h) and h.count("<script>") == 5 and 'data-bau="%s"' % D["bau"] in h
 
 
+def test_kaputte_aktie_stoert_die_anderen_nicht():
+    """Eine einzige Aktie mit irren Kursen hat am 26.12.2026 den ganzen Lauf umgeworfen und den gesammelten Stand geloescht."""
+    assert T.erfahrung(T.lade_erfahrung(A.FEST), .9, .9, 5.0, "k") is None and T.schwankband(9.0) is None and max(z[4] for z in T.schwankband(0.29)) <= 1100
+    with tempfile.TemporaryDirectory() as o:
+        alt = A.CACHE; A.CACHE = Path(o) / "cache" / "a.json.gz"; p = Path(o) / "p"
+        try:
+            with contextlib.redirect_stdout(io.StringIO()): D, X, L, S = A.lauf(p, jetzt=JETZT, netz=Netz())
+            s = [q for q in L["k", "n"][:80]]; wild, nan, null, zahl = s[3], s[9], s[14], s[20]; n = len(S["k"][wild]["c"])
+            S["k"][wild]["c"] = [0.0001 if i % 2 else 900.0 for i in range(n)]; S["k"][nan]["c"][-3] = float("nan"); S["k"][null]["c"][-1] = 0.0; S["fz"] = {zahl: {"ts": 1, "v": 1, "u": "kaputt"}}; A.sichere(S)
+            aus = io.StringIO()
+            with contextlib.redirect_stdout(aus): D, X, L2, S = A.lauf(p, jetzt=JETZT + 300, netz=Netz())
+            t = aus.getvalue(); assert "FEHLER bei einzelnen Aktien" in t and nan in S["krank"] and null in S["krank"] and zahl in S["krank"] and wild not in S["krank"], t[:900]
+            assert len(X) > 3000 and nan not in X and wild in X and wild not in L2["k", "n"][:100] and s[0] in X
+            for q in ("aktien.json", "aktien_mehr.json", "aktien/%s.json" % wild, "aktien/%s.json" % s[0], "ki_aktien.json"): json.loads((p / q).read_text(encoding="utf-8"), parse_constant=lambda c: 1 / 0)          # kein NaN, daran scheitert der Browser
+            with contextlib.redirect_stdout(io.StringIO()): D, X, L3, S = A.lauf(p, jetzt=JETZT + 4 * A.TAG, netz=Netz())
+            assert nan in S["krank"] and S["krank"][nan] > JETZT + 3 * A.TAG                                          # nach 3 Tagen ein neuer Versuch
+            # Notfall: Rechnen geht gar nicht. Der gesammelte Stand bleibt, wie er war
+            v = A.CACHE.read_bytes(); w, NT = A.werte_aus, A.Netz; A.werte_aus = lambda *a: 1 / 0; A.Netz = lambda *a: Netz(); aus = io.StringIO()
+            try:
+                with contextlib.redirect_stdout(aus): A.start(Path(o) / "q")
+            finally: A.werte_aus, A.Netz = w, NT
+            assert A.CACHE.read_bytes() == v and (Path(o) / "q" / "aktien.html").exists() and aus.getvalue().count("FEHLER") == 3 and not list(A.CACHE.parent.glob("*.neu")), aus.getvalue()[:400]
+            mal = [0]; A.Netz = lambda *a: Netz()
+            def einmal(*a): mal[0] += 1; return w(*a) if mal[0] > 1 else 1 / 0
+            A.werte_aus = einmal
+            try:
+                with contextlib.redirect_stdout(io.StringIO()): r = A.start(Path(o) / "r")
+            finally: A.werte_aus, A.Netz = w, NT
+            assert len(r[1]) > 3000 and A.CACHE.read_bytes() == v and (Path(o) / "r" / "aktien.json").exists()                          # zweiter Versuch: der letzte gute Stand
+        finally: A.CACHE = alt
+
+
 def test_ganze_saetze_aus_stichworten():
     for q, soll in (("Kein Aufwärtstrend: \u221244 % in 12 Monaten.", "In 12 Monaten hat sie 44 % verloren."), ("Die Firma wächst: 20,6 Mrd. € Umsatz im Quartal bis Ende November, +38 % zum Vorjahr.", "Der Umsatz ist im Quartal bis Ende November um 38 % auf 20,6 Mrd. € gewachsen."),
                     ("Der Gewinn sinkt: 85 Mio. € im Quartal bis Ende September, \u221220 % zum Vorjahr.", "Der Gewinn ist im Quartal bis Ende September um 20 % auf 85 Mio. € gesunken."), ("Teurer als die Branche: Du zahlst das 60-Fache des Jahresgewinns, üblich ist das 30-Fache.", "Sie ist teurer als ihre Branche: Du zahlst das 60-Fache des Jahresgewinns, üblich ist das 30-Fache."),

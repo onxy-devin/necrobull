@@ -6,7 +6,6 @@ So muss die KI keine Zahlen raten. Hier stehen nur Dinge, die auch auf der oeffe
 
 Die gruendliche Pruefung ("tief") laeuft in fuenf Schritten: Zahlen, Meldungen, Chancen, Risiken, Leitung. Jeder Schritt denkt nach, bevor er schreibt.
 Am Ende vergleicht der Dienst jede Zahl im Text mit den Daten. Wer etwas an den Anweisungen aendert, braucht dafuer nur die Seite neu hochzuladen, nicht den Dienst."""
-import json
 import re
 from datetime import datetime
 from pathlib import Path
@@ -418,8 +417,10 @@ def schreibe(D, X, L, ordner, jetzt):
     ordner = Path(ordner); platz = {}
     for (r, g), l in L.items():
         for i, s in enumerate(l): platz.setdefault(s, []).append((r, g, i + 1, len(l)))
-    js = lambda o: json.dumps(o, ensure_ascii=False, separators=(",", ":"))
-    for s, x in X.items(): x["eins"]["wissen"] = wissen_aktie(x, D, platz.get(s), bool(x["m"] & (A.GENUG | A.FREMD) or x["news"] or x["gr"] != "w")); (ordner / "aktien" / (s + ".json")).write_text(js(x["eins"]), encoding="utf-8")
+    js = A.js; fehl = []
+    for s, x in X.items():
+        with T.einzeln(s, fehl): x["eins"]["wissen"] = wissen_aktie(x, D, platz.get(s), bool(x["m"] & (A.GENUG | A.FREMD) or x["news"] or x["gr"] != "w")); (ordner / "aktien" / (s + ".json")).write_text(js(x["eins"]), encoding="utf-8")
+    if fehl: raise T.Kaputt(fehl)
     kurz = [{**m, "opt": {**m["opt"], **({"max_completion_tokens": 420} if "max_completion_tokens" in m["opt"] else {"max_tokens": 420})}} for m in MODELLE]
     (ordner / "ki_aktien.json").write_text(js({"v": 2, "ts": D["ts"], "modelle": [IM_GESPRAECH] + MODELLE, "orte": MODULE, "anweisung": ANWEISUNG, "lage": lage(D, X, L, jetzt), "woerter": woerter(D), "auftraege": {"fazit": {"anweisung": FAZIT, "frage": "Fass das Wichtigste zu dieser Aktie in vier Sätzen zusammen.", "modelle": kurz}}, "tief": {**TIEF, "gilt": int(max(0, min(TIEF["gilt"], jetzt - D.get("kiab", 0) + 900)))}}), encoding="utf-8")
     (ordner / "ki_plan.json").write_text(js({"ts": D["ts"], "kt": D["kt"], "l": plan(L)}), encoding="utf-8")
