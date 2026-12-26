@@ -673,7 +673,7 @@ def grid(m, fein, start_ts, funding=None, futures=False, schritt=5.0, tage=30, p
             unten = [x for j, x in enumerate(L) if x < c and (d < 0 or not voll(j))]; oben = [x for j, x in enumerate(L) if x > c and (d > 0 or not voll(j - 1))]
             if d > 0 and unten: K.naechste = [(1, unten[-1], "sofort")]
             if d < 0 and oben: K.naechste = [(-1, oben[0], "sofort")]
-            K.grid = [round(x) for x in L]
+            K.grid = [_ganz(x) for x in L]
         else:
             i = k1.fertig(t)
             K.naechste = [(1, max(k1.sma(50)[i], k1.sma(200)[i]), "Tagesschluss")] + ([(-1, min(k1.sma(50)[i], k1.sma(200)[i]), "Tagesschluss")] if futures else [])
@@ -829,7 +829,11 @@ def _duenn(kurve, n=110):
     f = (len(kurve) - 1) / float(n - 1); return [kurve[int(round(i * f))] for i in range(n)]
 
 
-def _r(v, n=1): return None if v is None else round(v, n)
+STELLEN = 1               # Nachkommastellen fuer Kurse: BTC 1, kleinere Muenzen mehr (siehe muenzen.py)
+
+
+def _r(v, n=None): return None if v is None else round(v, STELLEN if n is None else n)
+def _ganz(v): return round(v) if STELLEN < 2 else round(v, STELLEN)
 
 
 def _seit(kurve, s):
@@ -846,7 +850,7 @@ def kompakt(b, K, langzeit=None, max_trades=40):
                 nt=len(T), w=len(gw), dd=round(K.dd, 1), geb=round(K.geb, 2), fu=round(K.fund, 2), sg=_r(sum(gw) / len(gw), 2) if gw else None, sv=_r(sum(vl) / len(vl), 2) if vl else None,
                 br=round(K.bremse(eq), 2), skip=K.skip, d1=_seit(K.kurve, 86400), d7=_seit(K.kurve, 7 * 86400), k=[[int(t), round(v, 1)] for t, v in _duenn(K.kurve)],
                 off=[dict(d=o["d"], t=int(o["t"]), e=_r(o["ein"]), s=_r(o["stop"]), z=_r(o["ziel"]), w=_r(o["wert"], 2), p=_r(o["pnl"], 2), m=round(o["menge"], 8), x=o["teile"], g=_r(o["geb"], 2)) for o in K.offen],
-                nx=[[d, round(l), a] for d, l, a in K.naechste if l], grid=getattr(K, "grid", None), lz=langzeit,
+                nx=[[d, _ganz(l), a] for d, l, a in K.naechste if l], grid=getattr(K, "grid", None), lz=langzeit,
                 tr=[[int(t["t"]), t["d"], _r(t["ein"]), _r(t["aus"]), int(t["t_aus"]), _r(t["wert"], 0), _r(t["netto"], 2), t["grund"], _r(t["stop"]), _r(t["ziel"]), _r(t["r"], 2)] for t in T[-max_trades:]])
 
 
@@ -870,5 +874,5 @@ def marken(m, px, ts):
     for n, v in out:                                        # gleiche Kurse nur einmal nennen
         g = next((e for e in erg if abs(e[1] / v - 1) < 0.0005), None)
         if g: g[0] += " / " + n
-        else: erg.append([n, round(v)])
+        else: erg.append([n, _ganz(v)])
     return erg

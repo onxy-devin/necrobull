@@ -74,7 +74,7 @@ def hole_stimmung():
 
 def hole_krypto():
     d = _json("https://api.coingecko.com/api/v3/global")["data"]
-    return {"dom": round(float(d["market_cap_percentage"]["btc"]), 1), "mcap": round(float(d["total_market_cap"]["usd"]) / 1e9), "chg": round(float(d["market_cap_change_percentage_24h_usd"]), 1)}
+    return {"dom": round(float(d["market_cap_percentage"]["btc"]), 1), "an": {k: round(float(d["market_cap_percentage"][k]), 1) for k in ("eth", "sol") if k in d["market_cap_percentage"]}, "mcap": round(float(d["total_market_cap"]["usd"]) / 1e9), "chg": round(float(d["market_cap_change_percentage_24h_usd"]), 1)}
 
 
 MAERKTE = [("spx", "S&P 500", "^GSPC", "SP500", 0), ("ndq", "Nasdaq", "^IXIC", "NASDAQCOM", 0), ("dxy", "US-Dollar", "DX-Y.NYB", "DTWEXBGS", 2),
@@ -143,20 +143,21 @@ FED_DE = [(r"issues FOMC statement", "Die US-Notenbank veröffentlicht ihren Zin
           (r"^Minutes of the Federal Open Market", "Das Protokoll der letzten Fed-Sitzung ist da"), (r"schedule of Federal Open Market", "Die US-Notenbank nennt ihre Sitzungstermine")]
 
 
-def bewerte_news(items, jetzt, tage=4, maxn=30):
-    """Filtert auf BTC-relevante Meldungen, ordnet ein Thema zu und schaetzt die Wirkung nach Stichwoertern."""
+def bewerte_news(items, jetzt, tage=4, maxn=30, relevant=RELEVANT, weg=WEG, doch=r"bitcoin.*(?:kurs|dollar|etf)|\betfs?\b"):
+    """Filtert auf BTC-relevante Meldungen, ordnet ein Thema zu und schaetzt die Wirkung nach Stichwoertern. Andere Muenzen geben eigene Muster mit (muenzen.py)."""
     out, titel = [], []
     for x in sorted(items, key=lambda z: -z["t"]):
         ti = x["ti"]; k = ti.lower(); fed = x["q"] == "US-Notenbank"
         if x["t"] > jetzt + 3600 or jetzt - x["t"] > (30 if fed else tage) * 86400: continue
-        if not re.search(RELEVANT, k) or re.search(WEG, k) and not re.search(r"bitcoin.*(?:kurs|dollar|etf)|\betfs?\b", k): continue
+        if not re.search(relevant, k) or re.search(weg, k) and not re.search(doch, k): continue
         if fed:
             de = next((d for m, d in FED_DE if re.search(m, ti)), None)
             if not de: continue
             ti = de; k = de.lower()
         w = set(re.findall(r"[a-zäöüß]{5,}|\d{2,}", k))
-        if any(len(w & v) >= 0.6 * min(len(w), len(v)) and abs(x["t"] - t) < 86400 for v, t in titel if v and w): continue   # fast gleiche Meldung
-        titel.append((w, x["t"])); g, s = len(re.findall(GUT, k)), len(re.findall(SCHLECHT, k))
+        um = {m for m, r_ in (("btc", r"bitcoin|\bbtc\b"), ("eth", r"ethereum|\beth\b"), ("sol", r"solana|\bsol\b")) if re.search(r_, k)}
+        if any(len(w & v) >= 0.6 * min(len(w), len(v)) and abs(x["t"] - t) < 86400 and not (um and u and not um & u) for v, t, u in titel if v and w): continue   # fast gleiche Meldung (aber "Bitcoin steigt" und "Ethereum steigt" sind zwei)
+        titel.append((w, x["t"], um)); g, s = len(re.findall(GUT, k)), len(re.findall(SCHLECHT, k))
         if re.search(r"(?:kehr|stopp|beend)\w*.{0,40}abfl", k): g += 1; s -= 1
         th = next((n for n, m in THEMEN if re.search(m, k)), None); w_ = 1 if re.search(WICHTIG, k) else 0; r = 0 if fed else (1 if g > s else -1 if s > g else 0); meinung = not fed and re.search(MEINUNG, k)
         if meinung: w_ = 0
@@ -232,7 +233,7 @@ def lage(px, sma50, sma200, funding, w):
     out = []
     def add(id_, n, wert, r, satz, b=0): out.append({"id": id_, "n": n, "v": wert, "r": r, "s": satz, "b": b})
     for id_, n, m in (("t200", "Großer Trend (200 Tage)", sma200), ("t50", "Mittlerer Trend (50 Tage)", sma50)):
-        if m: a = _pct(px, m); add(id_, n, vz(a) + " %", 1 if a > 0 else -1, "BTC liegt %s der Linie bei %s $." % ("über" if a > 0 else "unter", eu(m)), 1)
+        if m: a = _pct(px, m); add(id_, n, vz(a) + " %", 1 if a > 0 else -1, "BTC liegt %s der Linie bei %s $." % ("über" if a > 0 else "unter", eu(m, 0 if m >= 1000 else 2)), 1)
     if funding is not None:
         f = 100 * funding; add("fund", "Funding", vz(f, 4) + " %", -1 if f >= 0.03 else 1 if f <= -0.005 else 0,
                                "Sehr viele setzen auf Long, das macht den Markt anfällig." if f >= 0.03 else "Shorts zahlen drauf, das kann den Kurs nach oben drücken." if f <= -0.005 else "Normal. Weder Long noch Short ist überhitzt.", 1)

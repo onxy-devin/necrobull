@@ -30,9 +30,19 @@ a{color:inherit}button{font:inherit;color:inherit}
 .vorspann #start,.vorspann #kopf{opacity:0;transition:none}
 #start{position:relative;z-index:2;pointer-events:none}
 #start a{pointer-events:auto}
-#preis .was{font-size:17px;color:var(--leise)}
+#preis .was{font-size:17px;color:var(--leise)}#preis .was:empty{display:none}
+/* Umschalter Bitcoin, Ethereum, Solana: drei Woerter mit der Veraenderung von heute, das gewaehlte ist unterstrichen */
+.muenzen{display:flex;flex-wrap:wrap;gap:0 24px;pointer-events:auto}.muenzen[hidden]{display:none}
+.muenzen button{border:0;background:none;padding:7px 0 9px;color:inherit;font:inherit;font-size:16.5px;line-height:1.25;text-align:left;cursor:pointer;position:relative;opacity:.66;transition:opacity .2s}
+.muenzen button:hover,.muenzen button[aria-pressed=true]{opacity:1}.muenzen button b{font-weight:700;display:block}
+.muenzen button::after{content:"";position:absolute;left:0;right:0;bottom:2px;height:3px;border-radius:2px;background:currentColor;transform:scaleX(0);transform-origin:left;transition:transform .25s}
+.muenzen button[aria-pressed=true]::after{transform:none}.muenzen button:hover:not([aria-pressed=true])::after{transform:scaleX(.35)}
+.muenzen button[aria-busy=true]{opacity:1}.muenzen button[aria-busy=true]::after{transform:none;animation:muenzladen 1s ease-in-out infinite alternate}@keyframes muenzladen{from{transform:scaleX(.15)}to{transform:scaleX(1)}}
+.muenzen span{font-size:14.5px;font-weight:600}.muenzen p{flex:1 0 100%;font-size:15px;margin:2px 0 4px}
+#preis .muenzen{margin-bottom:14px}#band .muenzen{margin-top:14px}#band .muenzen span{display:none}
+.wartet #preis>*:not(.muenzen),.wartet #wichtig,.wartet #wegweiser .s,.wartet #band .satz,.wartet #band .neben,.wartet #inhalt{visibility:hidden}
 #preis .kurs{font:800 clamp(64px,7vw,104px)/.92 Tafel,sans-serif;letter-spacing:-.01em;margin-left:-3px}
-#preis .aend{font-weight:650;font-size:19px;margin-top:8px}
+#preis .aend{font-weight:650;font-size:19px;margin-top:8px}#preis .kurz{display:none}
 #preis dl{margin-top:26px;border-bottom:1px solid var(--linie)}
 #preis dl a{display:grid;grid-template-columns:1fr auto minmax(72px,auto);align-items:baseline;gap:8px;white-space:nowrap;padding:9px 0;border-top:1px solid var(--linie);text-decoration:none}
 #preis dt{color:var(--leise)}#preis dd{font-weight:650;text-align:right}
@@ -245,7 +255,7 @@ a.rang:hover .t b{text-decoration:underline;text-underline-offset:4px}
 .kiantwort p a,.kiantwort li a{font-weight:650;text-underline-offset:4px;text-decoration-color:rgba(238,242,255,.45)}
 .kiantwort p a:hover,.kiantwort li a:hover{text-decoration-color:currentColor}
 .kizu{display:flex;align-items:center;gap:11px;width:fit-content;margin-top:15px;font-weight:650;text-decoration:none}
-.kizu+.kizu{margin-top:9px}.kizu .stock{font-style:normal;flex:none}.kizu:hover{text-decoration:underline;text-underline-offset:4px}
+button.kizu{border:0;background:none;padding:0;color:inherit;font:inherit;font-weight:650;text-align:left;cursor:pointer}.kizu+.kizu{margin-top:9px}.kizu .stock{font-style:normal;flex:none}.kizu:hover{text-decoration:underline;text-underline-offset:4px}
 .kifehler{color:#ffd166}
 .kiantwort .kinote{margin-top:12px;font-size:14px;line-height:1.4;color:var(--leise)}.kiantwort .kinach{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}.kiantwort .kinach li{padding:0;margin:0}.kiantwort .kinach li::before{content:none}
 .kinach button{border:1px solid #4a5488;border-radius:10px;background:none;padding:8px 12px;font-size:15px;font-weight:600;line-height:1.3;text-align:left;cursor:pointer}.kinach button:hover{border-color:var(--text)}
@@ -277,6 +287,8 @@ a.rang:hover .t b{text-decoration:underline;text-underline-offset:4px}
   #preis .was,#preis .klein,#preis dl a+a{display:none}
   #preis .kurs{font-size:46px}#preis .aend{font-size:15px;margin-top:3px;white-space:nowrap}
   #preis dl{margin:0;border:0}
+  .mehrere #preis{flex-wrap:wrap;row-gap:4px}.mehrere #preis dl{position:absolute;right:0;top:4px}
+  .mehrere #preis>div:not(.muenzen){display:flex;align-items:baseline;gap:10px}.mehrere #preis .aend{margin:0}#preis .lang{display:none}#preis .kurz{display:inline}#preis .muenzen{flex:1 0 100%;margin-bottom:0;gap:0 22px}#preis .muenzen button{padding:5px 0 8px;font-size:16px}#preis .muenzen span{display:none}
   #preis dl a{border:0;padding:0;grid-template-columns:auto auto;gap:0 8px;justify-content:end;line-height:1.3}
   #preis dl dt{grid-column:1/-1;text-align:right;font-size:15px}
   #preis dl dd:nth-of-type(1){font:750 25px/1.1 Tafel,sans-serif}#preis dl dd:nth-of-type(2){font-size:15px}
@@ -303,9 +315,11 @@ a.rang:hover .t b{text-decoration:underline;text-underline-offset:4px}
   .mitki #kiknopf{top:calc(8px + env(safe-area-inset-top));height:38px;padding:0 15px 0 11px}.mitki.offen #kiknopf{top:auto;height:48px;padding:0 19px 0 14px}
   #preis{top:calc(57px + env(safe-area-inset-top))}
   #platz{top:calc(127px + env(safe-area-inset-top));height:calc(var(--hh) - 131px - env(safe-area-inset-top))}
+  .mehrere #platz{top:calc(164px + env(safe-area-inset-top));height:calc(var(--hh) - 168px - env(safe-area-inset-top))}
 }
-@media (max-width:999px) and (min-width:700px){#preis{top:calc(62px + env(safe-area-inset-top))}#preis .kurs{font-size:64px}#platz{top:calc(156px + env(safe-area-inset-top));height:calc(var(--hh) - 168px - env(safe-area-inset-top))}}
+@media (max-width:999px) and (min-width:700px){#preis{top:calc(62px + env(safe-area-inset-top))}#preis .kurs{font-size:64px}#platz{top:calc(156px + env(safe-area-inset-top));height:calc(var(--hh) - 168px - env(safe-area-inset-top))}.mehrere #platz{top:calc(194px + env(safe-area-inset-top));height:calc(var(--hh) - 206px - env(safe-area-inset-top))}}
 @supports (height:100svh){@media (max-width:999px){:root{--hh:calc(100svh - 46px)}}}
+@media (max-width:379px){#preis .kurz{display:none}}
 @media (max-width:359px){#preis dl{display:none}#kopf #stand{font-size:0}#wechsel a{padding:0 10px}.mitki #kiknopf{padding:0 11px}.mitki:not(.offen) #kiknopf svg{display:none}}
 @media (max-width:480px){
   .zeile{grid-template-columns:1fr auto}.zeile .ri{grid-column:1/-1}

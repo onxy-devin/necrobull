@@ -4,7 +4,7 @@ Schreibt aus den fertigen Zahlen der Seite einen kurzen deutschen Text. Der klei
 diese Datei bei jeder Frage und gibt sie der KI mit. So kennt sie immer den neuesten Stand und muss keine Zahlen raten.
 Hier stehen nur Dinge, die auch auf der oeffentlichen Seite zu sehen sind. Keine Zugangsdaten, keine Namen.
 Nur Paper Trading, keine Anlageberatung."""
-import json
+import json, math
 from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
@@ -71,7 +71,8 @@ GRUND = {"Stop": "Stop erreicht", "Ziel": "Ziel erreicht", "Gewinn gesichert": "
 def _rund(v, n): return Decimal(repr(float(abs(v)))).quantize(Decimal(1).scaleb(-n), ROUND_HALF_UP)          # rundet wie die Seite im Browser
 def zahl(v, n=0): return "{:,.{n}f}".format(_rund(v, n), n=n).replace(",", "x").replace(".", ",").replace("x", ".")
 def _null(v, n): return _rund(v, n) == 0
-def usd(v, n=0): return ("-" if v < 0 and not _null(v, n) else "") + zahl(v, n) + " $"
+KLEIN = False                        # True bei Muenzen unter 1.000 $ (muenzen.py): Dann stehen Kurse mit zwei Stellen hinter dem Komma da
+def usd(v, n=None): n = (2 if KLEIN and abs(v) < 1000 else 0) if n is None else n; return ("-" if v < 0 and not _null(v, n) else "") + zahl(v, n) + " $"
 def plus(v, n=2): return ("" if _null(v, n) else "+" if v > 0 else "-") + zahl(v, n) + " $"
 def pz(v, n=1): return ("" if _null(v, n) else "+" if v > 0 else "-") + zahl(v, n) + " %"
 def mz(n, eins, viele): return "%d %s" % (n, eins if n == 1 else viele)
@@ -288,8 +289,9 @@ def lage(D, tz):
     a("\n# Risiko\nGreifen alle Stops, verlieren die Konten vom jetzigen Stand aus zusammen höchstens %s, das sind %s %% vom ganzen Geld." % (usd(abs(sum(g["risiko"] for g in O))), zahl(100 * abs(sum(g["risiko"] for g in O)) / ges, 1)))
     a("Auf steigende Kurse setzen %s, auf fallende %s. Im Markt sind zusammen %s %% vom ganzen Geld." % (usd(long_), usd(short_), zahl(100 * (long_ + short_) / ges)))
     a("Springt BTC sofort, gewinnen (+) oder verlieren (-) alle Konten zusammen so viel dazu: " + "; ".join("%s (Kurs %s): %s" % (pz(p, 0), usd(P * (1 + p / 100)), plus(schock(D, p), 0)) for p in (-20, -10, -5, 5, 10, 20)) + ".")
-    rund = [k for k in range(int(P * .4 // 500 + 1) * 500, int(P * 2.2) + 1, 500) if abs(k / P - 1) > .004 and k % (1000 if abs(k / P - 1) < .07 else 2500 if abs(k / P - 1) < .22 else 50000) == 0]
-    a("Das Gleiche für runde Kurse: " + "; ".join("%s: %s" % (usd(k), plus(schock(D, 100 * (k / P - 1)), 0)) for k in rund) + ".")
+    q = 1 if P >= 10000 else 10.0 ** (math.floor(math.log10(P)) - 4)          # kleinere Muenzen: gleiche Schritte, nur mit weniger Nullen
+    rund = [k * q for k in range(int(P / q * .4 // 500 + 1) * 500, int(P / q * 2.2) + 1, 500) if abs(k * q / P - 1) > .004 and k % (1000 if abs(k * q / P - 1) < .07 else 2500 if abs(k * q / P - 1) < .22 else 50000) == 0]
+    a("Das Gleiche für runde Kurse: " + "; ".join("%s: %s" % (usd(k, 0 if abs(k - round(k)) < 1e-9 else 2), plus(schock(D, 100 * (k / P - 1)), 0)) for k in rund) + ".")
     a("Fällt der Kurs, gewinnen die Short-Trades, und die Long-Trades verlieren höchstens bis zu ihrem Stop. Steigt er, ist es umgekehrt.")
     for wort, X in (("Fällt BTC, greifen diese Stops der Reihe nach", sorted((g for g in l if g["s"] and g["s"] < P), key=lambda g: -g["s"])), ("Steigt BTC, greifen diese Stops der Reihe nach", sorted((g for g in s if g["s"] and g["s"] > P), key=lambda g: g["s"]))):
         if X: a("%s: %s." % (wort, ", ".join("%s bei %s" % (g["b"]["n"], usd(g["s"])) for g in X)))
@@ -324,7 +326,7 @@ def lage(D, tz):
     a("Der Knopf KI fragen schafft etwa 100 Fragen am Tag für alle Besucher zusammen. Sind sie verbraucht, geht es in der nächsten Nacht weiter.")
 
     # Die Absaetze zu den Bots stehen zuletzt, also am naechsten an der Frage: So findet die KI sie am sichersten.
-    a("\n# Bots (zu jedem Bot alles in einem Absatz)\nTest heißt: Ergebnis der gleichen Regeln mit echten Kursen von 2017 bis Anfang Dezember 2026. Wo kein Risiko dabeisteht, gilt: höchstens 2 % vom Konto pro Trade.")
+    a("\n# Bots (zu jedem Bot alles in einem Absatz)\n" + ("Test heißt: Ergebnis der gleichen Regeln mit echten Kursen von 2017 bis Anfang Dezember 2026. " if any(b.get("lz") for b in bots) else "") + "Wo kein Risiko dabeisteht, gilt: höchstens 2 % vom Konto pro Trade.")
     for b in aktive + stille + ([kontrolle] if kontrolle else []):
         z = b.get("lz"); ri = b["ri"].replace("Höchstens 2 % vom Konto pro Trade.", "").strip(); g = next((g for g in O if g["b"] is b), None)
         platz = ", Platz %d von %d" % (aktive.index(b) + 1, len(aktive)) if b in aktive else ""

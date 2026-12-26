@@ -297,6 +297,9 @@ def test_dividende():
     s = AD.werte([[h - 20 - 91 * i, 5 if i == 2 else 1] for i in range(8, -1, -1)], h, 100); assert s["so"] == 1 and s["y"] == 4.0 and s["w"] == 0          # Sonderzahlung zaehlt nicht mit
     f = AD.werte([[h - 590, 2], [h - 226, 1]], h, 8, 3, False, {"v250": .035, "r252": -.55}, "k"); assert f["w"] == -50 and f["q"] < 35 < q["q"]
     assert AD.werte([[h - 590, 2]], h, 8) is None and AD.werte([], h, 8) is None and AD.werte(None, h, 8) is None and AD.werte([[h - 9, 5]], h, 8) is None and AD.werte([[h - 9, 1]], h, 0) is None
+    o = AD.werte([[h - 610, .4], [h - 497, .41], [h - 245, .43], [h - 132, .44]], h, 20); assert o["n"] == 2 and o["y"] == 4.3 and o["x"] == h + 119          # April und August: zweimal im Jahr, nicht viermal
+    b = AD.werte([[h - 600, .06], [h - 480, .02], [h - 235, 1.5], [h - 110, .02]], h, 4); assert b["so"] == 1 and b["y"] == 2.0 and b["n"] in (1, 2), b          # einmal sehr viel, sonst wenig
+    assert AD.werte([[h - 100, 5]], h, 16) is None and AD.werte([[h - 100, 1]], h, 16)["y"] == 6.2          # die erste Zahlung ueberhaupt und gleich 31 %: keine laufende Dividende
     k = lambda dv, c=100.0: {"k": {"dv": dv, "c": [c]}, "z": {"v250": .01, "r252": .1}, "gr": "g", "zahlen": {"kgv": 15, "g": [5, 4]}}; X = {"A": k([[h - 100, 1]]), "B": k([[h - 100, 4]]), "C": k([]), "D": k([[h - 100, 9]])}
     w = AD.liste(X, h, lambda x: x is not X["D"]); assert w[0] == ["B", "A"] and len(w) == len(AD.SPALTEN) and X["B"]["div"]["y"] == 4.0 and "div" not in X["D"] and AD.liste({}, h, bool) == [[] for _ in AD.SPALTEN]
 

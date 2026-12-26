@@ -7,16 +7,19 @@ SPALTEN = ("s", "y", "w", "n", "x", "p", "so", "q")
 
 
 def rhythmus(tage):
-    """Zahlungen im Jahr aus den Abstaenden: 12, 4, 2 oder 1"""
-    if len(tage) < 2: return 1
-    a = sorted(y - x for x, y in zip(tage, tage[1:])); m = a[len(a) // 2]
-    return 12 if m < 46 else 4 if m < 125 else 2 if m < 250 else 1
+    """Zahlungen im Jahr: 12, 4, 2 oder 1. Es zaehlt der Abstand im Schnitt, denn viele zahlen im April und im August, also mal nach vier und mal nach acht Monaten."""
+    t = [x for x in tage if x > tage[-1] - 800] if tage else []
+    if len(t) < 2: return 1
+    m = (t[-1] - t[0]) / (len(t) - 1); return 12 if m < 46 else 4 if m < 125 else 2 if m < 250 else 1
 
 
-def _ohne_sonder(l):
-    """Betraege, bei denen auffaellig grosse Einmalzahlungen auf das Uebliche gekuerzt sind. Rueckgabe: (Betraege, gab es eine?)"""
-    if len(l) < 3: return list(l), False
-    m = sorted(l)[(len(l) - 1) // 2]; return [m if a > 2.2 * m else a for a in l], any(a > 2.2 * m for a in l)
+def _ohne_sonder(l, frueher=(), kurs=0):
+    """Betraege, bei denen auffaellig grosse Einmalzahlungen auf das Uebliche gekuerzt sind. Rueckgabe: (Betraege, gab es eine?)
+    Bei ein oder zwei Zahlungen im Jahr zaehlt der Vergleich mit frueher, aber nur, wenn die Summe auffaellig hoch ist (ueber 10 % vom Kurs)."""
+    if len(l) >= 3: m = sorted(l)[(len(l) - 1) // 2]; grenze = 2.2 * m
+    elif frueher and kurs and sum(l) > .1 * kurs: m = sorted(frueher)[len(frueher) // 2]; grenze = 2.2 * max(frueher)
+    else: return list(l), False
+    return [m if a > grenze else a for a in l], any(a > grenze for a in l)
 
 
 def werte(dv, heute, kurs, kgv=None, verlust=False, z=None, gross="g"):
@@ -24,7 +27,9 @@ def werte(dv, heute, kurs, kgv=None, verlust=False, z=None, gross="g"):
     dv = [(int(a), float(b)) for a, b in dv or [] if b and b > 0 and a <= heute + 3]; z = z or {}
     jahr = [q for q in dv if q[0] > heute - 372]
     if not jahr or not kurs or kurs <= 0: return None
-    n = rhythmus([a for a, _ in dv][-9:]); b, so = _ohne_sonder([q[1] for q in jahr])
+    alt = [q for q in dv if q[0] <= heute - 372]
+    if len(jahr) < 3 and not alt and sum(q[1] for q in jahr) > .12 * kurs: return None          # die erste Zahlung ueberhaupt und gleich so viel: das ist eine einmalige Ausschuettung
+    b, so = _ohne_sonder([q[1] for q in jahr], [q[1] for q in alt], kurs); n = rhythmus([a for a, _ in alt] + [q[0] for q, c in zip(jahr, b) if c == q[1]])
     if n == 12 and len(b) < 11: summe = sum(b) / len(b) * 12          # von frueher sind nur die letzten neun Zahlungen gespeichert
     else: summe = sum(b)
     y = 100 * summe / kurs

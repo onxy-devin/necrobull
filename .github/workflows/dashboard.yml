@@ -56,8 +56,8 @@ jobs:
           if [ -f "$A/Strategie-KI.json" ]; then cp "$A/Strategie-KI.json" public/ki.json; fi      # Wissen fuer den Knopf "KI fragen"
           # Damit man die Seiten wie eine App auf den Homescreen legen kann: Symbole, Beschreibung und der kleine Helfer, der auch ohne Internet den letzten Stand zeigt
           if [ -d bot/web/app ]; then mkdir -p public/app; cp bot/web/app/*.png public/app/; cp bot/web/app/*.webmanifest bot/web/app/sw.js public/; fi
-      # Beide warten fast nur auf Antworten aus dem Internet, darum laufen sie gleichzeitig. Das Protokoll der Reisen kommt danach am Stueck.
-      - name: Aktien und Reisen rechnen (geht hier etwas schief, kommt die Bitcoin-Seite trotzdem online)
+      # Alle drei warten fast nur auf Antworten aus dem Internet, darum laufen sie gleichzeitig. Das Protokoll der Reisen und Muenzen kommt danach am Stueck.
+      - name: Aktien, Reisen, Ethereum und Solana rechnen (geht hier etwas schief, kommt die Bitcoin-Seite trotzdem online)
         continue-on-error: true
         timeout-minutes: 5
         env:
@@ -66,9 +66,12 @@ jobs:
         run: |
           env -u SEC_KONTAKT python bot/reisen.py public > reisen.log 2>&1 &
           r=$!; a=0
+          env -u SEC_KONTAKT -u TRAVELPAYOUTS_TOKEN python bot/muenzen.py public > muenzen.log 2>&1 &
+          m=$!
           env -u TRAVELPAYOUTS_TOKEN python bot/aktien.py public || a=$?
           wait "$r" || echo "Reisen: mit Fehler beendet"
-          cat reisen.log; exit "$a"
+          wait "$m" || echo "Ethereum und Solana: mit Fehler beendet"
+          cat reisen.log muenzen.log; exit "$a"
       - name: Zwischenspeicher sichern
         uses: actions/cache/save@v4
         with:
