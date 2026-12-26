@@ -16,9 +16,13 @@ var Haus = (function () {
   function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
 
   /* Bausatz: sammelt einfache Koerper mit Farbe und macht daraus ein einziges Netz (schnell auf Handy und iPad) */
+  function edel(c) {                                                                      // Moebel und Geraete in den Raeumen: knallige Farben werden gedeckt, der Farbton bleibt
+    if (typeof c !== "string" || c.charAt(0) !== "#" || c.length !== 7) return c; var q = hex(c), a = Math.max(q[0], q[1], q[2]), b = Math.min(q[0], q[1], q[2]), s = a ? (a - b) / a : 0; if (s < .34) return c;
+    var neu = .34 + (s - .34) * .38, h = a * .9, k = neu / s; return "#" + q.map(function (v) { return ("0" + Math.round(h * (1 - (1 - v / a) * k)).toString(16)).slice(-2); }).join("");
+  }
   function Bausatz() { this.teile = []; }
   Bausatz.prototype.add = function (geo, farbe, x, y, z, rx, ry, rz) {
-    var g = geo.index ? geo.toNonIndexed() : geo.clone(), n = g.attributes.position.count, c = new T.Color(farbe), a = new Float32Array(n * 3), m = new T.Matrix4();
+    var g = geo.index ? geo.toNonIndexed() : geo.clone(), n = g.attributes.position.count, c = new T.Color(Bausatz.innen ? edel(farbe) : farbe), a = new Float32Array(n * 3), m = new T.Matrix4();
     for (var i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; }
     g.setAttribute("color", new T.BufferAttribute(a, 3)); if (g.attributes.uv) g.deleteAttribute("uv");
     m.makeRotationFromEuler(new T.Euler(rx || 0, ry || 0, rz || 0)); m.setPosition(x || 0, y || 0, z || 0); g.applyMatrix4(m); this.teile.push(g); return this;
@@ -110,7 +114,7 @@ var Haus = (function () {
       });
       for (x = -1; x <= 1; x += 2) { b.zyl(.16, .2, .14, "#3a1115", x * 7.3, 1.62, -4.6); l.kugel(.17, "#ff5a4a", x * 7.3, 1.76, -4.6); b.box(.12, 1.55, .12, "#3a1115", x * 7.3, .78, -4.6); }
       for (i = 0; i < 4; i++) b.zyl(.04, .2, .5, i % 2 ? "#ff8a3a" : "#ffffff", -7.2 + i * .42, .25, -1.7).zyl(.24, .24, .04, "#ff8a3a", -7.2 + i * .42, .02, -1.7);
-      e.plaetze = [{ x: -2.02, z: -3.75, art: "tippen", ry: 0 }, { x: .68, z: -3.75, art: "tippen", ry: 0 }, { x: 5.4, z: -3.6, art: "schauen", ry: 2.7 }, { x: -5.3, z: -3.4, art: "schauen", ry: -2.8 }, { x: 3.6, z: -1.2 }]; e.bahnen = [-1.1, -.55, -1.9]; e.helm = "#ffd24a";
+      e.plaetze = [{ x: -2.02, z: -3.75, art: "tippen", ry: 0 }, { x: .68, z: -3.75, art: "tippen", ry: 0 }, { x: 5.4, z: -3.6, art: "schauen", ry: 2.7 }, { x: -5.3, z: -3.4, art: "schauen", ry: -2.8 }, { x: 3.6, z: -1.2 }]; e.bahnen = [-1.1, -.55, -1.9]; e.helm = "#d8d3c6";
     },
     chart: function (e, b, l, s, g) {
       var f = e.farbe; e.chartC = leinwand(1280, 256); e.chartT = textur(e.chartC); var m = new T.Mesh(new T.PlaneGeometry(9.0, 1.62), new T.MeshBasicMaterial({ map: e.chartT })); m.position.set(0, .99, -5.02); g.add(m); b.box(9.2, 1.8, .1, "#120a2c", 0, .99, -5.1, 0, .04);
@@ -230,7 +234,7 @@ var Haus = (function () {
       var de = new T.Mesh(new T.PlaneGeometry(W, TI), new T.MeshBasicMaterial({ map: verlauf(16, 128, [[0, mix(f, "#050818", .55)], [1, mix(f, "#050818", .74)]]) })); de.rotation.x = Math.PI / 2; de.position.set(0, IH - .012, -TI / 2); g.add(de);
       [-1, 1].forEach(function (k) { var sw = new T.Mesh(new T.PlaneGeometry(TI, IH), new T.MeshBasicMaterial({ map: verlauf(128, 64, [[0, mix(f, "#050818", k < 0 ? .5 : .30)], [1, mix(f, "#050818", k < 0 ? .30 : .5)]], 1) })); sw.rotation.y = -k * Math.PI / 2; sw.position.set(k * (W / 2 - .02), IH / 2, -TI / 2); g.add(sw); });
       for (var i = 0; i < 4; i++) { var lx = -W / 2 + W * (.125 + .25 * i); bb.box(.9, .07, .5, "#20284a", lx, IH - .05, -2.3); l.box(.8, .03, .4, "#fff3d6", lx, IH - .1, -2.3); }
-      if (RAUM[e.id]) RAUM[e.id](e, bb, l, s, g); g.add(bb.netz(matt), l.netz(leucht), s.netz());
+      Bausatz.innen = true; if (RAUM[e.id]) RAUM[e.id](e, bb, l, s, g); Bausatz.innen = false; g.add(bb.netz(matt), l.netz(leucht), s.netz());
       var kegel = new T.PlaneGeometry(W, IH), kc = leinwand(256, 64), kg = kc.getContext("2d"); for (i = 0; i < 4; i++) { var q = kg.createRadialGradient(256 * (.125 + .25 * i), 0, 1, 256 * (.125 + .25 * i), 0, 62); q.addColorStop(0, "rgba(255,244,214,.34)"); q.addColorStop(1, "rgba(255,244,214,0)"); kg.fillStyle = q; kg.fillRect(0, 0, 256, 64); }
       var li = new T.Mesh(kegel, new T.MeshBasicMaterial({ map: textur(kc), transparent: true, depthWrite: false, blending: T.AdditiveBlending })); li.position.set(0, IH / 2, -2.0); g.add(li);
       e.schleier = new T.Mesh(new T.PlaneGeometry(W, IH), new T.MeshBasicMaterial({ color: 0x050818, transparent: true, opacity: 0, depthWrite: false })); e.schleier.position.set(0, IH / 2, -.02); g.add(e.schleier);
@@ -323,7 +327,7 @@ var Haus = (function () {
   }
 
   // Bausteine fuer die Raumstation der Aktien-Seite (station.js), damit es sie nur einmal gibt
-  var teile = { FONT: FONT, hex: hex, mix: mix, rgba: rgba, leinwand: leinwand, textur: textur, rnd: rnd, rr: rr, Bausatz: Bausatz, Schirme: Schirme, schirmAtlas: schirmAtlas, verlauf: verlauf, tisch: tisch, monitor: monitor, pflanze: pflanze, uhrBauen: uhrBauen, globusTextur: globusTextur, schein: schein, dyn: dynamisch, Figuren: Figuren, maleLogo: maleLogo, maleBlase: maleBlase, ease: ease, takt: function (u, r) { uhr = u; ruhig = r; } };
+  var teile = { FONT: FONT, hex: hex, mix: mix, edel: edel, rgba: rgba, leinwand: leinwand, textur: textur, rnd: rnd, rr: rr, Bausatz: Bausatz, Schirme: Schirme, schirmAtlas: schirmAtlas, verlauf: verlauf, tisch: tisch, monitor: monitor, pflanze: pflanze, uhrBauen: uhrBauen, globusTextur: globusTextur, schein: schein, dyn: dynamisch, Figuren: Figuren, maleLogo: maleLogo, maleBlase: maleBlase, ease: ease, takt: function (u, r) { uhr = u; ruhig = r; } };
 
   return {
     teile: teile,

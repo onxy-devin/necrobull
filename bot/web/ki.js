@@ -8,7 +8,7 @@
   var $ = function (s, r) { return (r || document).querySelector(s); }, breit = function () { return innerWidth >= 1000; }, finger = window.matchMedia && matchMedia("(pointer:coarse)").matches;
   // K.quelle(s) = der Text ueber die Aktie, aus dem die KI ihre Zahlen nehmen darf
   var knopf = $("#kiknopf"), fenster = $("#ki"), liste = $("#kiliste"), feld = $("#kifeld"), form = $("#kiform"), neu = $("#kineu"), laut = $("#kilaut");
-  var SEITE = K.seite || "https://onxy-devin.github.io/necrobull/#ki", MERK = K.merk || "nb_ki", MAX = 400, WARTEN = 30000, offen = false, laeuft = null;
+  var SEITE = K.seite || "https://onxy-devin.github.io/necrobull/#ki", MERK = K.merk || "nb_ki", MAX = 400, WARTEN = 75000, offen = false, laeuft = null;
   var G = [];                                                                          // Gespraech: {r: "f" Frage oder "a" Antwort, t: Text, x: Fehler, an: schreibt noch}
   var LAEUFER = '<svg class="laeufer" viewBox="0 0 24 36" aria-hidden="true"><g class="bein"><rect x="8" y="22" width="3.6" height="12" rx="1.8"/></g><g class="bein zwei"><rect x="12.4" y="22" width="3.6" height="12" rx="1.8"/></g><rect x="6" y="11.5" width="12" height="14" rx="5" fill="#fff"/><circle cx="12" cy="6.4" r="5" fill="#f3c9a5"/><path d="M7 6a5 5 0 0 1 10-.4c-2.6.2-4.6-.5-6-2C10.400 5 9 5.900 7 6z" fill="#5a3820"/></svg>';
 
@@ -35,8 +35,9 @@
   function rate(t) { for (var i = 0; i < WORTE.length; i++) if (WORTE[i][1].test(t)) return WORTE[i][0]; return null; }
 
   // ------------------------------------------------------------ Text der KI aufbereiten (alles wird maskiert, nichts davon kann Programm werden)
+  function ohneGedanken(t) { return t.replace(/<think>[\s\S]*?(<\/think>|$)/g, "").replace(/<\|?channel\|?>\s*(thought|analysis)[\s\S]*?(<\|?channel\|?>|<channel\|>|$)/g, "").replace(/<\|[a-z_]+\|?>/g, ""); }          // Gedanken der KI gehoeren nicht zur Antwort
   function sauber(t) {
-    var e = null; t = t.replace(/<think>[\s\S]*?(<\/think>|$)/g, "").replace(new RegExp("\\[(" + IDS + "|keins)\\]", "gi"), function (m, x) { e = x.toLowerCase(); return ""; }).replace(/\[[a-zäöüß .\d]{0,14}\]/gi, "").replace(/\[[a-zäöüß .\d]{0,14}$/i, "");   // auch erfundene Zeichen wie [stock] nie zeigen
+    var e = null; t = ohneGedanken(t).replace(new RegExp("\\[(" + IDS + "|keins)\\]", "gi"), function (m, x) { e = x.toLowerCase(); return ""; }).replace(/\[[a-zäöüß .\d]{0,14}\]/gi, "").replace(/\[[a-zäöüß .\d]{0,14}$/i, "");   // auch erfundene Zeichen wie [stock] nie zeigen
     return { t: t.replace(/^#+\s*/gm, "").replace(/[ \t]+$/gm, "").replace(/\n{3,}/g, "\n\n").trim(), e: e };
   }
   function html(t) {
@@ -57,10 +58,12 @@
   };
 
   // ------------------------------------------------------------ Anzeigen
+  function wartetext(a) { var n = a.ab ? Math.round((Date.now() - a.ab) / 1000) : 0; return n < 4 ? (K.wartet || "Schaut im Haus nach") : "Denkt gründlich nach, " + n + " Sekunden"; }
+  setInterval(function () { var a = G[G.length - 1]; if (!offen || !a || !a.an || sauber(a.t || "").t) return; var el = $(".kiwarte span", liste); if (el) el.textContent = wartetext(a); }, 1000);
   function antwortHtml(a, i) {
     var s = sauber(a.t || ""), f = G[i - 1] ? G[i - 1].t : "", letzte = i === G.length - 1;
     if (a.x) return (s.t ? html(s.t) : "") + '<p class="kifehler">' + (FEHLER[a.x] || FEHLER.ki)() + "</p>" + (letzte && a.x !== "limit" ? '<button type="button" class="mehrzeigen" data-nochmal="1">Noch einmal fragen</button>' : "") + stock(rate(f) || K.erst || "trades", "Solange hier selbst nachsehen");
-    if (!s.t) return '<p class="kiwarte">' + LAEUFER + "<span>" + (K.wartet || "Schaut im Haus nach") + "</span></p>";
+    if (!s.t) return '<p class="kiwarte">' + LAEUFER + "<span>" + wartetext(a) + "</span></p>";
     return html(s.t) + (a.an ? "" : stock(s.e === "keins" ? "" : s.e || rate(f + " " + s.t)));
   }
   function male() {
@@ -84,8 +87,8 @@
 
   // ------------------------------------------------------------ Fragen
   function paare(bis) { var p = []; for (var i = 0; i + 1 < bis; i++) if (G[i].r === "f" && G[i + 1].r === "a" && !G[i + 1].x) p.push({ r: "f", t: G[i].t }, { r: "a", t: sauber(G[i + 1].t).t.slice(0, 900) }); return p.slice(-6); }
-  function lies(r, dazu) {                                                             // Datenstrom der KI: Zeilen mit "data: {...}"
-    var teil = function (j) { var c = j.choices && j.choices[0], t = typeof j.response === "string" ? j.response : c && c.delta && typeof c.delta.content === "string" ? c.delta.content : c && c.message && typeof c.message.content === "string" ? c.message.content : ""; if (t) dazu(t); };
+  function lies(r, dazu, lebt) {                                                             // Datenstrom der KI: Zeilen mit "data: {...}"
+    var teil = function (j) { if (j.fehler) throw { code: FEHLER[j.fehler] ? j.fehler : "ki" }; if (j.puls && lebt) lebt(); var c = j.choices && j.choices[0], t = typeof j.response === "string" ? j.response : c && c.delta && typeof c.delta.content === "string" ? c.delta.content : c && c.message && typeof c.message.content === "string" ? c.message.content : "", d = c && c.delta; if (t) dazu(t); else if (lebt && d && (d.reasoning_content || d.reasoning)) lebt(); };
     var zeile = function (l) { if (l.slice(0, 5) !== "data:") return; l = l.slice(5).trim(); if (!l || l === "[DONE]") return; var j; try { j = JSON.parse(l); } catch (e) { return; } teil(j); };
     if (/json/.test(r.headers.get("Content-Type") || "")) return r.json().then(teil); if (!r.body || !r.body.getReader) return r.text().then(function (t) { t.split("\n").forEach(zeile); });
     var L = r.body.getReader(), dec = new TextDecoder(), rest = "";
@@ -95,13 +98,13 @@
   function hole(f, a, verlauf, versuch) {
     var ab = window.AbortController ? new AbortController() : null, uhr = 0, wecker = function () { clearTimeout(uhr); uhr = setTimeout(function () { if (ab) ab.abort(); }, WARTEN); }, L = NB.live, jetzt = Date.now() / 1000; laeuft = { ab: ab, a: a }; a.t = ""; wecker(); sende();
     return fetch(NB.D().ki, { method: "POST", headers: { "Content-Type": "application/json" }, signal: ab ? ab.signal : undefined, body: JSON.stringify(mische({ frage: f, verlauf: verlauf, ort: ort(), versuch: versuch, kurs: L.px && jetzt - L.t < 120 ? Math.round(L.px) : undefined }, K.mit ? K.mit(f, G.slice(0, -2)) : {})) })
-      .then(function (r) { if (!r.ok) return r.json().catch(function () { return {}; }).then(function (j) { throw { code: FEHLER[j.fehler] ? j.fehler : "ki" }; }); return lies(r, function (t) { if (a.weg) return; wecker(); a.t += t; maleLetzte(); }); })
-      .then(function () { clearTimeout(uhr); if (a.weg) return; if (!sauber(a.t).t) { if (versuch < 2) return hole(f, a, verlauf, versuch + 1); throw { code: "ki" }; } fertig(a); }, function (e) { clearTimeout(uhr); if (a.weg) return; fertig(a, e && e.code || (e && e.name === "AbortError" ? "ki" : "netz")); })
+      .then(function (r) { if (!r.ok) return r.json().catch(function () { return {}; }).then(function (j) { throw { code: FEHLER[j.fehler] ? j.fehler : "ki" }; }); return lies(r, function (t) { if (a.weg) return; wecker(); a.t += t; maleLetzte(); }, wecker); })
+      .then(function () { clearTimeout(uhr); if (a.weg) return; if (!sauber(a.t).t) { if (versuch < 3) return hole(f, a, verlauf, versuch + 1); throw { code: "ki" }; } fertig(a); }, function (e) { clearTimeout(uhr); if (a.weg) return; fertig(a, e && e.code || (e && e.name === "AbortError" ? "ki" : "netz")); })
       .catch(function (e) { if (!a.weg) fertig(a, e && e.code || "ki"); });
   }
   function fertig(a, x) { a.an = false; a.x = x; laeuft = null; maleLetzte(); sende(); merke(); laut.textContent = x ? (FEHLER[x] || FEHLER.ki)() : sauber(a.t).t; }
   function frage(f) {
-    f = String(f).trim().slice(0, MAX); if (!f || laeuft) return; var v = paare(G.length), a = { r: "a", t: "", an: true }; G.push({ r: "f", t: f }, a); male(); feld.value = ""; hoch(); gefragt = Date.now(); if (finger) feld.blur(); nachOben(); laut.textContent = ""; hole(f, a, v, 0);
+    f = String(f).trim().slice(0, MAX); if (!f || laeuft) return; var v = paare(G.length), a = { r: "a", t: "", an: true, ab: Date.now() }; G.push({ r: "f", t: f }, a); male(); feld.value = ""; hoch(); gefragt = Date.now(); if (finger) feld.blur(); nachOben(); laut.textContent = ""; hole(f, a, v, 0);
   }
   function nochmal() { var i = G.length - 2; if (laeuft || i < 0 || G[i].r !== "f") return; var f = G[i].t; G.length = i; frage(f); }
   function vonVorn() { if (laeuft) { laeuft.a.weg = true; if (laeuft.ab) laeuft.ab.abort(); laeuft = null; } G = []; male(); sende(); merke(); if (!finger) feld.focus(); }
@@ -117,7 +120,7 @@
   }
   function zu(ohneFokus) { if (!offen) return; offen = false; fenster.hidden = true; document.body.classList.remove("kiauf"); knopf.setAttribute("aria-expanded", "false"); masse(); sperre(); merke(); if (!ohneFokus) knopf.focus({ preventScroll: true }); }
   // Die Aktien-Seite braucht die neue Fassung des Dienstes. Kann er noch keine Aktien, bleibt der Knopf weg, statt Falsches zu antworten.
-  var kann = null; function faehig() { if (!K.braucht || kann !== null || !NB.D().ki) return; kann = false; fetch(NB.D().ki).then(function (r) { return r.json(); }).then(function (j) { kann = !!(j && j.kann && j.kann.indexOf(K.braucht) >= 0); pruefe(); if (K.bereit) K.bereit(); }).catch(function () { setTimeout(function () { kann = null; faehig(); }, 60000); }); }
+  var kann = null; function faehig() { if (!K.braucht || kann !== null || !NB.D().ki) return; kann = false; fetch(NB.D().ki).then(function (r) { return r.json(); }).then(function (j) { kann = !!(j && j.kann && j.kann.indexOf(K.braucht) >= 0); tiefKann = !!(j && j.kann && j.kann.indexOf("tief") >= 0); ladeListe(); pruefe(); if (K.bereit) K.bereit(); }).catch(function () { setTimeout(function () { kann = null; faehig(); }, 60000); }); }
   function pruefe() { faehig(); var da = !!NB.D().ki && (!K.braucht || !!kann); knopf.hidden = !da; document.body.classList.toggle("mitki", da); if (!da) zu(true); }
 
   knopf.addEventListener("click", function () { if (offen) zu(); else auf(); });
@@ -132,19 +135,68 @@
   if (window.visualViewport) { visualViewport.addEventListener("resize", masse); visualViewport.addEventListener("scroll", masse); }
   addEventListener("resize", function () { if (offen) { masse(); sperre(); } });
 
-  // Kurze Zusammenfassung zu einer Aktie. Kommt eine Zahl vor, die nicht in den Daten steht, oder ein Kaufrat, zeigen wir den Text nicht.
+  // ================================================================ Gruendliche Pruefung einer Aktie: fuenf Rollen arbeiten nacheinander, das dauert ein bis zwei Minuten.
+  // Der Dienst merkt sich das Ergebnis, darum bekommt es der naechste Besucher sofort. PR[Kuerzel:Klasse] = {e: Ergebnis} oder {an: laeuft} oder {x: Grund}
+  var ROLLEN = [["zahlen", "Zahlen", "liest alle Zahlen und sucht Widersprüche"], ["meldungen", "Meldungen", "trennt Wichtiges von Rauschen"], ["chancen", "Chancen", "sammelt die besten Gründe"], ["risiken", "Risiken", "greift jeden Grund an"], ["leitung", "Leitung", "wägt alles ab"]], PR = {}, LI = {}, schlange = [], tiefKann = false, leer = false;
+  var HAKEN = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.500 6.500 12 13 4.500"/></svg>', STRICH = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>', AUGE = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 4.700V8l2.400 1.600"/></svg>';
+  function dauer(n) { var m = Math.floor(n / 60), k = Math.round(n % 60); return (m ? m + (m === 1 ? " Minute" : " Minuten") : "") + (m && k ? " " : "") + (k || !m ? k + (k === 1 ? " Sekunde" : " Sekunden") : ""); }
+  function wann(t) { var d = new Date(t * 1000), h = new Date(), o = { timeZone: "Europe/Berlin", day: "numeric", month: "long" }, a = d.toLocaleDateString("de-DE", o); return (a === h.toLocaleDateString("de-DE", o) ? "heute" : "am " + a) + " um " + d.toLocaleTimeString("de-DE", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" }) + " Uhr"; }
+  function punkteHtml(l, art, zeichen) { return l && l.length ? '<ul class="punkte ' + art + '">' + l.map(function (t) { return "<li>" + zeichen + "<span>" + NB.esc(t) + "</span></li>"; }).join("") + "</ul>" : ""; }
+  function wage(name, n, art) { return '<div class="' + art + '"><span>' + name + "</span><b>" + n + "<small> von 10</small></b><i><u style=\"width:" + 10 * n + '%"></u></i></div>'; }
+  function ergebnisHtml(e) {
+    var d = K.daten && K.daten(e.s), ver = d && e.px > 0 && d.px > 0 ? 100 * (d.px / e.px - 1) : 0, alt = Date.now() / 1000 - e.t;
+    return "<h3>Gründliche KI-Prüfung</h3>" + (e.kurz ? '<p class="kikurz">' + NB.esc(e.kurz) + "</p>" : "") + '<div class="kiwage">' + wage("Gründe dafür", e.chance, "gut") + wage("Gefahr", e.risiko, "schlecht") + "</div><p>" + NB.esc(e.fazit) + "</p>" + (Math.abs(ver) >= 3 ? '<p class="achtung">' + AUGE + "<span>Seit der Prüfung hat sich der Kurs um " + (ver > 0 ? "+" : "\u2212") + Math.abs(ver).toFixed(1).replace(".", ",") + "\u00a0% bewegt.</span></p>" : "") +
+      (e.dafuer.length ? "<h4>Das spricht am meisten dafür</h4>" + punkteHtml(e.dafuer, "pro", HAKEN) : "") + (e.dagegen.length ? "<h4>Das ist die größte Gefahr</h4>" + punkteHtml(e.dagegen, "con", STRICH) : "") + (e.achten.length ? "<h4>Darauf achten</h4>" + punkteHtml(e.achten, "acht", AUGE) : "") +
+      (e.rollen && e.rollen.length ? '<details class="mehrda"><summary>So hat das Team gearbeitet</summary>' + e.rollen.map(function (r) { return "<h4>" + NB.esc(r.name) + '</h4><ul class="ruhige">' + r.t.split("\n").map(function (z) { z = z.replace(/^[\s\-•*]+/, "").trim(); return z ? "<li>" + NB.esc(z) + "</li>" : ""; }).join("") + "</ul>"; }).join("") + "</details>" : "") +
+      '<p class="klein">Für eine Haltedauer von ' + (K.dauer && K.dauer[e.k] || "1 bis 3 Monaten").replace(/Monate$/, "Monaten") + ", geprüft " + wann(e.t) + ". " + e.mal + " Schritte, " + dauer(e.dauer) + " Arbeit. " + e.zahlen + " Zahlen mit den Daten verglichen" + (e.weg ? ", " + e.weg + (e.weg === 1 ? " Punkt" : " Punkte") + " gestrichen" : "") + (e.daten ? ". Datenlage: " + NB.esc(e.daten) : "") + ". Die KI kann sich irren. Keine Anlageberatung.</p>" + (alt > 3 * 3600 && !leer ? '<button type="button" class="mehrzeigen" data-kitief="neu">Noch einmal prüfen</button>' : "");
+  }
+  function laufHtml(p) { var n = Math.round((Date.now() - p.ab) / 1000); return "<h3>Gründliche KI-Prüfung</h3><p class='leise'>Fünf Rollen arbeiten nacheinander und denken jeweils erst nach. Das dauert ein bis zwei Minuten, du kannst solange weiterlesen.</p><ol class='kischritte'>" + ROLLEN.map(function (r) { var z = p.r[r[0]]; return '<li class="' + (z === 2 ? "da" : z === 1 ? "an" : "") + '"><i>' + (z === 2 ? HAKEN : "") + "</i><span><b>" + r[1] + "</b> " + r[2] + "</span></li>"; }).join("") + "</ol><p class='klein' data-kiuhr='1'>" + dauer(n) + "</p>"; }
+  function leerHtml(x) { return "<h3>Gründliche KI-Prüfung</h3><p class='leise'>" + (x === "limit" ? "Das kostenlose Tageskontingent der KI ist für heute verbraucht. Ab " + wiederAb() + " Uhr geht es weiter." : x ? "Das hat gerade nicht geklappt. Versuch es in ein paar Minuten noch einmal." : "Fünf Rollen prüfen nacheinander Zahlen, Meldungen, Chancen und Risiken und wägen am Ende ab. Das dauert ein bis zwei Minuten.") + "</p>" + (x === "limit" ? "<p class='kurzfazit' hidden></p>" : "<button type='button' class='haupt klein2' data-kitief='los'>" + (x ? "Noch einmal versuchen" : "Jetzt gründlich prüfen") + "</button>"); }
+  function maleTief(s, k) {                                                             // immer frisch suchen, die Tafel kann inzwischen neu gezeichnet worden sein
+    var el = $("#kitief"), p = PR[s + ":" + k]; if (el && NB.Z.b === s && K.klasse() === k) { var auf = $("details", el), offenWar = auf && auf.open; el.hidden = !kann; el.innerHTML = !tiefKann ? "<h3>Das sagt die KI dazu</h3><p class='kurzfazit'></p><p class='klein'>Die KI fasst nur zusammen, was auf dieser Seite steht. Sie kann sich irren.</p>" : p && p.e ? ergebnisHtml(p.e) : p && p.an ? laufHtml(p.an) : p && p.wartet ? "<h3>Gründliche KI-Prüfung</h3><p class='leise'>Diese Aktie ist gleich dran, die KI prüft gerade eine andere.</p>" : p && p.x !== undefined ? leerHtml(p.x) : "<h3>Gründliche KI-Prüfung</h3><p class='leise'>Schaut nach, ob es schon eine Prüfung gibt.</p>"; if (offenWar && (auf = $("details", el))) auf.open = true; if (!tiefKann || p && p.x === "limit") fazit(s); }
+    zeigeStand();
+  }
+  function stand(s) {
+    if (!tiefKann) return ""; var k = K.klasse(), p = PR[s + ":" + k], e = p && p.e, l = LI[s + ":" + k] || LI[s + ":mittel"] || LI[s + ":lang"] || LI[s + ":kurz"]; if (p && p.an) return '<i class="puls"></i>KI prüft gerade, Schritt ' + Math.min(5, 1 + ROLLEN.filter(function (r) { return p.an.r[r[0]] === 2; }).length) + " von 5"; if (p && p.wartet) return "KI-Prüfung kommt gleich";
+    var c = e ? e.chance : l && l.c, r = e ? e.risiko : l && l.r; return c ? "KI: Gründe " + c + ", Gefahr " + r + " von 10" : "";
+  }
+  function zeigeStand() {
+    [].forEach.call(document.querySelectorAll("[data-kis]"), function (x) { var h = stand(x.getAttribute("data-kis")); if (x.innerHTML !== h) x.innerHTML = h; });
+    var z = $("[data-kilauf]"), an = Object.keys(PR).filter(function (q) { return PR[q].an; })[0], n = Object.keys(PR).filter(function (q) { return PR[q].wartet; }).length; if (z) z.textContent = an ? "Die KI prüft gerade " + K.name(an.split(":")[0]) + " gründlich" + (n ? ", danach noch " + n + (n === 1 ? " Aktie." : " Aktien.") : ".") : leer && tiefKann ? "Die KI hat ihr Tageskontingent verbraucht. Ab " + wiederAb() + " Uhr prüft sie weiter." : "";
+  }
+  setInterval(function () { var u = $("[data-kiuhr]"), p = NB.Z.b && K.klasse && PR[NB.Z.b + ":" + K.klasse()]; if (u && p && p.an) u.textContent = dauer(Math.round((Date.now() - p.an.ab) / 1000)); }, 1000);
+  function frageStand(s, k) { var q = s + ":" + k; if (PR[q]) return Promise.resolve(PR[q]); PR[q] = {}; return fetch(NB.D().ki + "/pruefung?s=" + encodeURIComponent(s) + "&k=" + k).then(function (r) { return r.ok ? r.json() : null; }, function () { return null; }).then(function (e) { if (!PR[q].an && !PR[q].e) PR[q] = e && e.fazit ? { e: e } : { x: "" }; maleTief(s, k); return PR[q]; }); }
+  function starte(s, k, neu) {
+    var q = s + ":" + k, p = PR[q] = { an: { ab: Date.now(), r: {} } }, uhr = 0, ab = window.AbortController ? new AbortController() : null, wecker = function () { clearTimeout(uhr); uhr = setTimeout(function () { if (ab) ab.abort(); }, 60000); }, aus = null, x = "ki"; maleTief(s, k); wecker();
+    var nimm = function (j) { wecker(); if (j.s && p.an) { p.an.r[j.s] = j.da ? 2 : 1; maleTief(s, k); } if (j.fertig) aus = j.fertig; else if (j.fazit) aus = j; if (j.fehler) x = j.fehler; };
+    return fetch(NB.D().ki, { method: "POST", headers: { "Content-Type": "application/json" }, signal: ab ? ab.signal : undefined, body: JSON.stringify({ seite: "aktien", auftrag: "tief", aktien: [s], klasse: k, neu: neu ? 1 : 0 }) }).then(function (r) {
+      if (!r.ok) return r.json().catch(function () { return {}; }).then(nimm); if (/json/.test(r.headers.get("Content-Type") || "")) return r.json().then(nimm);
+      var zeile = function (l) { if (l.slice(0, 5) !== "data:") return; try { nimm(JSON.parse(l.slice(5))); } catch (e) { } }; if (!r.body || !r.body.getReader) return r.text().then(function (t) { t.split("\n").forEach(zeile); });
+      var L = r.body.getReader(), dec = new TextDecoder(), rest = ""; return (function weiter() { return L.read().then(function (z) { rest += dec.decode(z.value || new Uint8Array(0), { stream: !z.done }); var Z = rest.split("\n"); rest = z.done ? "" : Z.pop(); Z.forEach(zeile); if (!z.done) return weiter(); }); })();
+    }).catch(function () { }).then(function () { clearTimeout(uhr); if (aus) { PR[q] = { e: aus }; LI[q] = { c: aus.chance, r: aus.risiko }; } else { PR[q] = { x: x }; if (x === "limit") leer = true; } maleTief(s, k); return PR[q]; });
+  }
+  function tief(el, s, k) { if (!NB.D().ki || !kann) { el.hidden = true; return; } maleTief(s, k); if (tiefKann) frageStand(s, k); }
+  var arbeitet = false;                                                                 // nach einer Suche: alle Fundstuecke der Reihe nach, eins nach dem anderen
+  function reihe(l, k) {
+    if (!tiefKann) return; l.forEach(function (s) { var q = s + ":" + k; if (!PR[q] || PR[q].x !== undefined) { PR[q] = { wartet: 1 }; schlange.push([s, k]); } }); zeigeStand(); if (arbeitet) return; arbeitet = true;
+    (function weiter() { var n = schlange.shift(); if (!n) { arbeitet = false; zeigeStand(); return; } var q = n[0] + ":" + n[1]; if (PR[q] && !PR[q].wartet) return weiter(); delete PR[q]; frageStand(n[0], n[1]).then(function (p) { if (p.e || p.an) return p; if (leer) { PR[q] = { x: "limit" }; maleTief(n[0], n[1]); return PR[q]; } return starte(n[0], n[1]); }).then(weiter); })();
+  }
+  document.addEventListener("click", function (ev) { var b = ev.target.closest && ev.target.closest("[data-kitief]"), s = NB.Z.b; if (!b || !s) return; starte(s, K.klasse(), b.getAttribute("data-kitief") === "neu"); });
+  function ladeListe() { if (tiefKann) fetch(NB.D().ki + "/pruefungen").then(function (r) { return r.json(); }).then(function (j) { (j.l || []).forEach(function (x) { LI[x.s + ":" + x.k] = x; }); zeigeStand(); }).catch(function () { }); }
+
+  // Kurze Zusammenfassung in vier Saetzen, solange die gruendliche Pruefung nicht geht. Kommt eine Zahl vor, die nicht in den Daten steht, oder ein Kaufrat, zeigen wir den Text nicht.
   var faz = {};
   function zahlenOk(t, q) { var Z = {}; (q.match(/\d+(?:[.,]\d+)*/g) || []).forEach(function (z) { Z[z] = 1; }); return (t.match(/\d+(?:[.,]\d+)*/g) || []).every(function (z) { return Z[z] || /^(1|2|3|6|12|200)$/.test(z); }); }
   function fazit(s) {
-    var q = K.quelle && K.quelle(s), z = function (t) { var el = $("#kifazit p"), kasten = $("#kifazit"); if (!el || NB.Z.b !== s) return; kasten.hidden = !t; if (t) el.innerHTML = t; };          // immer frisch suchen, die Tafel kann inzwischen neu gezeichnet sein
-    if (!K.braucht || !kann || !q) return; var f = faz[s]; if (f && f.q === q) { z(f.t && "<span>" + NB.esc(f.t) + "</span>"); return; } if (f && f.an) { z(LAEUFER_KLEIN); return; }
+    var q = K.quelle && K.quelle(s), z = function (t) { var el = $("#kitief .kurzfazit"); if (!el || NB.Z.b !== s) return; el.hidden = !t; if (!tiefKann) $("#kitief").hidden = !t; if (t) el.innerHTML = t; };
+    if (!K.braucht || !kann || !q) return z(""); var f = faz[s]; if (f && f.q === q) { z(f.t && "<span>" + NB.esc(f.t) + "</span>"); return; } if (f && f.an) { z(LAEUFER_KLEIN); return; }
     faz[s] = { an: 1 }; z(LAEUFER_KLEIN); var t = ""; fetch(NB.D().ki, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ seite: "aktien", auftrag: "fazit", aktien: [s] }) }).then(function (r) { if (!r.ok) throw 0; return lies(r, function (x) { t += x; }); }).then(function () {
-      t = sauber(t).t.replace(/\*+/g, "").replace(/\s+/g, " ").trim(); var gut = t.length > 60 && t.length < 900 && zahlenOk(t, q) && !/(solltest|musst|kannst) du[^.]{0,60}(kaufen|verkaufen)|jetzt kaufen|kaufempfehlung|klarer kauf|wird (sicher|bestimmt) steigen/i.test(t); faz[s] = { q: q, t: gut ? t : "" }; z(gut && "<span>" + NB.esc(t) + "</span>");
+      t = sauber(t).t.replace(/\*+/g, "").replace(/\s+/g, " ").trim(); var gut = t.length > 60 && t.length < 900 && zahlenOk(t, q) && !/(solltest|musst|kannst) du[^.]{0,60}(kaufen|verkaufen)|jetzt kaufen|kaufempfehlung|klarer kauf|wird (sicher|bestimmt) steigen/i.test(t); faz[s] = { q: q, t: gut ? t : "" }; z(faz[s].t && "<span>" + NB.esc(faz[s].t) + "</span>");
     }).catch(function () { delete faz[s]; z(""); });
   }
   var LAEUFER_KLEIN = '<span class="leise">Die KI liest gerade alles durch.</span>';
 
   try { var s = JSON.parse(sessionStorage.getItem(MERK) || "null"); if (s && s.g) { G = s.g.filter(function (x) { return x && (x.r === "f" || x.r === "a") && typeof x.t === "string"; }); male(); } } catch (e) { s = null; }
-  pruefe(); window.NBKI = { auf: auf, zu: zu, pruefe: pruefe, ort: function () { if (offen) neuMalen(); }, offen: function () { return offen; }, frage: frage, fazit: fazit };
+  pruefe(); window.NBKI = { auf: auf, zu: zu, pruefe: pruefe, ort: function () { if (offen) neuMalen(); }, offen: function () { return offen; }, frage: frage, tief: tief, reihe: reihe, stand: stand, PR: PR };
   if (location.hash === "#ki") { try { history.replaceState("", "", location.pathname + location.search); } catch (e) { } auf(); } else if (s && s.o && breit()) auf();
 })();

@@ -7,9 +7,9 @@
 
   // ================================================================ Stockwerke, von unten nach oben
   var ETAGEN = [
-    { id: "archiv", nr: "K", name: "Archiv", farbe: "#8b93a7", dunkel: 1 }, { id: "trades", nr: "1", name: "Papertrades", farbe: "#2f7bff" }, { id: "bots", nr: "2", name: "Bots & Konten", farbe: "#ffc531", dunkel: 1 },
-    { id: "risiko", nr: "3", name: "Risiko", farbe: "#ee3f3f" }, { id: "chart", nr: "4", name: "Chart & Marken", farbe: "#8b5cf6" }, { id: "news", nr: "5", name: "Nachrichten", farbe: "#ff7a2f", dunkel: 1 },
-    { id: "termine", nr: "6", name: "Termine", farbe: "#ec4899" }, { id: "welt", nr: "7", name: "Weltlage", farbe: "#14b8a6", dunkel: 1 }], ET = {};
+    { id: "archiv", nr: "K", name: "Archiv", farbe: "#8d939f", dunkel: 1 }, { id: "trades", nr: "1", name: "Papertrades", farbe: "#4a6d9e" }, { id: "bots", nr: "2", name: "Bots & Konten", farbe: "#c4a562", dunkel: 1 },
+    { id: "risiko", nr: "3", name: "Risiko", farbe: "#9c4650" }, { id: "chart", nr: "4", name: "Chart & Marken", farbe: "#75689c" }, { id: "news", nr: "5", name: "Nachrichten", farbe: "#b9805a", dunkel: 1 },
+    { id: "termine", nr: "6", name: "Termine", farbe: "#a3708a" }, { id: "welt", nr: "7", name: "Weltlage", farbe: "#4c8f88" }], ET = {};
   function hex(c) { var n = parseInt(c.slice(1), 16); return [n >> 16, n >> 8 & 255, n & 255]; }
   function mix(a, b, t) { a = hex(a); b = hex(b); return "#" + a.map(function (x, i) { return ("0" + Math.round(x + (b[i] - x) * t).toString(16)).slice(-2); }).join(""); }
   ETAGEN.forEach(function (e) { ET[e.id] = e; e.fd = e.dunkel ? e.farbe : mix(e.farbe, "#000000", .2); e.tinte = e.dunkel ? "#0c1022" : "#ffffff"; e.hell = mix(e.farbe, "#ffffff", .42); e.css = "--f:" + e.farbe + ";--fd:" + e.fd + ";--tinte:" + e.tinte + ";--hell:" + e.hell + ";--grund:" + mix("#0c1330", e.farbe, .07); });

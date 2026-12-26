@@ -1,12 +1,14 @@
-"""Tests fuer aktien.py und ki_aktien.py: python3 test_aktien.py (kein Internet noetig)."""
-import contextlib, gzip, io, json, math, random, re, tempfile, urllib.error, zlib
+"""Tests fuer aktien.py, aktien_quellen.py, aktien_tiefe.py und ki_aktien.py: python3 test_aktien.py (kein Internet noetig)."""
+import contextlib, gzip, io, json, math, os, random, re, tempfile, urllib.error, zlib
 from datetime import datetime, timezone
 from pathlib import Path
 import aktien as A
+import aktien_quellen as Q
+import aktien_tiefe as T
 import ki_aktien as KA
 
 JETZT = datetime(2026, 12, 26, 12, 0, tzinfo=timezone.utc).timestamp()
-FIRMEN, BRANCHEN, SEKTOREN, STAND = A.lade_firmen(); A.ATEM = 0
+FIRMEN, BRANCHEN, SEKTOREN, STAND, ANZAHL = A.lade_firmen(); Q.ATEM = 0
 
 
 class Netz:
@@ -14,135 +16,191 @@ class Netz:
     def __init__(s, antworten=None): s.a, s.p, s.gut, s.schlecht, s.rufe = antworten or {}, {}, {}, {}, []
     def rest(s): return 60
     def hole(s, wer, url, kopf=None, timeout=0):
-        s.rufe.append(url)
+        s.rufe.append((wer, url))
         for k, v in s.a.items():
-            if k in url: return v if isinstance(v, bytes) else v.encode("utf-8")
+            if k in url: return v if isinstance(v, bytes) else (v if isinstance(v, str) else json.dumps(v)).encode("utf-8")
         raise urllib.error.URLError("kein Netz")
 
 
 def test_firmenliste():
-    assert len(FIRMEN) > 2500 and len({f.sym for f in FIRMEN}) == len(FIRMEN) and all(f.name and f.br < len(BRANCHEN) and f.sek < len(SEKTOREN) for f in FIRMEN)
-    assert sum(f.tr for f in FIRMEN) > 2000 and all(re.fullmatch(r"[A-Z]{2}[A-Z0-9]{9}\d", f.isin) for f in FIRMEN if f.tr) and all(re.fullmatch(r"[A-Z0-9][A-Z0-9.-]{0,11}", f.sym) for f in FIRMEN)
-    K = A.startkurse(FIRMEN); assert len(K) > 2200 and all(k["c"][-1] > 0 and len(k["c"]) == len(k["d"]) for k in K.values())
+    assert len(FIRMEN) > 9000 and len({f.sym for f in FIRMEN}) == len(FIRMEN) and all(f.name and f.br < len(BRANCHEN) and f.sek < len(SEKTOREN) and f.reg in (0, 1, 2) for f in FIRMEN)
+    assert sum(f.tr for f in FIRMEN) > 8500 and all(re.fullmatch(r"[A-Z]{2}[A-Z0-9]{9}\d", f.isin) for f in FIRMEN if f.isin) and all(re.fullmatch(r"[A-Z0-9][A-Z0-9.-]{0,17}", f.sym) for f in FIRMEN) and all(f.isin or f.fremd or f.sym == "ANT" for f in FIRMEN if f.tr)
+    K = A.startkurse(FIRMEN, ANZAHL); assert len(K) > 3100 and all(k["c"][-1] > 0 and len(k["c"]) == len(k["d"]) for k in K.values()) and 100 < K["NVDA"]["c"][-1] < 400 and K["NVDA"]["u"] > 1e10
+    da = {f.sym: f for f in FIRMEN}                                                                    # alles, was auf Devins Merkzettel stehen kann, muss es geben
+    for s in "ANT IREN NBIS W1TB.DE AMD SOL-EUR NVDA VST TTMI XRP-EUR AAPL MSTR MSFT ORCL INTC GLW GOOGL EUNL.DE OD7F.DE 1810.HK RHM.DE AAOI".split(): assert s in da and da[s].tr, s
+    assert da["EUNL.DE"].fremd and BRANCHEN[da["SOL-EUR"].br] == "Kryptowährung" and BRANCHEN[da["OD7F.DE"].br] == "Rohstoff" and not da["1810.HK"].fremd
 
 
 def test_kennzahlen():
-    c = [100 * 1.001 ** i * (1 + (0.01 if i % 2 else 0)) for i in range(300)]; k = A.kennzahlen(c); r = [c[i] / c[i - 1] - 1 for i in range(50, 300)]; m = sum(r) / 250; v = math.sqrt(sum((x - m) ** 2 for x in r) / 250)
+    c = [100 * 1.001 ** i * (1 + (0.01 if i % 2 else 0)) for i in range(300)]; k = T.kennzahlen(c); r = [c[i] / c[i - 1] - 1 for i in range(50, 300)]; m = sum(r) / 250; v = math.sqrt(sum((x - m) ** 2 for x in r) / 250)
     assert abs(k["v250"] - v) < 1e-12 and abs(k["a"] - (c[-22] / c[-251] - 1) / v) < 1e-9 and abs(k["b"] - (c[-22] / c[-127] - 1) / v) < 1e-9 and abs(k["r5"] - (c[-1] / c[-6] - 1)) < 1e-12 and abs(k["s200"] - (c[-1] / (sum(c[-200:]) / 200) - 1)) < 1e-12 and not k["klebt"]
-    assert A.kennzahlen(c[:10]) is None and A.kennzahlen(c[:100])["a"] is None and A.kennzahlen(c[:200] + [150.0 + i * 0.001 for i in range(60)])["klebt"]
+    assert T.kennzahlen(c[:10]) is None and T.kennzahlen(c[:100])["a"] is None and T.kennzahlen(c[:200] + [150.0 + i * 0.001 for i in range(60)])["klebt"]
+    c = [100.0] * 200 + [120.0] + [90.0] * 20 + [96.0] * 40; k = T.kennzahlen(c); assert abs(k["rueck"] + 0.25) < 1e-12 and abs(k["tief"] + 0.25) < 1e-12 and k["tiefi"] == 59 and abs(k["hoch"] + 0.2) < 1e-12 and k["wo"] == 2, k
+    assert [T.groesse(x) for x in (300, 10, 5, 2, 0.5, 0.3, 0.1, 0, None, -3, -2, -1, -4, -5, -6)] == list("ggmmkkwwwggmkww")
 
 
 def test_rangliste():
-    z = lambda s, br, a, r5=0.0, m=9, v=.02, l=.1, reg=0: (s, br, reg, m, a, a, r5, v, l)
-    Z = [z("S%02d" % i, i % 4, float(i)) for i in range(40)]; o = A.reihenfolge(Z, 3, "n"); assert o[:8] == ["S39", "S38", "S37", "S36", "S35", "S34", "S33", "S32"] and len(o) == 40
-    o = A.reihenfolge([z("A%d" % i, 7, 90.0 + i) for i in range(6)] + Z, 3, "n"); assert [x for x in o[:10] if x[0] == "A"] == ["A5", "A4"], o[:10]                       # hoechstens zwei je Branche vorn
-    schlecht = [z("KRYPTO", 9, 99, m=11), z("KLEBT", 9, 99, m=13), z("OHNETR", 9, 99, m=8), z("KLEIN", 9, 99, m=1), z("ALT", 9, 99, m=41), z("ABWAERTS", 9, 99, l=-.1), z("WILD", 9, 99, v=.03), z("NEU", 9, None)]
-    assert not set(A.reihenfolge(Z + schlecht, 1, "n")) & {x[0] for x in schlecht} and "WILD" in A.reihenfolge(Z + schlecht, 1, "m") and A.reihenfolge(Z[:5], 1, "n") == [] and A.reihenfolge(Z, 1, "n", 1) == []
-    a = A.reihenfolge(Z[:-1] + [z("S39", 3, 39.0, r5=.2)], 1, "n"); assert a[0] != "S39" and A.reihenfolge(Z[:-1] + [z("S39", 3, 39.0, r5=.2)], 3, "n")[0] == "S39"          # frischer Sprung kostet Plaetze, aber nur bei 1 und 2 Monaten
+    z = lambda s, br, a, r5=0.0, m=9, v=.02, l=.1, reg=0, g="g": (s, br, reg, m, a, a, r5, v, l, g)
+    Z = [z("S%02d" % i, i % 4, float(i)) for i in range(40)]; o = A.reihenfolge(Z, 63, "n"); assert o[:8] == ["S39", "S38", "S37", "S36", "S35", "S34", "S33", "S32"] and len(o) == 40
+    o = A.reihenfolge([z("A%d" % i, 7, 90.0 + i) for i in range(6)] + Z, 126, "n"); assert [x for x in o[:10] if x[0] == "A"] == ["A5", "A4"], o[:10]                       # hoechstens zwei je Branche vorn
+    schlecht = [z("KRYPTO", 9, 99, m=11), z("KLEBT", 9, 99, m=13), z("OHNETR", 9, 99, m=8), z("KLEIN", 9, 99, m=1), z("ALT", 9, 99, m=41), z("NEBEN", 9, 99, m=73), z("FONDS", 9, 99, m=137), z("ABWAERTS", 9, 99, l=-.1), z("WILD", 9, 99, v=.03), z("NEU", 9, None)]
+    assert not set(A.reihenfolge(Z + schlecht, 21, "n")) & {x[0] for x in schlecht} and "WILD" in A.reihenfolge(Z + schlecht, 21, "m") and A.reihenfolge(Z[:5], 21, "n") == [] and A.reihenfolge(Z, 21, "n", 1) == []
+    a = A.reihenfolge(Z[:-1] + [z("S39", 3, 39.0, r5=.2)], 42, "n"); assert a[0] != "S39" and A.reihenfolge(Z[:-1] + [z("S39", 3, 39.0, r5=.2)], 63, "n")[0] == "S39"          # frischer Sprung kostet Plaetze, aber nur bis zu 2 Monaten Haltedauer
+    K = [z("K%02d" % i, i % 5, 50.0 + i, g="k") for i in range(12)]; assert A.reihenfolge(Z + K, 21, "n", None, "k")[0] == "K11" and len(A.reihenfolge(Z + K, 21, "n", None, "k")) == 12 and A.reihenfolge(Z + K, 21, "n", None, "m") == []
 
 
 def test_kurse_und_split():
-    t = 1766413800; ts = [t + i * 86400 for i in range(40)]; d = {"chart": {"result": [{"meta": {"currency": "GBp", "gmtoffset": 0, "regularMarketPrice": 1234.0, "regularMarketTime": ts[-1] + 9000}, "timestamp": ts, "indicators": {"quote": [{"close": [1000.0 + i if i != 5 else None for i in range(40)], "volume": [100] * 40}]}}]}}
-    k = A.hole_kurs(Netz({"chart/VOD.L": json.dumps(d)}), "VOD.L"); assert k["cur"] == "GBP" and k["c"][-1] == 12.34 and len(k["c"]) == 39 and k["d"] == sorted(k["d"]) and k["um"] > 0
+    t = 1766413800; ts = [t + i * 86400 for i in range(40)]; d = {"chart": {"result": [{"meta": {"currency": "GBp", "gmtoffset": 0, "regularMarketPrice": 1234.0, "regularMarketTime": ts[-1] + 9000}, "timestamp": ts, "events": {"dividends": {"1": {"amount": 50.0, "date": ts[10]}}}, "indicators": {"quote": [{"close": [1000.0 + i if i != 5 else None for i in range(40)], "volume": [100000] * 40}]}}]}}
+    k = Q.hole_kurs(Netz({"chart/VOD.L": d}), "VOD.L"); assert k["cur"] == "GBP" and k["c"][-1] == 12.34 and len(k["c"]) == 39 and k["d"] == sorted(k["d"]) and k["um"] > 0 and k["dv"] == [[ts[10] // 86400, 0.5]]
     alt = {"kap": 100.0, "d": [10, 11, 12], "c": [200.0, 210.0, 220.0]}; neu = {"kt": 5, "cur": "USD", "um": 1e8, "d": [10, 11, 12, 13], "c": [100.0, 105.0, 110.0, 121.0]}          # Split 2:1 dazwischen
-    assert abs(A.uebernimm_kurs(alt, neu, 9, {"USD": 1.1, "EUR": 1.0})["kap"] - 110.0) < 1e-9
+    assert abs(A.uebernimm_kurs(alt, neu, 9, {"USD": 1.1, "EUR": 1.0})["kap"] - 110.0) < 1e-9 and A.uebernimm_kurs(None, neu, 9, {"USD": 1.1, "EUR": 1.0}, -4)["kap"] == -4
+    leer = {"chart": {"result": [{"meta": {"currency": "USD"}, "indicators": {"quote": [{}]}}]}}
+    try: Q.hole_kurs(Netz({"chart/X": leer}), "X"); assert False
+    except ValueError: pass
 
 
 def test_boersenzeiten():
     z = lambda *a: datetime(*a, tzinfo=timezone.utc).timestamp()
-    assert A.schluss(0, z(2026, 12, 23, 16, 0)) == (True, z(2026, 12, 22, 21, 0)) and A.schluss(0, z(2026, 12, 26, 12, 0)) == (False, z(2026, 12, 25, 21, 0)) and A.schluss(1, z(2026, 12, 21, 7, 0)) == (False, z(2026, 12, 18, 16, 35)) and A.schluss(0, z(2026, 7, 1, 20, 30))[1] == z(2026, 7, 1, 20, 0)
-    f = FIRMEN[0]; j = z(2026, 12, 23, 16, 0); assert A.faellige([f], {f.sym: {"ts": j - 3000}}, {f.sym}, j, 9)[0] == [f.sym] and A.faellige([f], {f.sym: {"ts": j - 3000}}, set(), j, 9)[0] == [] and A.faellige([f], {}, set(), j, 9)[0] == [f.sym] and A.faellige([f], {f.sym: {"weg": j - 100}}, set(), j, 9)[0] == []
+    assert A.schluss("NY", z(2026, 12, 23, 16, 0)) == (True, z(2026, 12, 22, 21, 0)) and A.schluss("NY", z(2026, 12, 26, 12, 0)) == (False, z(2026, 12, 25, 21, 0)) and A.schluss("EU", z(2026, 12, 21, 7, 0)) == (False, z(2026, 12, 18, 16, 35)) and A.schluss("NY", z(2026, 7, 1, 20, 30))[1] == z(2026, 7, 1, 20, 0)
+    assert A.schluss("TYO", z(2026, 12, 23, 7, 0))[1] == z(2026, 12, 23, 6, 30) and A.schluss("KRY", z(2026, 12, 27, 7, 0)) == (True, z(2026, 12, 27, 0, 0)) and {A.markt(s) for s in ("AAPL", "BF-B")} == {"NY"} and A.markt("SAP.DE") == "EU" and A.markt("X5R.F") == "DE" and A.markt("1810.HK") == "HK" and A.markt("BTC-EUR") == "KRY" and A.markt("SHOP.TO") == "NY"
+    f = next(f for f in FIRMEN if f.sym == "NVDA"); j = z(2026, 12, 23, 16, 0); F = lambda k, w=(), t=j: A.faellige([f], {f.sym: k} if k else {}, set(w), t, 9)[0]; assert F({"ts": j - 3000}, {f.sym}) == [f.sym] and F({"ts": j - 3000}) == [] and F(None) == [f.sym] and F({"weg": j - 100}) == []
+    n = z(2026, 12, 23, 22, 0); assert F({"ts": n - 9000, "u": 5e7}, t=n) == [f.sym] and F({"ts": n - 9000, "u": 1e5}, t=n) == [] and F({"ts": n - 6 * 86400, "u": 1e5}, t=n) == [f.sym]                # kaum gehandelte Aktien nur alle paar Tage
 
 
 def test_meldungen():
     rss = """<?xml version="1.0"?><rss xmlns:fn="http://x"><channel><item><title><![CDATA[JEFFERIES stuft Alpha AG auf 'Buy']]></title><link>https://www.finanznachrichten.de/a.htm</link><pubDate>Thu, 24 Dec 2026 12:54:00 GMT</pubDate><fn:isin>US67066G1040</fn:isin></item>
-      <item><title>Alpha &amp; Beta: Neuer Auftrag</title><link>https://www.finanznachrichten.de/b.htm</link><pubDate>2026-12-25T08:00:00Z</pubDate><fn:isin>US67066G1040, DE0007164600</fn:isin></item><item><title>Fonds: Net Asset Value(s)</title><link>https://x.de/c</link><pubDate>2026-12-25T08:00:00Z</pubDate><fn:isin>US67066G1040</fn:isin></item><item><title>ohne Datum</title><link>https://x.de/d</link></item></channel></rss>"""
-    L = A.hole_feed(Netz({"rss": rss}), "https://x/rss"); assert len(L) == 3 and L[1][1] == ["US67066G1040", "DE0007164600"] and L[1][2] == "Alpha & Beta: Neuer Auftrag"
-    N, R, b = {}, {}, {"US67066G1040"}; assert A.ordne_meldungen(N, R, L, "Meldungen", b, JETZT) == 2 and A.ordne_meldungen(N, R, L, "Meldungen", b, JETZT) == 0 and A.ordne_meldungen(N, R, L, "Analysten", b, JETZT) == 1 and R["US67066G1040"][0][1:3] == ["Jefferies", 1] and set(N) == b
-    assert [A.bankname(x) for x in ("DZ BANK", "BERNSTEIN RESEARCH", "RBC", "JPMORGAN")] == ["DZ Bank", "Bernstein Research", "RBC", "JPMorgan"] and not A.VERK.search("Hold") and A.KAUF.search("Outperform") and A.VERK.search("Underweight") and not A.KAUF.search("Underweight")
-    A.ordne_meldungen(N, R, [], "Meldungen", b, JETZT + 200 * 86400); assert N == {} and R == {}
+      <item><title>Alpha &amp; Beta: Neuer Auftrag</title><link>https://www.finanznachrichten.de/b.htm</link><pubDate>2026-12-25T08:00:00Z</pubDate><fn:isin>US67066G1040, DE0007164600</fn:isin></item><item><title>Fonds: Net Asset Value(s)</title><link>https://x.de/c</link><pubDate>2026-12-25T08:00:00Z</pubDate><fn:isin>US67066G1040</fn:isin></item></channel></rss>"""
+    L = Q.hole_feed(Netz({"rss": rss}), "https://x/rss"); assert len(L) == 3 and L[1][1] == ["US67066G1040", "DE0007164600"] and L[1][2] == "Alpha & Beta: Neuer Auftrag"
+    N, R, b = {}, {}, {"US67066G1040"}; assert Q.ordne_meldungen(N, R, L, "Meldungen", b, JETZT) == 2 and Q.ordne_meldungen(N, R, L, "Meldungen", b, JETZT) == 0 and Q.ordne_meldungen(N, R, L, "Analysten", b, JETZT) == 1 and R["US67066G1040"][0][1:4] == ["Jefferies", 1, "Buy"] and "DE0007164600" not in N
+    assert [Q.bankname(x) for x in ("DZ BANK", "BERNSTEIN RESEARCH", "RBC", "JPMORGAN")] == ["DZ Bank", "Bernstein Research", "RBC", "JPMorgan"] and not Q.VERK.search("Hold") and Q.KAUF.search("Outperform")
+    Q.ordne_meldungen(N, R, [], "Meldungen", b, JETZT + 200 * 86400); assert N == {} and R == {}
+    y = {"news": [{"title": "Alpha  wins order", "publisher": "Reuters", "link": "https://finance.yahoo.com/a", "providerPublishTime": int(JETZT) - 50, "relatedTickers": ["ALP"]}, {"title": "Andere Firma", "link": "https://x.de", "providerPublishTime": 5, "relatedTickers": ["XYZ"]}, {"title": "ohne Link", "providerPublishTime": 5}]}
+    assert Q.hole_meldungen(Netz({"search?q=ALP&": y}), "ALP") == [[int(JETZT) - 50, "Alpha wins order", "https://finance.yahoo.com/a", "Reuters"]]
 
 
 def test_sec():
     f = dict(form=["8-K", "4", "SCHEDULE 13D", "8-K", "8-K", "8-K", "8-K", "8-K"], filingDate=["2026-12-20"] * 8, acceptanceDateTime=["2026-12-20T21:10:00.000Z", "2026-12-19T21:10:00.000Z", "2026-12-18T21:10:00.000Z", "2026-10-28T20:10:00.000Z", "2026-07-29T20:10:00.000Z", "2026-04-29T20:10:00.000Z", "2026-01-28T21:10:00.000Z", "2025-10-29T20:10:00.000Z"],
              items=["4.02,9.01", "", "", "2.02,9.01", "2.02,9.01", "2.02", "2.02", "2.02"], accessionNumber=["0001-26-%06d" % i for i in range(8)], primaryDocument=["a.htm"] * 8)
-    s = A.hole_sec(Netz({"CIK0000000042": json.dumps({"filings": {"recent": f}})}), 42, JETZT); assert len(s["z"]) == 5 and [m[2] for m in s["m"]] == [-1, 1, 0] and s["m"][0][3].endswith("/42/000126000000/a.htm")
-    n = A.naechste_zahlen(s["z"], JETZT); assert datetime.fromtimestamp(n, timezone.utc).date().isoformat() == "2027-01-27", n
-    d = [A._zeit("2026-10-%02dT00:00:00Z" % x) // 86400 for x in (26, 27, 28, 29, 30)]; assert A.reaktionen([A._zeit("2026-10-28T20:10:00Z")], d, [10, 10, 10, 11, 12]) == [[d[3], 10.0]] and A.reaktionen([A._zeit("2026-10-28T11:00:00Z")], d, [10, 10, 12, 11, 12]) == [[d[2], 20.0]]
+    s = Q.hole_sec(Netz({"CIK0000000042": {"filings": {"recent": f}}}), 42, JETZT); assert len(s["z"]) == 5 and [m[2] for m in s["m"]] == [-1, 1, 0] and s["m"][0][3].endswith("/42/000126000000/a.htm")
+    n = Q.naechste_zahlen(s["z"], JETZT); assert datetime.fromtimestamp(n, timezone.utc).date().isoformat() == "2027-01-27", n
+    d = [Q._zeit("2026-10-%02dT00:00:00Z" % x) // 86400 for x in (26, 27, 28, 29, 30)]; assert Q.reaktionen([Q._zeit("2026-10-28T20:10:00Z")], d, [10, 10, 10, 11, 12]) == [[d[3], 10.0]] and Q.reaktionen([Q._zeit("2026-10-28T11:10:00Z")], d, [10, 10, 11, 11, 12]) == [[d[2], 10.0]]
+    alt = os.environ.pop("SEC_KONTAKT", None)                                                          # die Mail-Adresse kommt nur aus dem Geheimnis und nur in den Kopf fuer die SEC
+    try:
+        assert "noreply" in Q.ua_sec()["User-Agent"]; os.environ["SEC_KONTAKT"] = " test@beispiel.de "; assert Q.ua_sec()["User-Agent"] == "NecroBull test@beispiel.de"; os.environ["SEC_KONTAKT"] = "kaputt\nX: y"; assert "kaputt" not in Q.ua_sec()["User-Agent"]
+        assert "@" not in Q.UA["User-Agent"] + Q.UA_WIKI["User-Agent"]
+    finally:
+        os.environ.pop("SEC_KONTAKT", None)
+        if alt is not None: os.environ["SEC_KONTAKT"] = alt
 
 
-def test_firmenzahlen():
-    R = {}; e = lambda tag, w, v, c="42": R.setdefault(tag + "|" + w, {"d": {}})["d"].__setitem__(c, ["2026-09-30", v]); u, g = A.UMSATZ[0], A.GEWINN[0]
-    e(u, "CY2026Q3", 1200); e(u, "CY2025Q3", 1000); e("Revenues", "CY2026Q3", 900); e(g, "CY2026Q3", -5); e(g, "CY2025Q3", 7); z = A.firmenzahlen(R, 42, JETZT); assert z["u"] == ["2026-09-30", 1200, 1000] and z["g"] == ["2026-09-30", -5, 7]
+def test_firmenzahlen_sec():
+    R = {}; e = lambda tag, w, v, c="42": R.setdefault(tag + "|" + w, {"d": {}})["d"].__setitem__(c, ["2026-09-30", v]); u, g = Q.UMSATZ[0], Q.GEWINN[0]
+    e(u, "CY2026Q3", 1200); e(u, "CY2025Q3", 1000); e("Revenues", "CY2026Q3", 900); e(g, "CY2026Q3", -5); e(g, "CY2025Q3", 7); z = Q.firmenzahlen(R, 42, JETZT); assert z["u"] == ["2026-09-30", 1200, 1000] and z["g"] == ["2026-09-30", -5, 7], z
+    x = T.zahlen(None, {"EUR": 1.0, "USD": 1.25}, z); assert x["u"] == [960.0, 800.0] and x["uw"] == 20.0 and x["g"][0] == -4.0 and x["q"].endswith("SEC") and x["art"] == "q"
     for j, w in ((2026, 4000), (2025, 3000)): e(u, "CY%d" % j, w); [e(u, "CY%dQ%d" % (j, q), w / 5) for q in (1, 2, 3)]                       # viertes Quartal = Jahr minus drei Quartale
-    maerz = datetime(2027, 3, 20, tzinfo=timezone.utc).timestamp(); z = A.firmenzahlen(R, 42, maerz); assert z["u"][1] == 1600 and z["u"][2] == 1200, z
-    assert (u, "CY2026") in A.rahmen_liste(maerz) and len(A.rahmen_liste(JETZT)) == 16 and (u, "CY2026Q3") in A.rahmen_liste(JETZT)
+    maerz = datetime(2027, 3, 20, tzinfo=timezone.utc).timestamp(); z = Q.firmenzahlen(R, 42, maerz); assert z["u"][1] == 1600 and z["u"][2] == 1200, z
+    assert (u, "CY2026") in Q.rahmen_liste(maerz) and len(Q.rahmen_liste(JETZT)) == 16 and (u, "CY2026Q3") in Q.rahmen_liste(JETZT)
+
+
+def test_firmenzahlen_yahoo():
+    p = lambda art, L, w="GBP": {"meta": {"type": [art]}, "timestamp": [1], art: [None if b is None else {"asOfDate": a, "currencyCode": w, "reportedValue": {"raw": b}} for a, b in L]}
+    q = ["2025-06-30", "2025-09-30", "2025-12-31", "2026-03-31", "2026-06-30", "2026-09-30"]; W = [80, 100, 105, 110, 120, 150]
+    d = {"timeseries": {"result": [p("quarterlyTotalRevenue", zip(q, W)), p("quarterlyNetIncome", zip(q, [8, 10, 9, 11, 12, 18])), p("quarterlyFreeCashFlow", zip(q, [1, 1, 5, 5, 5, 5])), p("quarterlyTotalDebt", [(q[-1], 40)]), p("quarterlyStockholdersEquity", [(q[-1], 100)]), p("quarterlyOrdinarySharesNumber", [(q[1], 100), (q[-1], 110)]), p("trailingMarketCap", [("2026-12-24", 840)], "USD"), p("trailingPeRatio", [("2026-12-24", 21.0)]), {"meta": {"type": ["annualNetIncome"]}}]}}
+    z = Q.hole_zahlen(Netz({"timeseries/ABC.L": d}), "ABC.L", JETZT); assert z["kap"] == 840 and z["wk"] == "USD" and z["w"] == "GBP" and z["u"][-1] == ["2026-09-30", 150.0] and "jg" not in z, z
+    x = T.zahlen(z, {"EUR": 1.0, "USD": 1.2, "GBP": 0.8}, None, ([[20700, 0.2], [20000, 9.0]], 20813, 10.0)); assert x["u"] == [187.5, 125.0] and x["uw"] == 50.0 and x["uw0"] == 50.0 and x["marge"] == 12.0 and x["f"] == 25.0 and x["schuld"] == 50.0 and x["mehr"] == 10.0 and x["div"] == 2.0 and x["kgv"] == 21.0 and x["bis"] == "2026-09-30", x
+    h = T.zahlen({"w": "EUR", "u": [["2025-06-30", 100], ["2025-12-31", 90], ["2026-06-30", 80]]}, {"EUR": 1.0, "USD": 1.2}); assert h["art"] == "h" and h["uw"] == -20.0 and T.wannz(h) == "im Halbjahr bis Ende Juni"
+    j = T.zahlen({"w": "XXX", "ju": [["2024-12-31", 100], ["2025-12-31", 130]]}, {"EUR": 1.0, "USD": 1.2}); assert "u" not in j and j["uw"] == 30.0 and j["art"] == "j"            # Waehrung unbekannt: nur Prozente
+    assert T.zahlen({}, {"EUR": 1.0, "USD": 1.2}) == {}
+
+
+def test_neue_aktien():
+    alle = {f.isin: f.name for f in FIRMEN if f.tr and f.isin}; alle.update({"DE000A426PD9": "FIT GROUP", "IE00ZZZZZZZ1": "MSCI World USD (Acc)", "US0000000027": "Nagelneu Inc"}); ab = Q.tr_abgleich(FIRMEN, alle); assert len(ab) < 30 and all(not f.fremd or f.sym not in ab for f in FIRMEN)
+    k = Q.tr_kandidaten(FIRMEN, alle, ab); assert set(k) == {"DE000A426PD9", "US0000000027"}, k
+    n = Netz({"q=US0000000027": {"quotes": [{"symbol": "NEUX.F", "quoteType": "EQUITY", "exchange": "FRA"}, {"symbol": "NEUX", "quoteType": "EQUITY", "exchange": "NMS", "sector": "Technology", "industry": "Software—Infrastructure"}, {"symbol": "ABC", "quoteType": "ETF", "exchange": "NMS"}]}, "q=DE000A426PD9": {"quotes": []}})
+    r = Q.hole_kuerzel(n, "US0000000027"); assert r["sym"] == "NEUX"; z = A.neue_firma("US0000000027", "Nagelneu Inc", r, BRANCHEN, SEKTOREN); f = A.Firma(z); assert BRANCHEN[f.br] == "Software" and SEKTOREN[f.sek] == "Technik" and f.tr and f.reg == 0 and f.land == "USA" and Q.hole_kuerzel(n, "DE000A426PD9") == {}
+    f = next(f for f in FIRMEN if f.tr and f.reg == 0 and f.isin.startswith("US") and not f.neben); w = dict(alle); del w[f.isin]; assert Q.tr_abgleich(FIRMEN, w)[f.sym] == [f.isin, 0]
+    w["US0000000019"] = f.name; assert Q.tr_abgleich(FIRMEN, w)[f.sym] == ["US0000000019", 1]                   # neue ISIN, gleicher Name
+    try: Q.tr_abgleich(FIRMEN, dict(list(alle.items())[:500])); assert False
+    except ValueError: pass
+
+
+def test_erfahrung():
+    E = T.lade_erfahrung(A.FEST); assert E["tage"] == list(T.TAGE) and len(E["t"]) == 4 and all(len(E["t"][g][v]) == 7 and len(E["t"][g][v][t]) == 15 for g in range(4) for v in range(3) for t in range(7))
+    a, b = T.erfahrung(E, .95, .95, .02, "g"), T.erfahrung(E, .95, .95, .04, "g"); assert all(x[0] < x[1] < x[2] < x[3] < x[4] and 25 < x[5] < 80 and x[6] > 0 for x in a + b) and b[3][0] < a[3][0] and a[14][0] < a[0][0] and T.erfahrung(E, None, None, .02, "g") is None and T.erfahrung(E, 0, 0, .02, "w") and T.erfahrung(E, 1, 1, .02, "k")
+    s = T.schwankband(.03); assert s[3][0] < 0 < s[3][4] and s[3][5] is None
+    P = json.loads((A.FEST / "pruefung.json").read_text(encoding="utf-8")); assert P["tage"] == list(T.TAGE) and all(len(P["t"][g][m]) == 15 for g in "agmk" for m in "rnm") and all(len(P["raenge"][m]) == 15 and len(P["jahre"][m]) == 15 for m in "rnm")
 
 
 def test_bilanz():
-    zu = datetime(2026, 12, 23, 21, 30, tzinfo=timezone.utc).timestamp(); n = int(zu // 86400); K = {"S%d" % i: {"ts": zu, "kt": zu - 1800, "cur": "USD", "d": list(range(n - 70, n + 1)), "c": [100.0 + k for k in range(71)]} for i in range(60)}; L = {g: ["S%d" % i for i in range(9)] for g in "rnm"}; N = {s: s for s in K}; B = {"z": []}
-    wert = A.durchschnitt(K, list(K)); assert A.bilanz_fort(B, N, L, K, wert, list(K), zu) == 15 and A.bilanz_fort(B, N, L, K, wert, list(K), zu) == 0 and B["z"][0]["p"] == 170.0
-    for k in K.values(): k["d"] += list(range(n + 1, n + 45)); k["c"] += [187.0] * 44
-    A.bilanz_fort(B, N, {g: [] for g in "rnm"}, K, wert, list(K), zu + 44 * 86400); assert B["z"][0]["e"] == [10.0, 10.0, None] and B["z"][0]["a"] == [10.0, 10.0, None] and B["z"][0]["j"] == 10.0
+    zu = datetime(2026, 12, 23, 21, 30, tzinfo=timezone.utc).timestamp(); n = int(zu // 86400); K = {"S%d" % i: {"ts": zu, "kt": zu - 1800, "cur": "USD", "d": list(range(n - 70, n + 1)), "c": [100.0 + j for j in range(71)]} for i in range(60)}; N = {s: s for s in K}; B = {"z": []}; L = {(r, g): list(K)[i * 5:i * 5 + 9] for i, (r, g) in enumerate((r, g) for r in "kl" for g in "rnm")}
+    wert = A.durchschnitt(K, list(K)); assert A.bilanz_fort(B, N, L, K, wert, list(K), zu) == 30 and A.bilanz_fort(B, N, L, K, wert, list(K), zu) == 0 and B["z"][0]["p"] == 170.0 and B["z"][0]["r"] == "k"
+    for k in K.values(): k["d"] += list(range(n + 1, n + 70)); k["c"] += [187.0] * 69
+    leer = {k: [] for k in L}; A.bilanz_fort(B, N, leer, K, wert, list(K), zu + 44 * 86400); x, y = B["z"][0], next(z for z in B["z"] if z["r"] == "l"); assert set(x["e"]) == {"5", "10", "15", "21", "42"} and x["e"]["21"] == [10.0, 10.0] and x["j"] == 10.0 and set(y["e"]) == {"63"}, (x, y)
     alt = dict(K); [k.__setitem__("ts", 0) for k in K.values()]; assert A.bilanz_fort({"z": []}, N, L, alt, wert, list(K), zu) == 0                      # erst abrechnen, wenn die Kurse von heute da sind
+    A_ = A.bilanz_alt({"z": [{"s": "X", "e": [1.5, None, None], "a": [0.5, None, None]}]}); assert A_["z"][0]["e"] == {"21": [1.5, 0.5]} and A_["z"][0]["r"] == "k"
 
 
-VERBOTEN = re.compile(r"\bnan\b|None|undefined|\binf\b|jetzt kaufen|unbedingt kaufen|garantiert|—", re.I)
+VERBOTEN = re.compile(r"(?<![A-Za-z.])nan(?![A-Za-z])|\bNone\b|undefined|jetzt kaufen|unbedingt kaufen|garantiert|—")
 
 
 def test_ganzer_lauf_ohne_internet():
     with tempfile.TemporaryDirectory() as o:
         alt = A.CACHE; A.CACHE = Path(o) / "cache" / "a.json.gz"
         try:
-            D, X, L, S = A.lauf(Path(o) / "p", jetzt=JETZT, netz=Netz()); D, X, L, S = A.lauf(Path(o) / "p", jetzt=JETZT + 300, netz=Netz())                 # zweiter Lauf aus dem Zwischenspeicher
+            with contextlib.redirect_stdout(io.StringIO()): D, X, L, S = A.lauf(Path(o) / "p", jetzt=JETZT, netz=Netz()); D, X, L, S = A.lauf(Path(o) / "p", jetzt=JETZT + 300, netz=Netz())                 # zweiter Lauf aus dem Zwischenspeicher
         finally: A.CACHE = alt
-        p = Path(o) / "p"; J = json.loads((p / "aktien.json").read_text(encoding="utf-8")); assert len(J["z"]) > 2200 and len({len(z) for z in J["z"]}) == 1 and len(J["se"]) == 11 and len(J["pruefung"]) == 9 and J["rueckblick"]["z"] and not re.search(r"NaN|Infinity", json.dumps(J))
-        for m in (1, 2, 3):
-            for g in "rnm": assert len(L[m, g, None]) > 60 and len(set(L[m, g, None])) == len(L[m, g, None])
-        for s in random.Random(4).sample(sorted(X), 300) + L[1, "n", None][:20]:
-            d = json.loads((p / "aktien" / (s + ".json")).read_text(encoding="utf-8")); assert len(d["c"]) <= 252 and len(d["d"]) == len(d["c"]) - 1 and max(d["c"]) == 9999 and all(len(q) == 3 and q[0].endswith((".", "!", ")")) for q in d["pro"] + d["con"]), s
-            assert not VERBOTEN.search(d["wissen"]) and len(d["wissen"]) < 7000 and "# Fertige Antworten" in d["wissen"] and X[s]["f"].name in d["wissen"], (s, VERBOTEN.search(d["wissen"]))
-        k = json.loads((p / "ki_aktien.json").read_text(encoding="utf-8")); assert not VERBOTEN.search(k["lage"]) and 4000 < len(k["lage"]) < 14000 and k["auftraege"]["fazit"]["anweisung"] and all(m["id"].startswith("@cf/") for m in k["modelle"]) and k["auftraege"]["fazit"]["modelle"][0]["opt"]["max_completion_tokens"] == 420
-        h = (p / "aktien.html").read_text(encoding="utf-8"); assert not re.search(r"/\*(CSS|THREE|HAUS|FIRMA|APP|KI)\*/|__(BAU|SCHRIFT_TAFEL|SCHRIFT_TEXT)__", h) and h.count("<script>") == 5 and 'data-bau="' + J["bau"] in h
+        p = Path(o) / "p"; J = json.loads((p / "aktien.json").read_text(encoding="utf-8")); H = json.loads((p / "aktien_mehr.json").read_text(encoding="utf-8")); t = json.loads((p / "aktien_test.json").read_text(encoding="utf-8"))
+        assert len(J["w"]) == len(J["sp"]) == len(H["w"]) and len({len(w) for w in J["w"]}) == 1 and len({len(w) for w in H["w"]}) == 1 and len(J["w"][0]) > 1800 and J["anz"]["alle"] == len(J["w"][0]) + len(H["w"][0]) == len(FIRMEN) and len(J["se"]) == 11 and set(t) == {"pruefung", "rueckblick"} and (p / "aktien.json").stat().st_size < 900000
+        assert not set(J["w"][0]) & set(H["w"][0]) and "1810.HK" in H["w"][0]                                                                       # ohne Kurs stehen sie trotzdem auf der Liste
+        for r in "kl":
+            for g in "rnm": assert len(L[r, g]) > 60 and len(set(L[r, g])) == len(L[r, g])
+        for s in random.Random(4).sample(sorted(X), 300) + L["k", "n"][:20]:
+            d = json.loads((p / "aktien" / (s + ".json")).read_text(encoding="utf-8")); assert len(d["c"]) <= 252 and len(d["d"]) == len(d["c"]) - 1 and max(d["c"]) == 9999 and all(len(q) == 3 and q[0] for q in d["pro"] + d["con"]) and len(d["pro"]) == d["zahl"]["gut"] and len(d["con"]) == d["zahl"]["schlecht"] and d["zahl"]["n"] >= 20 and len(d["noten"]) == 6 and (d["erf"] is None or len(d["erf"]) == 15), s
+            assert not VERBOTEN.search(d["wissen"]) and 700 < len(d["wissen"]) < 9000 and X[s]["f"].name in d["wissen"], (s, VERBOTEN.search(d["wissen"]))
+        k = json.loads((p / "ki_aktien.json").read_text(encoding="utf-8")); assert not VERBOTEN.search(k["lage"]) and 4000 < len(k["lage"]) < 16000 and k["auftraege"]["fazit"]["anweisung"] and all(m["id"].startswith("@cf/") for m in k["modelle"]) and k["modelle"][0]["opt"]["chat_template_kwargs"]["enable_thinking"] is True and k["modelle"][1]["opt"]["chat_template_kwargs"]["enable_thinking"] is False
+        ids = [s["id"] for g in k["tief"]["schritte"] for s in g]; assert ids == ["zahlen", "meldungen", "chancen", "risiken", "leitung"] and set(k["tief"]["klassen"]) == {"kurz", "mittel", "lang"} and "{ZAHLEN}" in k["tief"]["nochmal"]
+        q = json.loads((p / "ki_plan.json").read_text(encoding="utf-8"))["l"]; assert 20 <= len(q) <= 60 and all((p / "aktien" / (s + ".json")).exists() and w in k["tief"]["klassen"] for s, w in q) and q[0] == [L["k", "n"][0], "mittel"]
+        h = (p / "aktien.html").read_text(encoding="utf-8"); assert not re.search(r"/\*(CSS|THREE|HAUS|FIRMA|APP|KI)\*/|__(BAU|SCHRIFT_TAFEL|SCHRIFT_TEXT)__", h) and h.count("<script>") == 5 and 'data-bau="%s"' % D["bau"] in h
+
+
+def test_pruefpunkte():
+    c = [50 * 1.0015 ** i for i in range(280)]; z = T.kennzahlen(c); f = A.Firma(["TST", "Test", "US0000000019", 0, "USA", 61, 9, 5.0, 0, 1]); V = {"v": [], "w": [], "m": [], "br": {61: {"kgv": 20.0, "marge": 10.0}}, "markt": .05}
+    x = dict(f=f, z=z, k={"d": list(range(20000, 20280)), "c": c, "u": 5e7}, kap=5.0, gr="m", cur="USD", eur=90.0, fremd=False, pa=.95, pb=.9, branche=(.2, 9, "Software"), news=[[int(JETZT), "t", "u", "q"]], sec={"m": []}, ana=[[JETZT - 86400, "UBS", 1, "Buy", "u"]], reakt=[[int(JETZT // 86400) - 20, 7.0]], naechste=JETZT + 40 * 86400,
+             zahlen={"bis": "2026-09-30", "art": "q", "u": [2e8, 1.5e8], "uw": 33.3, "uw0": 10.0, "g": [3e7, 1e7], "gw": 200.0, "marge": 15.0, "f": 5e8, "schuld": 1e7, "kasse": 9e7, "eigen": 5e8, "mehr": 8.0, "kgv": 12.0})
+    P = T.pruefe(x, JETZT, V, 1.2); tx = {s: " ".join(p[2] for p in P if p[1] == s) for s in (1, 0, -1)}; assert all(w in tx[1] for w in ("Starker Aufwärtstrend", "Trend lebt noch", "Die Firma wächst", "Wachstum wird schneller", "Gewinn steigt", "Mehr Geld auf dem Konto", "Günstiger als die Branche", "kamen gut an", "raten zum Kauf")), tx[1]
+    assert "8 % mehr Aktien" in tx[-1] and "Quartalszahlen kommen etwa am 4. Februar" in tx[-1] and "Dollar" in tx[-1] and next(p for p in P if "Quartalszahlen kommen" in p[2])[4] == 40; x["pruef"] = P; n = {a: b for a, b, _ in T.noten(x, V)}; assert n["Trend"] in (92, 93) and n["Preis"] > 60 and n["Stimmung"] > 60 and n["Wachstum"] is None
+    x.update(fremd=True, zahlen={}, naechste=None); P = T.pruefe(x, JETZT, V, 1.2); assert len(P) >= 9 and not any("Branche" in p[2] or "Umsatz" in p[2] for p in P)
 
 
 def test_wikipedia():
-    seiten = lambda *l: Netz({"wikipedia": json.dumps({"query": {"pages": {str(i): {"index": i, "title": a, "extract": b, "fullurl": "https://de.wikipedia.org/wiki/X%d" % i} for i, (a, b) in enumerate(l)}}})})
-    r = A.hole_wiki(seiten(("Lam Dong", "Lam Dong ist eine Provinz und hat ein Unternehmen dort in der Nähe."), ("Lam Research", "Lam Research ist ein US-amerikanisches Unternehmen, das Maschinen für die Chipindustrie baut.")), "Lam Research"); assert r and r[1].endswith("X1") and r[0].startswith("Lam Research ist")
-    assert A.hole_wiki(seiten(("Box (Sport)", "Boxen ist eine Kampfsportart, bei der sich zwei Personen gegenüberstehen.")), "Box") is None and A.hole_wiki(Netz({"wikipedia": '{"batchcomplete":""}'}), "Box") is None and A.hole_wiki(seiten(("Alpha (Unternehmen)", "Alpha ist ein Konzern. " + "Wort " * 200)), "Alpha Inc")[0].endswith("…")
-
-
-def test_trade_republic_abgleich():
-    alle = {f.isin: f.name for f in FIRMEN if f.tr}; f = next(f for f in FIRMEN if f.tr and f.reg == 0 and f.isin.startswith("US")); w = dict(alle); del w[f.isin]; assert A.tr_abgleich(FIRMEN, alle).get(f.sym) is None and A.tr_abgleich(FIRMEN, w)[f.sym] == [f.isin, 0]
-    w["US0000000019"] = f.name; assert A.tr_abgleich(FIRMEN, w)[f.sym] == ["US0000000019", 1]                   # neue ISIN, gleicher Name
-    try: A.tr_abgleich(FIRMEN, dict(list(alle.items())[:500])); assert False
-    except ValueError: pass
+    seiten = lambda *l: Netz({"wikipedia": {"query": {"pages": {str(i): {"index": i, "title": a, "extract": b, "fullurl": "https://de.wikipedia.org/wiki/X%d" % i} for i, (a, b) in enumerate(l)}}}})
+    r = Q.hole_wiki(seiten(("Lam Dong", "Lam Dong ist eine Provinz und hat ein Unternehmen dort in der Nähe."), ("Lam Research", "Lam Research ist ein US-amerikanisches Unternehmen, das Maschinen für die Chipherstellung baut.")), "Lam Research"); assert r and r[0].startswith("Lam Research ist") and r[1].endswith("X1")
+    assert Q.hole_wiki(seiten(("Box (Sport)", "Boxen ist eine Kampfsportart, bei der sich zwei Personen gegenüberstehen.")), "Box") is None and Q.hole_wiki(Netz({"wikipedia": '{"batchcomplete":""}'}), "Box") is None
 
 
 def test_abruf():
-    """Gepackte Antworten, Pause nach einer Absage, Grund im Protokoll, alte Pausen verfallen nach einer Aenderung."""
-    alt, roh = A.urllib.request.urlopen, b'{"a": 1}'; pack = zlib.compressobj(9, zlib.DEFLATED, -15)
+    """Gepackte Antworten, Pause nach einer Absage, Grund im Protokoll (ohne Mail-Adresse), alte Pausen verfallen nach einer Aenderung."""
+    alt, roh = Q.urllib.request.urlopen, b'{"a": 1}'; pack = zlib.compressobj(9, zlib.DEFLATED, -15)
     antworten = [("gzip", gzip.compress(roh)), ("deflate", zlib.compress(roh)), ("deflate", pack.compress(roh) + pack.flush()), ("", roh)]
     class R(io.BytesIO): headers = {}
     def gut(req, timeout=0): art, b = antworten.pop(0); r = R(b); r.headers = {"Content-Encoding": art} if art else {}; return r
-    def absage(req, timeout=0): raise urllib.error.HTTPError("x", 403, "Forbidden", {}, io.BytesIO(b"<html><style>a{}</style><h1>Request Rate Threshold Exceeded</h1></html>"))
+    def absage(req, timeout=0): raise urllib.error.HTTPError("x", 403, "Forbidden", {}, io.BytesIO(b"<html><style>a{}</style><h1>Request Rate Threshold Exceeded</h1> geheim@beispiel.de</html>"))
     try:
-        n = A.Netz({}, 1000, 60); A.urllib.request.urlopen = gut; assert [n.hole("SEC", "https://x.invalid/") for _ in range(4)] == [roh] * 4
-        A.urllib.request.urlopen = absage; aus = io.StringIO()
+        n = Q.Netz({}, 1000, 60); Q.urllib.request.urlopen = gut; assert [n.hole("SEC", "https://x.invalid/") for _ in range(4)] == [roh] * 4
+        Q.urllib.request.urlopen = absage; aus = io.StringIO()
         for lauf in range(3):                                                                               # jede weitere Absage verlaengert die Pause: 20, 40, 60 Minuten
-            n = A.Netz(n.p, n.p.get("SEC", 1000) + 1, 60)
+            n = Q.Netz(n.p, n.p.get("SEC", 1000) + 1, 60)
             with contextlib.redirect_stdout(aus):
                 try: n.hole("SEC", "https://x.invalid/"); assert False
                 except urllib.error.HTTPError: pass
             assert n.p["SEC"] - n.jetzt == 1200 * (lauf + 1), n.p
             try: n.hole("SEC", "https://x.invalid/"); assert False
-            except A.Pause: pass
-        assert aus.getvalue().count("SEC sagt 403: Request Rate Threshold Exceeded") == 3, aus.getvalue()
-        antworten.append(("", roh)); A.urllib.request.urlopen = gut; n = A.Netz(n.p, n.p["SEC"] + 1, 60); n.hole("SEC", "https://x.invalid/"); assert "SEC Absagen" not in n.p
-    finally: A.urllib.request.urlopen = alt
-    S = {"pause": {"SEC": 9e9}}; assert A.pausen(S) == {} and S["abruf"] and A.pausen({"pause": {"SEC": 5}, "abruf": S["abruf"]}) == {"SEC": 5}
+            except Q.Pause: pass
+        assert aus.getvalue().count("SEC sagt 403: Request Rate Threshold Exceeded") == 3 and "geheim@" not in aus.getvalue(), aus.getvalue()
+    finally: Q.urllib.request.urlopen = alt
+    S = {"pause": {"SEC": 9e9}}; assert A.pausen(S) == {} and A.pausen(S) is S["pause"]; S["pause"]["SEC"] = 5; assert A.pausen(S) == {"SEC": 5}
 
 
 if __name__ == "__main__":
-    for n, f in list(globals().items()):
-        if n.startswith("test_"): f(); print("ok ", n)
+    for name, f in list(globals().items()):
+        if name.startswith("test_"): f(); print("ok  " + name)

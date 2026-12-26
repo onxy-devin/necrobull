@@ -1,11 +1,15 @@
 {
-  // Einstellungen fuer den kleinen KI-Dienst bei Cloudflare. Eingerichtet wird er mit ki_einrichten.sh, geheime Schluessel gibt es hier nicht.
+  // Einstellungen fuer den kleinen KI-Dienst bei Cloudflare. Eingerichtet wird er mit newszentrale_hochladen.sh, geheime Schluessel gibt es hier nicht.
   "name": "necrobull-ki",
   "main": "worker.js",
   "compatibility_date": "2026-08-01",
   "workers_dev": true,
   "preview_urls": false,
   "ai": { "binding": "AI" },
+  // Speicher fuer die fertigen Pruefungen der KI. Cloudflare legt ihn beim ersten Mal selbst an (kostenloser Tarif).
+  "kv_namespaces": [{ "binding": "SPEICHER" }],
+  // Nachtschicht: Montag bis Freitag nach dem US-Boersenschluss prueft die KI die vordersten Aktien, je Aufruf hoechstens drei.
+  "triggers": { "crons": ["5,14,23,32,41,50,59 22 * * MON-FRI"] },
   "ratelimits": [
     { "name": "BREMSE", "namespace_id": "4711", "simple": { "limit": 8, "period": 60 } },
     { "name": "BREMSE_AUFTRAG", "namespace_id": "4713", "simple": { "limit": 12, "period": 60 } },

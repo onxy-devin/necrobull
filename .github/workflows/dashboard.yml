@@ -38,7 +38,9 @@ jobs:
           if [ -f "$A/Strategie-KI.json" ]; then cp "$A/Strategie-KI.json" public/ki.json; fi      # Wissen fuer den Knopf "KI fragen"
       - name: Aktien-Zentrale rechnen (geht hier etwas schief, kommt die Bitcoin-Seite trotzdem online)
         continue-on-error: true
-        timeout-minutes: 4
+        timeout-minutes: 5
+        env:
+          SEC_KONTAKT: ${{ secrets.SEC_KONTAKT }}      # Mail-Adresse fuer die US-Boersenaufsicht, steht nur im Geheimnis und geht nur dorthin
         run: python bot/aktien.py public
       - name: Zwischenspeicher sichern
         uses: actions/cache/save@v4
@@ -61,7 +63,7 @@ jobs:
       - id: d
         uses: actions/deploy-pages@v4
   # GitHub fuehrt geplante Laeufe (cron) nur "nach Moeglichkeit" aus, bei uns etwa stuendlich.
-  # Darum startet sich der Lauf nach etwa 5 Minuten selbst neu (die Aktien brauchen etwa eine halbe Minute davon). Der cron oben ist die Reserve, falls die Kette einmal abreisst.
+  # Darum startet sich der Lauf etwa alle 5 Minuten selbst neu (die Aktien brauchen 1 bis 2 Minuten davon). Der cron oben ist die Reserve, falls die Kette einmal abreisst.
   # Notbremse: Im Repository unter Settings > Secrets and variables > Actions > Variables die Variable KETTE auf "aus" setzen.
   next:
     needs: deploy
@@ -69,8 +71,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
-      - name: Etwa 3 Minuten warten
-        run: sleep 205
+      - name: Warten, bis seit dem Start knapp 5 Minuten um sind (der Takt bleibt gleich, auch wenn das Rechnen mal laenger dauert)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          start=$(gh run view "$GITHUB_RUN_ID" -R "$REPO" --json startedAt --jq .startedAt || true)
+          t0=$(date -d "${start:-150 seconds ago}" +%s || date -d "150 seconds ago" +%s)
+          warte=$(( t0 + 270 - $(date +%s) ))
+          if [ "$warte" -lt 20 ]; then warte=20; fi
+          if [ "$warte" -gt 240 ]; then warte=240; fi
+          echo "Warte $warte Sekunden."; sleep "$warte"
       - name: Naechsten Lauf starten (nur wenn nicht schon einer wartet oder laeuft)
         env:
           GH_TOKEN: ${{ github.token }}
