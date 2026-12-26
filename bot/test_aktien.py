@@ -289,6 +289,18 @@ def test_abruf():
     S = {"pause": {"SEC": 9e9}}; assert A.pausen(S) == {} and A.pausen(S) is S["pause"]; S["pause"]["SEC"] = 5; assert A.pausen(S) == {"SEC": 5}
 
 
+def test_dividende():
+    import aktien_dividende as AD
+    h = 20813; a = AD.werte([[h - 590, 13.8], [h - 226, 15.4]], h, 350, 12, False, {"v250": .012, "r252": .2}); assert (a["y"], a["w"], a["n"], a["x"], a["p"], a["so"]) == (4.4, 12, 1, h + 138, 53, 0) and a["q"] > 90
+    q = AD.werte([[h - 20 - 91 * i, .5 + .01 * (8 - i)] for i in range(8, -1, -1)], h, 50); assert q["n"] == 4 and q["y"] == 4.5 and q["w"] == 8 and q["x"] == h - 20 - 273 + 364
+    m = AD.werte([[h - 5 - 30 * i, .1] for i in range(8, -1, -1)], h, 12, None, True); assert m["n"] == 12 and m["y"] == 10.0 and m["p"] == -1 and m["w"] is None and m["x"] == h + 25          # nur neun Monate gespeichert: aufs Jahr hochgerechnet
+    s = AD.werte([[h - 20 - 91 * i, 5 if i == 2 else 1] for i in range(8, -1, -1)], h, 100); assert s["so"] == 1 and s["y"] == 4.0 and s["w"] == 0          # Sonderzahlung zaehlt nicht mit
+    f = AD.werte([[h - 590, 2], [h - 226, 1]], h, 8, 3, False, {"v250": .035, "r252": -.55}, "k"); assert f["w"] == -50 and f["q"] < 35 < q["q"]
+    assert AD.werte([[h - 590, 2]], h, 8) is None and AD.werte([], h, 8) is None and AD.werte(None, h, 8) is None and AD.werte([[h - 9, 5]], h, 8) is None and AD.werte([[h - 9, 1]], h, 0) is None
+    k = lambda dv, c=100.0: {"k": {"dv": dv, "c": [c]}, "z": {"v250": .01, "r252": .1}, "gr": "g", "zahlen": {"kgv": 15, "g": [5, 4]}}; X = {"A": k([[h - 100, 1]]), "B": k([[h - 100, 4]]), "C": k([]), "D": k([[h - 100, 9]])}
+    w = AD.liste(X, h, lambda x: x is not X["D"]); assert w[0] == ["B", "A"] and len(w) == len(AD.SPALTEN) and X["B"]["div"]["y"] == 4.0 and "div" not in X["D"] and AD.liste({}, h, bool) == [[] for _ in AD.SPALTEN]
+
+
 if __name__ == "__main__":
     for name, f in list(globals().items()):
         if name.startswith("test_"): f(); print("ok  " + name)

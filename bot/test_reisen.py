@@ -148,6 +148,24 @@ def test_ganzer_lauf():
         finally: R.CACHE = alt
 
 
+def test_verlauf():
+    tag = lambda n: JETZT + n * 86400; side = ORT["side"]; ho = [[500000 + i, 297968, "Hotel %d" % i, "", 4.5, 900 - i, side["p"][0], side["p"][1], "", 0, 0] for i in range(9)]; H = {o["id"]: ho if o["id"] == "side" else [] for o in O["orte"]}
+    S = {"p": {str(h[0]): [90, 5, JETZT, 3, 90, 120] for h in ho[:8]}}; aus = io.StringIO(); preis = {"p": 100}
+    def rate(u): return {"error": None, "result": {"currency": "EUR", "rates": [{"name": "Booking.com", "rate": preis["p"]}, {"name": "Agoda.com", "rate": preis["p"] + 9}] if preis["p"] else []}}
+    n = Netz({"api/rates?": rate})
+    with contextlib.redirect_stdout(aus):
+        R.verlauf(S, O, H, n, tag(0), time.monotonic() + 9); assert len(n.rufe) == R.VERLAUF_ORT and len(S["vl"]) == R.VERLAUF_ORT and "500008" not in S["vl"]                                       # sechs Hotels, nur solche mit Preis
+        von = S["vl"]["500000"]["v"]; d = date(1970, 1, 1) + timedelta(days=von); assert d.weekday() == 5 and 60 <= (d - date(2026, 12, 26)).days <= 230 and "chk_in=%s&chk_out=%s" % (d, d + timedelta(days=7)) in n.rufe[0][1]
+        R.verlauf(S, O, H, n, tag(0) + 600, time.monotonic() + 9); assert len(n.rufe) == R.VERLAUF_ORT                                                                                               # am selben Tag nicht noch einmal
+        for t, q in ((1, 100), (2, 100), (3, 90), (4, 90), (5, 0), (6, 95)): preis["p"] = q; R.verlauf(S, O, H, n, tag(t), time.monotonic() + 9)
+        e = S["vl"]["500000"]; n0 = R.tagnr(date(2026, 12, 26)); assert e["v"] == von and e["l"] == [[n0, 100], [n0 + 1, 100], [n0 + 2, 100], [n0 + 3, 90], [n0 + 4, 90], [n0 + 5, 0], [n0 + 6, 95]]
+        assert R.verlauf_kurz(e) == [von, [n0, 100, 3, 90, 2, 0, 1, 95]] and R.verlauf_kurz({"v": 9, "l": [[5, 7]]}) == [9, [5, 7]] and R.verlauf_kurz({"v": 9, "l": [[5, 7], [6, 7], [9, 7]]}) == [9, [5, 7, 4, 7]]
+        R.verlauf(S, O, H, Netz(), tag(7), time.monotonic() + 9); assert len(S["vl"]["500000"]["l"]) == 7 and not R.verlauf_liste(S, O, H, tag(7) + 600) and R.verlauf_liste(S, O, H, tag(7) + 4 * 3600)          # Netz weg: Luecke, nach drei Stunden noch ein Versuch
+        H["side"] = ho[1:]; R.verlauf_liste(S, O, H, tag(8)); assert "500000" not in S["vl"] and "500006" in S["vl"]                                                                                 # nicht mehr in der Liste: Reihe weg, das naechste rueckt nach
+        spaet = JETZT + (von - n0 - 5) * 86400; R.verlauf_liste(S, O, H, spaet); assert S["vl"]["500001"]["l"] == [] and S["vl"]["500001"]["v"] > von                                                  # Reise steht bevor: neue Woche von vorn
+    assert R.reisewoche([None] * 12, JETZT) and R.reisewoche([1.0] * 12, JETZT).weekday() == 5
+
+
 def test_reihenfolge_und_schluessel():
     aus = io.StringIO(); S = {}
     with contextlib.redirect_stdout(aus): R.listen(S, O, Netz(nachgestellt()), JETZT, time.monotonic() + 20)

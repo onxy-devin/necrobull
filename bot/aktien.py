@@ -430,12 +430,17 @@ def schreibe(ordner, S, firmen, X, br, se, branchen, sektoren, B, jetzt):
             x["eins"] = {"s": s, "ts": int(jetzt), "kt": k["kt"], "px": k["c"][-1], "c": [round(y / mx * 9999) for y in c], "mx": float("%.6g" % mx), "l": [y and round(y / mx * 9999) for y in sm], "d0": d[0], "d": [b - a for a, b in zip(d, d[1:])], "pro": x["pro"], "con": x["con"], "neutral": [q[2] for q in x["pruef"] if q[1] == 0], "zahl": x["zahl"],
                          "noten": x["noten"], "erf": x["erf"], "zahlen": x["zahlen"], "reakt": x["reakt"], "naechste": x["naechste"], "sec": x["sec"].get("m", []), "news": x["news"], "ana": x["ana"], "wiki": x["wiki"], "rueck": r3(q["rueck"]), "wo": q["wo"], "u": round((k.get("u") or 0) / S["fx"]["USD"])}
     if fehl: raise T.Kaputt(fehl)
+    import aktien_dividende as AD
+    try: dividende = AD.liste(X, int(jetzt // TAG), lambda x: not x["fremd"] and x["m"] & BEI_TR and not x["m"] & (KRYPTO | ALT | NEBEN | KLEBT) and (x["m"] & GENUG or x["gr"] in "gm"))
+    except Exception: dividende = None; print("Aktien: Dividenden-Liste ging diesmal nicht\n" + traceback.format_exc()[-700:])
+    for x in X.values():
+        if x.get("eins") is not None and x.get("div"): x["eins"]["div"] = {**x["div"], "l": [[a, r3(b)] for a, b in (x["k"].get("dv") or [])[-9:]], "cur": x["cur"]}
     nach = {x["isin"]: s for s, x in X.items() if x["isin"]}; news = sorted([[n[0], nach[i], n[1], n[2], "FinanzNachrichten.de"] for i, l in S.get("n", {}).items() if i in nach for n in l], reverse=True)[:40]; ana = sorted([[a[0], nach[i]] + a[1:] for i, l in S.get("ana", {}).items() if i in nach for a in l], reverse=True)[:40]
     g = lambda G: sorted([[b["n"], b["z"], r3(b["r21"]), r3(b["r126"]), r3(b["r252"]), r3(b["ueber"])] for b in G.values() if b["n"] != "Sonstige"], key=lambda y: -y[3]); spalte = lambda L: [list(q) for q in zip(*L)] if L else [[] for _ in SPALTEN]
     fertig = [z for z in B["z"] if z["r"] == "k" and "21" in z["e"]]; test = {"pruefung": json.loads((FEST / "pruefung.json").read_text(encoding="utf-8")), "rueckblick": json.loads((FEST / "rueckblick.json").read_text(encoding="utf-8"))}
     D = {"v": 2, "ts": int(jetzt), "kt": max((x["k"]["kt"] for x in X.values()), default=0), "ki": KI.adresse(), "kiab": (S.get("ki_ab") or [0, 0])[1], "usd": S["fx"]["USD"], "laender": laender, "waehrungen": waehr, "branchen": branchen, "sektoren": sektoren, "sp": SPALTEN, "w": spalte(haupt), "anz": {"alle": len(haupt) + len(rest), "tr": sum(1 for z in haupt + rest if z[10] & BEI_TR), "mehr": len(rest)},
          "br": g(br), "se": g(se), "news": news, "ana": ana, "termine": termine(jetzt), "quellen": [[k] + v for k, v in sorted(S.get("quellen", {}).items())], "bilanz": {"seit": B.get("seit"), "n": len(B["z"]), "fertig": len(fertig), "plus": sum(1 for z in fertig if z["e"]["21"][0] > 0)}, "bau": bau()}
-    for name, o in (("aktien.json", D), ("aktien_mehr.json", {"ts": int(jetzt), "laender": laender, "waehrungen": waehr, "w": spalte(rest)}), ("aktien_test.json", test), ("aktien_bilanz.json", B)): (ordner / name).write_text(js(o), encoding="utf-8")
+    for name, o in (("aktien.json", D), ("aktien_mehr.json", {"ts": int(jetzt), "laender": laender, "waehrungen": waehr, "w": spalte(rest)}), ("aktien_test.json", test), ("aktien_bilanz.json", B)) + ((("aktien_dividende.json", {"ts": int(jetzt), "sp": AD.SPALTEN, "w": dividende}),) if dividende else ()): (ordner / name).write_text(js(o), encoding="utf-8")
     (ordner / "aktien.html").write_text(html_seite(D["bau"]), encoding="utf-8"); return {**D, **test, "bilanz": B}
 
 

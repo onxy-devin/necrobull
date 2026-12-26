@@ -7,7 +7,7 @@ So muss die KI keine Zahlen raten. Hier stehen nur Dinge, die auch auf der oeffe
 Die gruendliche Pruefung ("tief") laeuft in fuenf Schritten: Zahlen, Meldungen, Chancen, Risiken, Leitung. Jeder Schritt denkt nach, bevor er schreibt.
 Am Ende vergleicht der Dienst jede Zahl im Text mit den Daten. Wer etwas an den Anweisungen aendert, braucht dafuer nur die Seite neu hochzuladen, nicht den Dienst."""
 import re
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import aktien as A
@@ -260,7 +260,7 @@ def fertig_aktie(x, D, U):
     return F
 
 
-def zahlen_text(z):
+def zahlen_text(z, dv=None):
     t = ["Zeitraum: letzte Zahlen %s (Quelle: %s, umgerechnet in Euro)" % (wannz(z), z["q"])]
     for k, n in (("u", "Umsatz"), ("g", "Gewinn")):
         if z.get(k): rot = k == "g" and z[k][0] < 0; m = lambda v: ("" if k == "u" or (v < 0) == rot else "Verlust " if v < 0 else "Gewinn ") + geld(abs(v)); t.append("%s: %s%s%s" % ("Verlust" if rot else n, m(z[k][0]), "" if z[k][1] is None else ", ein Jahr davor %s" % m(z[k][1]), " (%s)" % pz(min(z[k + "w"], 999)) if z.get(k + "w") is not None and z[k][0] >= 0 else ""))
@@ -272,6 +272,7 @@ def zahlen_text(z):
     for k, n in (("kgv", "Preis im Verhältnis zum Jahresgewinn (KGV)"), ("kgvf", "KGV mit dem erwarteten Gewinn"), ("kuv", "Preis im Verhältnis zum Jahresumsatz (KUV)"), ("kbv", "Preis im Verhältnis zum eigenen Geld (KBV)")):
         if z.get(k): t.append("%s: %s" % (n, eu(z[k], 1)))
     if z.get("div"): t.append("Dividende: etwa %s %% im Jahr" % eu(z["div"], 1))
+    if dv: t.append("Zur Dividende: %s gezahlt%s%s%s%s" % ({1: "einmal im Jahr", 2: "zweimal im Jahr", 4: "alle drei Monate", 12: "jeden Monat"}[dv["n"]], ", nächster Stichtag ungefähr %s (aus dem Vorjahr geschätzt)" % (date(1970, 1, 1) + timedelta(days=dv["x"])).strftime("%d.%m.%Y") if dv.get("x") else "", ", %s gegenüber dem Jahr davor" % pz(dv["w"]) if dv.get("w") is not None else "", ", das sind etwa %d %% vom Gewinn" % dv["p"] if (dv.get("p") or 0) > 0 else ", dabei macht die Firma gerade Verlust" if dv.get("p") == -1 else "", ", dazu eine Sonderzahlung" if dv.get("so") else ""))
     if z.get("jahre"): t.append("Umsatz und Gewinn je Jahr: " + "; ".join("%s: %s%s" % (j, geld(u), "" if g is None else " und %s" % geld(g) if g >= 0 else " und %s Verlust" % geld(-g)) for j, u, g in z["jahre"]))
     return t
 
@@ -296,7 +297,7 @@ def wissen_aktie(x, D, platz, lang=True):
     if platz: a("Rang nach der getesteten Regel der Seite: " + ", ".join("Platz %d von %d (%s, Risiko %s)" % (pl, n, "Haltedauer bis 2 Monate" if r == "k" else "Haltedauer ab 3 Monate", RISIKO[g]) for r, g, pl, n in platz) + ".")
     if e and e[3][5] is not None: a("Erfahrungswerte: Was wurde seit 2022 aus US-Aktien in ähnlicher Lage (gleicher Trend, gleiche Schwankung, gleiche Größe)?\n" + "\n".join("- nach %s: %d von 100 im Plus, Mitte %s, schlechtestes Zehntel unter %s, bestes Zehntel über %s" % (DAUERN[i], e[i][5], pz(e[i][2], 1), pz(e[i][0]), pz(e[i][4])) for i in (0, 3, 5, 8, 14)))
     elif e: a("Aus der eigenen Schwankung gerechnet: nach 1 Monat %s, nach 6 Monaten %s." % (_band(e[3]), _band(e[8])))
-    if x["zahlen"].get("bis"): a("Firmenzahlen:\n" + "\n".join("- " + q for q in zahlen_text(x["zahlen"])))
+    if x["zahlen"].get("bis"): a("Firmenzahlen:\n" + "\n".join("- " + q for q in zahlen_text(x["zahlen"], x.get("div"))))
     elif not x["fremd"]: a("Firmenzahlen: liegen nicht vor.")
     c = x["zahl"]; a("Geprüft wurden %d Punkte: %d gut, %d schlecht, %d unauffällig, %d ohne Daten." % (c["n"], c["gut"], c["schlecht"], c["neutral"], c["ohne"]))
     a("Dafür spricht:\n" + ("\n".join("- " + q[0] + (" (gehört zur getesteten Regel)" if q[1] else "") for q in x["pro"][:12]) or "- nichts Klares")); a("Dagegen spricht:\n" + ("\n".join("- " + q[0] + (" (gehört zur getesteten Regel)" if q[1] else "") for q in x["con"][:12]) or "- kein klares Warnzeichen"))

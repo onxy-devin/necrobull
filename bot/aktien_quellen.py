@@ -95,7 +95,7 @@ def hole_kurs(netz, sym):
     dv = sorted([int((int(e.get("date") or 0) + off) // TAG), float("%.4g" % (e["amount"] / teil))] for e in ((r.get("events") or {}).get("dividends") or {}).values() if e.get("amount"))
     if teil > 1 and dv and 0 < sum(b for a, b in dv if a > d[-1] - 372) / c[-1] < 0.0015: dv = [[a, round(100 * b, 4)] for a, b in dv]          # Dividende in Pfund, Kurs in Pence: Yahoo mischt das
     zt = sorted((int(e["date"]) for e in ((r.get("events") or {}).get("earnings") or {}).values() if isinstance(e, dict) and e.get("date")), reverse=True)          # Tage der Quartalszahlen, falls Yahoo sie mitschickt
-    return {"kt": int(t or d[-1] * TAG + 72000), "cur": cur, "zt": zt[:9], "um": um[len(um) // 2], "uv": round(sum(u[-6:-1]) / 5 / mitte, 2) if mitte > 0 and len(u) > 30 else None, "dv": dv[-9:], "d": d, "c": [float("%.6g" % x) for x in c]}
+    return {"kt": int(t or d[-1] * TAG + 72000), "cur": cur, "zt": zt[:9], "um": um[len(um) // 2], "uv": round(sum(u[-6:-1]) / 5 / mitte, 2) if mitte > 0 and len(u) > 30 else None, "dv": dv[-26:], "d": d, "c": [float("%.6g" % x) for x in c]}
 
 
 FELDER = {"u": "TotalRevenue", "g": "NetIncome", "f": "FreeCashFlow", "s": "TotalDebt", "e": "StockholdersEquity", "c": "CashCashEquivalentsAndShortTermInvestments", "n": "OrdinarySharesNumber"}

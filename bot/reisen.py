@@ -17,6 +17,7 @@ import reisen_quellen as Q
 FEST, WEB = ORT / "reisen", ORT / "web"
 CACHE = Path.home() / ".cache" / "necrobull" / "reisen.json.gz"
 TAG = 86400
+VERLAUF_ORT, VERLAUF_TAGE, VERLAUF_LAUF = 6, 90, 40      # Preis-Verlauf: Hotels je Ziel, so viele Tage aufheben, Messungen je Lauf
 JE_ORT, MESS, SPITZE = 120, 4, 14                       # Hotels je Ziel, Hotels fuer die Saison, Hotels, deren Preis zuerst geholt wird
 ALT_LISTE, ALT_PREIS, ALT_SAISON, ALT_KARTE = 14 * TAG, 30 * TAG, 45 * TAG, 90 * TAG
 # Uebliche Saison, bis die eigene Messung da ist (1 = Durchschnitt des Jahres)
@@ -175,8 +176,60 @@ def aufgaben(S, O, H, jetzt):
     return sorted(a)
 
 
+def tagnr(d): return (d - date(1970, 1, 1)).days
+
+
+def reisewoche(f, jetzt):
+    """Reisewoche fuer den Preis-Verlauf: der zweite Samstag eines Monats, 60 bis 230 Tage voraus, offen und etwas teurer als der Durchschnitt, also meistens die schoene Zeit."""
+    h = heute(jetzt); l = []
+    for n in range(1, 9):
+        j, m = h.year + (h.month - 1 + n) // 12, (h.month - 1 + n) % 12; v = zweiter_samstag(j, m + 1)
+        if f[m] and 60 <= (v - h).days <= 230: l.append((abs(f[m] - 1.1), v))
+    return min(l)[1] if l else woche(messmonat(f, jetzt), jetzt)[0]
+
+
+def verlauf_liste(S, O, H, jetzt):
+    """Welche Preise werden heute nachgemessen? Je Ziel die beliebtesten Hotels mit Preis, jeden Tag einmal und immer dieselbe Reisewoche. Wer schon eine Reihe hat, kommt zuerst dran und bleibt dabei."""
+    V, P, n0, a, da = S.setdefault("vl", {}), S.get("p") or {}, tagnr(heute(jetzt)), [], set()
+    for o in O["orte"]:
+        l = [h for h in H[o["id"]] if str(h[0]) in V or (P.get(str(h[0])) or [0])[0]]; l = sorted(l, key=lambda h: str(h[0]) not in V)[:VERLAUF_ORT]; f = None
+        for h in l:
+            d = str(h[0]); da.add(d); e = V.get(d)
+            if not e or e["v"] - n0 < 10: f = f or saison((S.get("k") or {}).get(o["id"]), o)[0]; e = V[d] = {"v": tagnr(reisewoche(f, jetzt)), "l": []}          # die Reise steht bevor: mit einer neuen Woche von vorn
+            if (e["l"] or [[0]])[-1][0] < n0 and jetzt - e.get("t", 0) > 3 * 3600: a.append((not e["l"], (e["l"] or [[0]])[-1][0], h[1], h[0], e["v"]))
+    for d in [d for d in V if d not in da]: del V[d]
+    return sorted(a)
+
+
+def verlauf(S, O, H, netz, jetzt, bis):
+    a = verlauf_liste(S, O, H, jetzt); n0, z, schloss = tagnr(heute(jetzt)), [0, 0], threading.Lock()
+    def eine(q):
+        if time.monotonic() > bis: return
+        e = S["vl"][str(q[3])]; von = date(1970, 1, 1) + timedelta(days=q[4])
+        try: p = Q.glaubhaft(Q.hole_raten(netz, q[2], q[3], von.isoformat(), (von + timedelta(days=7)).isoformat())) or 0
+        except AQ.Pause: return
+        except Exception as x:
+            with schloss:
+                z[1] += 1; e["t"] = jetzt
+                if z[1] < 3: fehler("Preis-Verlauf", x)
+            return
+        with schloss: z[0] += 1; e["l"] = (e["l"] + [[n0, p]])[-VERLAUF_TAGE:]
+    if a:
+        with ThreadPoolExecutor(5) as ex: list(ex.map(eine, a[:VERLAUF_LAUF]))
+        print("Reisen: Preis-Verlauf: %d von %d Hotels gemessen, %d Fehler, heute offen %d" % (z[0], len(S["vl"]), z[1], max(0, len(a) - z[0])))
+
+
+def verlauf_kurz(e):
+    """[Tag der Anreise, [erster Tag, Preis, Tage bis zur naechsten Aenderung, Preis, ...]], nur Aenderungen und der letzte Tag. Preis 0 heisst: an dem Tag gab es kein Angebot."""
+    o, l = [], e["l"]
+    for n, (t, p) in enumerate(l):
+        if n and n < len(l) - 1 and p == l[n - 1][1]: continue
+        o += [t if not o else t - vor, p]; vor = t
+    return [e["v"], o]
+
+
 def preise(S, O, netz, jetzt, bis):
-    H = hotels(S, O); a = aufgaben(S, O, H, jetzt); offen = sum(1 for q in a if q[0][0] < 5); orte = {o["id"]: o for o in O["orte"]}
+    H = hotels(S, O); verlauf(S, O, H, netz, jetzt, min(bis, time.monotonic() + 25)); a = aufgaben(S, O, H, jetzt); offen = sum(1 for q in a if q[0][0] < 5); orte = {o["id"]: o for o in O["orte"]}
     if not a: return
     nr = {h[0]: h[1] for l in H.values() for h in l}; f = {i: saison(S["k"].get(i), orte[i])[0] for i in orte}; schloss, z = threading.Lock(), [0, 0, 0]; a = a[:240 if offen else 12]
     def eine(q):
@@ -415,7 +468,7 @@ def werte_aus(S, O, H, jetzt):
     mit = sum(1 for h in hz if h[17]); stand = {"hotels": len(hz), "preis": mit, "sterne": sum(1 for h in hz if h[12]), "saison": sum(1 for q in orte if q["sg"]), "wetter": sum(1 for q in orte if "w" in q), "bnb": len(bz), "karte": sum(1 for v in (S.get("osm") or {}).values() if v.get("t")), "fluege": sum(len(x) for x in ab.values()), "hinweise": A.get("t", 0)}
     w0 = next((w for w in (S.get("w") or {}).values() if w.get("von")), {})
     return {"D": {"bau": bau(), "ts": jetzt, "ki": ki, "laender": laender, "ab": O["ab"], "flughafen": O["flughafen"], "orte": orte, "ferien": (S.get("f") or {}).get("l") or {}, "flug": sorted(ab), "wj": [w0.get("von"), w0.get("bis")], "stand": stand},
-            "hotels": {"ts": jetzt, "strand": namen, **spalten(SP_H, hz)}, "bnb": {"ts": jetzt, **spalten(SP_B, bz)}, "fluege": ab}
+            "hotels": {"ts": jetzt, "strand": namen, **spalten(SP_H, hz)}, "bnb": {"ts": jetzt, **spalten(SP_B, bz)}, "fluege": ab, "verlauf": {"ts": jetzt, "w": {d: verlauf_kurz(e) for d, e in (S.get("vl") or {}).items() if e["l"]}}}
 
 
 def bau():
@@ -436,6 +489,7 @@ def schreibe(ordner, E):
     p = Path(ordner); p.mkdir(parents=True, exist_ok=True); (p / "reisen").mkdir(exist_ok=True)
     (p / "reisen.html").write_text(html_seite(E["D"]["bau"]), encoding="utf-8"); (p / "reisen.json").write_text(js(E["D"]), encoding="utf-8"); (p / "reisen" / "hotels.json").write_text(js(E["hotels"]), encoding="utf-8"); (p / "reisen" / "airbnb.json").write_text(js(E["bnb"]), encoding="utf-8")
     for k, v in E["fluege"].items(): (p / "reisen" / ("flug_%s.json" % k)).write_text(js(v), encoding="utf-8")
+    (p / "reisen" / "verlauf.json").write_text(js(E["verlauf"]), encoding="utf-8")
     if KARTE.exists(): (p / "reisen" / "karte.json").write_bytes(KARTE.read_bytes())          # Landflaechen fuer die Weltkarte, aendern sich nie
     import ki_reisen as KR
     (p / "ki_reisen.json").write_text(js(KR.wissen(E)), encoding="utf-8")
