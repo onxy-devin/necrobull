@@ -58,7 +58,7 @@
   };
 
   // ------------------------------------------------------------ Anzeigen
-  function wartetext(a) { var n = a.ab ? Math.round((Date.now() - a.ab) / 1000) : 0; return n < 4 ? (K.wartet || "Schaut im Haus nach") : "Denkt gründlich nach, " + n + " Sekunden"; }
+  function wartetext(a) { var n = a.ab ? Math.round((Date.now() - a.ab) / 1000) : 0; return n < 4 ? (K.wartet || "Schaut im Haus nach") : "Denkt gründlich nach, " + n + "\u00a0Sekunden"; }
   setInterval(function () { var a = G[G.length - 1]; if (!offen || !a || !a.an || sauber(a.t || "").t) return; var el = $(".kiwarte span", liste); if (el) el.textContent = wartetext(a); }, 1000);
   function antwortHtml(a, i) {
     var s = sauber(a.t || ""), f = G[i - 1] ? G[i - 1].t : "", letzte = i === G.length - 1;
@@ -135,7 +135,7 @@
   if (window.visualViewport) { visualViewport.addEventListener("resize", masse); visualViewport.addEventListener("scroll", masse); }
   addEventListener("resize", function () { if (offen) { masse(); sperre(); } });
 
-  // ================================================================ Gruendliche Pruefung einer Aktie: fuenf Rollen arbeiten nacheinander, das dauert ein bis zwei Minuten.
+  // ================================================================ Gruendliche Pruefung einer Aktie: fuenf Rollen in drei Runden, das dauert ein paar Minuten.
   // Der Dienst merkt sich das Ergebnis, darum bekommt es der naechste Besucher sofort. PR[Kuerzel:Klasse] = {e: Ergebnis} oder {an: laeuft} oder {x: Grund}
   var ROLLEN = [["zahlen", "Zahlen", "liest alle Zahlen und sucht Widersprüche"], ["meldungen", "Meldungen", "trennt Wichtiges von Rauschen"], ["chancen", "Chancen", "sammelt die besten Gründe"], ["risiken", "Risiken", "greift jeden Grund an"], ["leitung", "Leitung", "wägt alles ab"]], PR = {}, LI = {}, schlange = [], tiefKann = false, leer = false;
   var HAKEN = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.500 6.500 12 13 4.500"/></svg>', STRICH = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>', AUGE = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 4.700V8l2.400 1.600"/></svg>';
@@ -150,8 +150,8 @@
       (e.rollen && e.rollen.length ? '<details class="mehrda"><summary>So hat das Team gearbeitet</summary>' + e.rollen.map(function (r) { return "<h4>" + NB.esc(r.name) + '</h4><ul class="ruhige">' + r.t.split("\n").map(function (z) { z = z.replace(/^[\s\-•*]+/, "").trim(); return z ? "<li>" + NB.esc(z) + "</li>" : ""; }).join("") + "</ul>"; }).join("") + "</details>" : "") +
       '<p class="klein">Für eine Haltedauer von ' + (K.dauer && K.dauer[e.k] || "1 bis 3 Monaten").replace(/Monate$/, "Monaten") + ", geprüft " + wann(e.t) + ". " + e.mal + " Schritte, " + dauer(e.dauer) + " Arbeit. " + e.zahlen + " Zahlen mit den Daten verglichen" + (e.weg ? ", " + e.weg + (e.weg === 1 ? " Punkt" : " Punkte") + " gestrichen" : "") + (e.daten ? ". Datenlage: " + NB.esc(e.daten) : "") + ". Die KI kann sich irren. Keine Anlageberatung.</p>" + (alt > 3 * 3600 && !leer ? '<button type="button" class="mehrzeigen" data-kitief="neu">Noch einmal prüfen</button>' : "");
   }
-  function laufHtml(p) { var n = Math.round((Date.now() - p.ab) / 1000); return "<h3>Gründliche KI-Prüfung</h3><p class='leise'>Fünf Rollen arbeiten nacheinander und denken jeweils erst nach. Das dauert ein bis zwei Minuten, du kannst solange weiterlesen.</p><ol class='kischritte'>" + ROLLEN.map(function (r) { var z = p.r[r[0]]; return '<li class="' + (z === 2 ? "da" : z === 1 ? "an" : "") + '"><i>' + (z === 2 ? HAKEN : "") + "</i><span><b>" + r[1] + "</b> " + r[2] + "</span></li>"; }).join("") + "</ol><p class='klein' data-kiuhr='1'>" + dauer(n) + "</p>"; }
-  function leerHtml(x) { return "<h3>Gründliche KI-Prüfung</h3><p class='leise'>" + (x === "limit" ? "Das kostenlose Tageskontingent der KI ist für heute verbraucht. Ab " + wiederAb() + " Uhr geht es weiter." : x ? "Das hat gerade nicht geklappt. Versuch es in ein paar Minuten noch einmal." : "Fünf Rollen prüfen nacheinander Zahlen, Meldungen, Chancen und Risiken und wägen am Ende ab. Das dauert ein bis zwei Minuten.") + "</p>" + (x === "limit" ? "<p class='kurzfazit' hidden></p>" : "<button type='button' class='haupt klein2' data-kitief='los'>" + (x ? "Noch einmal versuchen" : "Jetzt gründlich prüfen") + "</button>"); }
+  function laufHtml(p) { var n = Math.round((Date.now() - p.ab) / 1000); return "<h3>Gründliche KI-Prüfung</h3><p class='leise'>Fünf Rollen arbeiten in drei Runden und denken jeweils erst nach. Das dauert ein paar Minuten, du kannst solange weiterlesen.</p><ol class='kischritte'>" + ROLLEN.map(function (r) { var z = p.r[r[0]]; return '<li class="' + (z === 2 ? "da" : z === 1 ? "an" : "") + '"><i>' + (z === 2 ? HAKEN : "") + "</i><span><b>" + r[1] + "</b> " + r[2] + "</span></li>"; }).join("") + "</ol><p class='klein' data-kiuhr='1'>" + dauer(n) + "</p>"; }
+  function leerHtml(x) { return "<h3>Gründliche KI-Prüfung</h3><p class='leise'>" + (x === "limit" ? "Das kostenlose Tageskontingent der KI ist für heute verbraucht. Ab " + wiederAb() + " Uhr geht es weiter." : x ? "Das hat gerade nicht geklappt. Versuch es in ein paar Minuten noch einmal." : "Fünf Rollen prüfen nacheinander Zahlen, Meldungen, Chancen und Risiken und wägen am Ende ab. Das dauert ein paar Minuten.") + "</p>" + (x === "limit" ? "<p class='kurzfazit' hidden></p>" : "<button type='button' class='haupt klein2' data-kitief='los'>" + (x ? "Noch einmal versuchen" : "Jetzt gründlich prüfen") + "</button>"); }
   function maleTief(s, k) {                                                             // immer frisch suchen, die Tafel kann inzwischen neu gezeichnet worden sein
     var el = $("#kitief"), p = PR[s + ":" + k]; if (el && NB.Z.b === s && K.klasse() === k) { var auf = $("details", el), offenWar = auf && auf.open; el.hidden = !kann; el.innerHTML = !tiefKann ? "<h3>Das sagt die KI dazu</h3><p class='kurzfazit'></p><p class='klein'>Die KI fasst nur zusammen, was auf dieser Seite steht. Sie kann sich irren.</p>" : p && p.e ? ergebnisHtml(p.e) : p && p.an ? laufHtml(p.an) : p && p.wartet ? "<h3>Gründliche KI-Prüfung</h3><p class='leise'>Diese Aktie ist gleich dran, die KI prüft gerade eine andere.</p>" : p && p.x !== undefined ? leerHtml(p.x) : "<h3>Gründliche KI-Prüfung</h3><p class='leise'>Schaut nach, ob es schon eine Prüfung gibt.</p>"; if (offenWar && (auf = $("details", el))) auf.open = true; if (!tiefKann || p && p.x === "limit") fazit(s); }
     zeigeStand();
@@ -162,10 +162,10 @@
   }
   function zeigeStand() {
     [].forEach.call(document.querySelectorAll("[data-kis]"), function (x) { var h = stand(x.getAttribute("data-kis")); if (x.innerHTML !== h) x.innerHTML = h; });
-    var z = $("[data-kilauf]"), an = Object.keys(PR).filter(function (q) { return PR[q].an; })[0], n = Object.keys(PR).filter(function (q) { return PR[q].wartet; }).length; if (z) z.textContent = an ? "Die KI prüft gerade " + K.name(an.split(":")[0]) + " gründlich" + (n ? ", danach noch " + n + (n === 1 ? " Aktie." : " Aktien.") : ".") : leer && tiefKann ? "Die KI hat ihr Tageskontingent verbraucht. Ab " + wiederAb() + " Uhr prüft sie weiter." : "";
+    var z = $("[data-kilauf]"), an = Object.keys(PR).filter(function (q) { return PR[q].an; }).map(function (q) { return K.name(q.split(":")[0]); }), n = Object.keys(PR).filter(function (q) { return PR[q].wartet; }).length; if (z) z.textContent = an.length ? "Die KI prüft gerade " + (an.length > 1 ? an.slice(0, -1).join(", ") + " und " : "") + an[an.length - 1] + " gründlich" + (n ? ", danach noch " + n + (n === 1 ? " Aktie." : " Aktien.") : ".") + " Das dauert ein paar Minuten." : leer && tiefKann ? "Die KI hat ihr Tageskontingent verbraucht. Ab " + wiederAb() + " Uhr prüft sie weiter." : "";
   }
   setInterval(function () { var u = $("[data-kiuhr]"), p = NB.Z.b && K.klasse && PR[NB.Z.b + ":" + K.klasse()]; if (u && p && p.an) u.textContent = dauer(Math.round((Date.now() - p.an.ab) / 1000)); }, 1000);
-  function frageStand(s, k) { var q = s + ":" + k; if (PR[q]) return Promise.resolve(PR[q]); PR[q] = {}; return fetch(NB.D().ki + "/pruefung?s=" + encodeURIComponent(s) + "&k=" + k).then(function (r) { return r.ok ? r.json() : null; }, function () { return null; }).then(function (e) { if (!PR[q].an && !PR[q].e) PR[q] = e && e.fazit ? { e: e } : { x: "" }; maleTief(s, k); return PR[q]; }); }
+  function frageStand(s, k) { var q = s + ":" + k; if (PR[q]) return Promise.resolve(PR[q]); PR[q] = {}; return fetch(NB.D().ki + "/pruefung?s=" + encodeURIComponent(s) + "&k=" + k).then(function (r) { return r.ok ? r.json() : null; }, function () { return null; }).then(function (e) { if (!PR[q].an && !PR[q].e) PR[q] = e && e.fazit && e.t >= NB.D().kiab ? { e: e } : { x: "" }; maleTief(s, k); return PR[q]; }); }
   function starte(s, k, neu) {
     var q = s + ":" + k, p = PR[q] = { an: { ab: Date.now(), r: {} } }, uhr = 0, ab = window.AbortController ? new AbortController() : null, wecker = function () { clearTimeout(uhr); uhr = setTimeout(function () { if (ab) ab.abort(); }, 60000); }, aus = null, x = "ki"; maleTief(s, k); wecker();
     var nimm = function (j) { wecker(); if (j.s && p.an) { p.an.r[j.s] = j.da ? 2 : 1; maleTief(s, k); } if (j.fertig) aus = j.fertig; else if (j.fazit) aus = j; if (j.fehler) x = j.fehler; };
@@ -176,13 +176,17 @@
     }).catch(function () { }).then(function () { clearTimeout(uhr); if (aus) { PR[q] = { e: aus }; LI[q] = { c: aus.chance, r: aus.risiko }; } else { PR[q] = { x: x }; if (x === "limit") leer = true; } maleTief(s, k); return PR[q]; });
   }
   function tief(el, s, k) { if (!NB.D().ki || !kann) { el.hidden = true; return; } maleTief(s, k); if (tiefKann) frageStand(s, k); }
-  var arbeitet = false;                                                                 // nach einer Suche: alle Fundstuecke der Reihe nach, eins nach dem anderen
+  var GLEICH = 3, arbeiter = 0;                                                         // nach einer Suche: alle Fundstuecke der Reihe nach, drei gleichzeitig
   function reihe(l, k) {
-    if (!tiefKann) return; l.forEach(function (s) { var q = s + ":" + k; if (!PR[q] || PR[q].x !== undefined) { PR[q] = { wartet: 1 }; schlange.push([s, k]); } }); zeigeStand(); if (arbeitet) return; arbeitet = true;
-    (function weiter() { var n = schlange.shift(); if (!n) { arbeitet = false; zeigeStand(); return; } var q = n[0] + ":" + n[1]; if (PR[q] && !PR[q].wartet) return weiter(); delete PR[q]; frageStand(n[0], n[1]).then(function (p) { if (p.e || p.an) return p; if (leer) { PR[q] = { x: "limit" }; maleTief(n[0], n[1]); return PR[q]; } return starte(n[0], n[1]); }).then(weiter); })();
+    if (!tiefKann) return; l.forEach(function (s) { var q = s + ":" + k; if (!PR[q] || PR[q].x !== undefined) { PR[q] = { wartet: 1 }; schlange.push([s, k]); } }); zeigeStand();
+    for (var n = Math.min(GLEICH, arbeiter + schlange.length), i = 0; arbeiter < n; i++) { arbeiter++; setTimeout(weiter, 1200 * i); }          // kurz versetzt, damit der Dienst richtig mitzaehlt
+  }
+  function weiter() {
+    var n = schlange.shift(); if (!n) { arbeiter--; zeigeStand(); return; } var q = n[0] + ":" + n[1]; if (PR[q] && !PR[q].wartet) return weiter(); delete PR[q];
+    frageStand(n[0], n[1]).then(function (p) { if (p.e || p.an) return p; if (leer) { PR[q] = { x: "limit" }; maleTief(n[0], n[1]); return PR[q]; } return starte(n[0], n[1]); }).then(weiter, weiter);
   }
   document.addEventListener("click", function (ev) { var b = ev.target.closest && ev.target.closest("[data-kitief]"), s = NB.Z.b; if (!b || !s) return; starte(s, K.klasse(), b.getAttribute("data-kitief") === "neu"); });
-  function ladeListe() { if (tiefKann) fetch(NB.D().ki + "/pruefungen").then(function (r) { return r.json(); }).then(function (j) { (j.l || []).forEach(function (x) { LI[x.s + ":" + x.k] = x; }); zeigeStand(); }).catch(function () { }); }
+  function ladeListe() { if (tiefKann) fetch(NB.D().ki + "/pruefungen").then(function (r) { return r.json(); }).then(function (j) { (j.l || []).forEach(function (x) { if (x.t >= NB.D().kiab) LI[x.s + ":" + x.k] = x; }); zeigeStand(); }).catch(function () { }); }
 
   // Kurze Zusammenfassung in vier Saetzen, solange die gruendliche Pruefung nicht geht. Kommt eine Zahl vor, die nicht in den Daten steht, oder ein Kaufrat, zeigen wir den Text nicht.
   var faz = {};

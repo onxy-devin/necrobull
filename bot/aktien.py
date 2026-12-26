@@ -89,12 +89,13 @@ def schluss(m, jetzt):
 
 def faellige(firmen, K, wichtig, jetzt, hoechstens):
     """Welche Kurse muessen neu geholt werden? Erst die vorderen, denen ein Boersenschluss fehlt, dann alle ohne Kurs (grosse Firmen zuerst), dann der Rest.
-    Kaum gehandelte Aktien nur alle paar Tage, sonst waeren es sinnlos viele Abrufe."""
+    Kaum gehandelte Aktien nur alle paar Tage, sonst waeren es sinnlos viele Abrufe. Rueckgabe: Kuerzel, dazu wie viele insgesamt faellig sind."""
     L, zu = [], {m: schluss(m, jetzt) for m in ZONEN}
     for f in firmen:
         k = K.get(f.sym) or {}; offen, s = zu[f.markt]; ts = k.get("ts", 0); w = f.sym in wichtig
         if k.get("weg", 0) > jetzt - 7 * TAG: continue
         if not ts: L.append((1, "gmkw".index(groesse(k.get("kap") or f.kap0)) + (3 if f.neben else 0) - (4 if f.fremd else 0), f.sym))
+        elif "dv" not in k and not f.fremd: L.append((1.5, -(k.get("u") or 0), f.sym))          # Kurse aus der alten Fassung: dort fehlen die Dividenden
         elif ts < s + 1200 < jetzt:
             u = k.get("u") or 0
             if w or jetzt - ts > (0 if u >= 2e6 or f.fremd else 2 if u >= 2e5 else 5) * TAG: L.append((0 if w else 2, ts, f.sym))
@@ -189,6 +190,18 @@ EUROPA = set("DE FR GB SE CH IT FI NO NL ES GR BE PL DK AT PT IE LU HU CZ LT LV 
 KANDIDATEN = {"DE000A426PD9": ("X5R.DE", "X5R.SG", "X5R.F", "X5R.MU", "FTG.VI")}      # FIT GROUP: ganz neu an der Boerse, falls die Suche sie noch nicht kennt
 
 
+SPANNE = {-3: (200, 6000), -2: (10, 200), -1: (2, 10), -4: (0.3, 2), -5: (0.05, 0.3), -6: (0, 0.05)}          # Groessenklassen aus der Firmenliste, in Mrd. Dollar
+
+
+def boersenwert(f, k, r, fx):
+    """Boersenwert in Mrd. Dollar: Zahl der Aktien mal Kurs. None, wenn er nicht zum bisher bekannten Wert passt (zum Beispiel, weil ein Papier mehrere Aktien vertritt)."""
+    n = (r.get("n") or r.get("jn") or [[0, 0]])[-1][1]
+    if not n or not k.get("c") or k.get("cur") not in fx or f.markt == "NY" and f.isin.startswith("US") and f.land != "USA": return None
+    w = float("%.5g" % (n * k["c"][-1] / fx[k["cur"]] * fx["USD"] / 1e9)); alt = k.get("kap") or f.kap0
+    if alt and alt > 0: return w if 0.4 < w / alt < 2.5 else None
+    a, b = SPANNE.get(int(alt or 0), (0.0002, 6000)); return w if 0.4 * a <= w <= 2.5 * b and w > 0.0002 else None
+
+
 def neue_firma(isin, trname, r, branchen, sektoren):
     """Aus dem Suchergebnis eine Zeile wie in firmen.json machen."""
     s = r["sym"]; b = Q.branche_von(r.get("industrie") or ""); sek = Q.YSEKTOR.get(r.get("sektor") or "", "Sonstige"); reg = 0 if markt(s) == "NY" and "." not in s else 1 if isin[:2] in EUROPA else 2
@@ -221,17 +234,17 @@ def sammle(S, firmen, jetzt, netz, wichtig, branchen, sektoren):
         try: n = Q.ordne_meldungen(S.setdefault("n", {}), S.setdefault("ana", {}), Q.hole_feed(netz, url), name, isin, jetzt); F[name] = int(jetzt); ok(name, "FinanzNachrichten.de"); print("Aktien: %d neue %s" % (n, name))
         except Exception as e: pech(name, e)
     # Firmenzahlen von Yahoo: die vorderen jede Woche, alle anderen einmal im Monat
-    Z = S.setdefault("fz", {}); L = [f for f in firmen if not f.fremd and K.get(f.sym, {}).get("ts") and jetzt - Z.get(f.sym, {}).get("ts", 0) > (6 if f.sym in wichtig else 28) * TAG]; L.sort(key=lambda f: (f.sym not in wichtig, f.neben, Z.get(f.sym, {}).get("ts", 0), -(K[f.sym].get("u") or 0))); n0 = 0
+    Z = S.setdefault("fz", {}); wann = lambda s: Z[s].get("ts", 0) if Z.get(s, {}).get("v") == Q.FASSUNG else 0          # Zahlen aus einer alten Fassung gelten als faellig
+    L = [f for f in firmen if not f.fremd and K.get(f.sym, {}).get("ts") and jetzt - wann(f.sym) > (6 if f.sym in wichtig else 28) * TAG]; L.sort(key=lambda f: (f.sym not in wichtig, f.neben, wann(f.sym), -(K[f.sym].get("u") or 0))); n0 = nu = 0
     for s, r in viele(netz, "Yahoo Firmenzahlen", [f.sym for f in L[:130]], lambda s: Q.hole_zahlen(netz, s, jetzt), 4, 0.35):
         if not r: continue
-        Z[s] = {"ts": int(jetzt)} if r.get("weg") else r; n0 += len(Z[s]) > 1; w = r.get("wk") or r.get("w")
-        if r.get("kap") and w in fx:
-            neu_, alt = float("%.5g" % (r["kap"] / fx[w] * fx["USD"] / 1e9)), K[s].get("kap")
-            if not alt or alt < 0 or 0.2 < neu_ / alt < 5: K[s]["kap"] = neu_                       # passt der Wert gar nicht zum bisherigen, stimmt meist die Waehrung nicht
+        Z[s] = {"ts": int(jetzt), "v": Q.FASSUNG} if r.get("weg") else r; n0 += len(Z[s]) > 2; nu += "u" in r or "ju" in r
+        w = boersenwert(bekannt[s], K[s], r, fx)
+        if w: K[s]["kap"] = w
     if n0: ok("Firmenzahlen", "Yahoo Finance")
-    # Neue Aktien aus der Liste von Trade Republic: Kuerzel suchen
+    # Neue Aktien aus der Liste von Trade Republic: Kuerzel suchen (mehr, sobald alle Kurse da sind)
     N, D = S.setdefault("neu", {}), S.get("kand", {}); L = [i for i in D if i not in N or isinstance(N[i], dict) and jetzt - N[i].get("nix", jetzt) > 30 * TAG]; L.sort(key=lambda i: (i not in KANDIDATEN, i[:2] not in ("DE", "US"), i)); n1 = 0
-    for i, r in viele(netz, "Yahoo Suche", L[:30], lambda i: Q.hole_kuerzel(netz, i), 3, 0.4):
+    for i, r in viele(netz, "Yahoo Suche", L[:30 if leer > 300 else 60], lambda i: Q.hole_kuerzel(netz, i), 3, 0.4):
         if r is None: continue
         if not r.get("sym"):
             for s in KANDIDATEN.get(i, ()):
@@ -260,7 +273,7 @@ def sammle(S, firmen, jetzt, netz, wichtig, branchen, sektoren):
     if n2: ok("Pflichtmeldungen", "US-Börsenaufsicht SEC")
     # Ueberschriften bei Yahoo Finance zu den vorderen Aktien, alle 8 Stunden
     Y = S.setdefault("ym", {}); L = [s for s in list(S.get("vorn", []))[:220] if s in bekannt and jetzt - Y.get(s, {}).get("ts", 0) > 8 * 3600]; n4 = 0
-    for s, r in viele(netz, "Yahoo Meldungen", L[:25], lambda s: {"z": Q.hole_meldungen(netz, s)}, 3, 0.4):
+    for s, r in viele(netz, "Yahoo Meldungen", L[:25], lambda s: {"z": Q.hole_meldungen(netz, s, bekannt[s].name)}, 3, 0.4):
         if r and "z" in r: Y[s] = {"ts": int(jetzt), "z": [x for x in r["z"] if jetzt - x[0] < 21 * TAG][:8]}; n4 += 1
     for s in [s for s in Y if jetzt - Y[s]["ts"] > 10 * TAG]: del Y[s]
     if n4: ok("Weitere Überschriften", "Yahoo Finance")
@@ -270,18 +283,21 @@ def sammle(S, firmen, jetzt, netz, wichtig, branchen, sektoren):
         try: r = Q.hole_wiki(netz, f.name); Wi[f.sym] = [int(jetzt)] + (r or []); n3 += bool(r); time.sleep(0.15 * Q.ATEM)
         except Exception as e: pech("Wikipedia", e); break
     if n3: ok("Was die Firma macht", "Wikipedia")
-    print("Aktien: %d von %d faelligen Kursen, %d Firmenzahlen, %d neue Aktien (%d noch ohne Kuerzel), %d SEC-Blaetter, %d Firmen bei der SEC, %d mal Ueberschriften. Abrufe %s, Fehler %s, Pausen %s" % (gut, alle, n0, n1, sum(1 for i in D if i not in N), neu, n2, n4, netz.gut, {k: {c: v.count(c) for c in set(v)} for k, v in netz.schlecht.items()}, {k: int(v - jetzt) // 60 for k, v in netz.p.items() if v > jetzt}))
+    print("Aktien: %d von %d faelligen Kursen, %d Firmenzahlen (%d mit Umsatz), %d neue Aktien (%d noch ohne Kuerzel), %d SEC-Blaetter, %d Firmen bei der SEC, %d mal Ueberschriften. Abrufe %s, Fehler %s, Pausen %s" % (gut, alle, n0, nu, n1, sum(1 for i in D if i not in N), neu, n2, n4, netz.gut, {k: {c: v.count(c) for c in set(v)} for k, v in netz.schlecht.items()}, {k: int(v - jetzt) // 60 for k, v in netz.p.items() if v > jetzt}))
 
 
 def werte_aus(S, firmen, branchen, sektoren, jetzt):
     """Kennzahlen, Prozentraenge, Branchen. Rueckgabe: je Aktie alle Angaben, Zeilen fuer die Rangliste, Branchen, Bereiche."""
-    K, fx, tr, X, Z = S["k"], S["fx"], S.get("tr", {}), {}, []
+    K, fx, tr, X, Z, neu = S["k"], S["fx"], S.get("tr", {}), {}, [], {}
+    for f in firmen:                                                       # juengster Kurs je Boerse: Wer weit dahinter liegt, wurde noch nicht aufgefrischt und kommt nicht in die Rangliste
+        k = K.get(f.sym)
+        if k and k.get("c"): neu[f.markt] = max(neu.get(f.markt, 0), k["kt"])
     for f in firmen:
         k = K.get(f.sym)
         if not k or not k.get("c"): continue
         z = kennzahlen(k["c"]); rate = fx.get(k["cur"])
         if not z or not rate: continue
-        eur = k["c"][-1] / rate; usd = eur * fx["USD"]; kap = k.get("kap") or f.kap0; g = groesse(kap); isin, da = tr.get(f.sym, [f.isin, int(f.tr)]); alt = jetzt - k["kt"] > 16 * TAG
+        eur = k["c"][-1] / rate; usd = eur * fx["USD"]; kap = k.get("kap") or f.kap0; g = groesse(kap); isin, da = tr.get(f.sym, [f.isin, int(f.tr)]); alt = jetzt - k["kt"] > 16 * TAG or k["kt"] < neu[f.markt] - 4.5 * TAG
         voll = not f.fremd and g != "w" and len(k["c"]) >= 252 and (k.get("u") or 0) >= {"g": 2e7, "m": 1e7, "k": 3e6}[g] and usd >= (5 if f.reg == 0 else 0.3 if g in "gm" else 1)
         m = (BEI_TR if da else 0) | (KRYPTO if f.krypto else 0) | (KLEBT if z["klebt"] and not f.fremd else 0) | (GENUG if voll else 0) | (ALT if alt else 0) | (NEBEN if f.neben else 0) | (FREMD if f.fremd else 0)
         X[f.sym] = dict(f=f, k=k, z=z, m=m, isin=isin, kap=kap, gr=g, cur=k["cur"], eur=eur, fremd=f.fremd); Z.append((f.sym, f.br, f.reg, m) + tuple(r3(z[n]) for n in ("a", "b", "r5", "v250", "s200")) + (g,))
@@ -307,9 +323,10 @@ def ergaenze(X, S, genug, jetzt):
     for s, x in X.items():
         f, k = x["f"], x["k"]; sec = S.get("sec", {}).get(s) or {}; z = sec.get("z") or [q for q in k.get("zt") or [] if q <= jetzt]
         n = [q + ["FinanzNachrichten.de"] for q in S.get("n", {}).get(x["isin"], [])] if x["isin"] else []; da = {q[1] for q in n}
-        x["news"] = sorted(n + [q for q in (S.get("ym", {}).get(s) or {}).get("z", []) if q[1] not in da], key=lambda q: -q[0])[:14]
-        x["ana"], x["sec"] = S.get("ana", {}).get(x["isin"], []) if x["isin"] else [], sec; x["naechste"] = min([q for q in k.get("zt") or [] if q > jetzt - 2 * TAG], default=None) or Q.naechste_zahlen(z, jetzt); x["reakt"] = Q.reaktionen(z, k["d"], k["c"])
-        x["zahlen"] = {} if x["fremd"] else T.zahlen(S.get("fz", {}).get(s), fx, Q.firmenzahlen(fr, f.cik, jetzt) if f.cik and fr else None, (k.get("dv") or [], heute, k["c"][-1])); x["wiki"] = S.get("wiki", {}).get(s, [0])[1:]
+        x["news"] = sorted(n + [q for q in (S.get("ym", {}).get(s) or {}).get("z", []) if q[1] not in da and Q.passt(q[1], f.name, s)], key=lambda q: -q[0])[:14]
+        x["ana"], x["sec"] = S.get("ana", {}).get(x["isin"], []) if x["isin"] else [], {**sec, "m": Q.pflicht(sec.get("m"))}; x["naechste"] = min([q for q in k.get("zt") or [] if q > jetzt - 2 * TAG], default=None) or Q.naechste_zahlen(z, jetzt); x["reakt"] = Q.reaktionen(z, k["d"], k["c"])
+        x["zahlen"] = {} if x["fremd"] else T.zahlen(S.get("fz", {}).get(s), fx, Q.firmenzahlen(fr, f.cik, jetzt, x["branche"] is not None and x["branche"][2] in T.FINANZ) if f.cik and fr else None, (k["dv"], heute, k["c"][-1]) if k.get("dv") is not None else None, x["kap"] * 1e9 / usd if x["kap"] and x["kap"] > 0 else None)
+        w = S.get("wiki", {}).get(s, [0])[1:]; x["wiki"] = [Q.ganze_saetze(w[0])] + w[1:] if w else []
     V = T.vergleich(X, genug)
     for s, x in X.items():
         x["pruef"] = P = T.pruefe(x, jetzt, V, usd); x["pro"], x["con"] = [q[2:] for q in P if q[1] == 1], [q[2:] for q in P if q[1] == -1]; x["zahl"] = T.zaehle(P)
@@ -353,6 +370,7 @@ def lauf(ordner, jetzt=None, zeit=110, netz=None, neu=False):
     genug = [q[0] for q in Z if q[3] & GENUG and not q[3] & (NEBEN | ALT) and q[4] is not None]; namen = {f.sym: f.name for f in firmen}; kurz = {(a, g): L[a, g, None, None] for a in "kl" for g in MUT}
     neu = bilanz_fort(B, namen, kurz, S["k"], durchschnitt(S["k"], genug), genug, jetzt); V = ergaenze(X, S, genug, jetzt)
     import ki_aktien as KA
+    if (S.get("ki_ab") or [0])[0] != KA.TIEF["v"]: S["ki_ab"] = [KA.TIEF["v"], int(jetzt)]          # neue Anweisungen fuer die KI: aeltere Pruefungen gelten nicht mehr
     D = schreibe(ordner, S, firmen, X, br, se, branchen, sektoren, B, jetzt); KA.schreibe({**D, "markt": V["markt"]}, X, kurz, ordner, jetzt); sichere(S)
     print("Aktien: %d auf der Liste, %d mit Kurs, davon %d frisch, %d gut handelbar, %d mit Firmenzahlen, %d Vorschlaege in der Bilanz (%d neu), gerechnet in %.0f s. Vorn (1 Monat, mittel): %s" % (len(firmen), len(X), sum(1 for x in X.values() if x["k"]["ts"]), len(genug), sum(1 for x in X.values() if x["zahlen"].get("bis")), len(B["z"]), neu, time.time() - uhr, ", ".join(namen[s] for s in kurz["k", "n"][:5])))
     return D, X, kurz, S
@@ -379,7 +397,7 @@ def schreibe(ordner, S, firmen, X, br, se, branchen, sektoren, B, jetzt):
     nach = {x["isin"]: s for s, x in X.items() if x["isin"]}; news = sorted([[n[0], nach[i], n[1], n[2], "FinanzNachrichten.de"] for i, l in S.get("n", {}).items() if i in nach for n in l], reverse=True)[:40]; ana = sorted([[a[0], nach[i]] + a[1:] for i, l in S.get("ana", {}).items() if i in nach for a in l], reverse=True)[:40]
     g = lambda G: sorted([[b["n"], b["z"], r3(b["r21"]), r3(b["r126"]), r3(b["r252"]), r3(b["ueber"])] for b in G.values() if b["n"] != "Sonstige"], key=lambda y: -y[3]); spalte = lambda L: [list(q) for q in zip(*L)] if L else [[] for _ in SPALTEN]
     fertig = [z for z in B["z"] if z["r"] == "k" and "21" in z["e"]]; test = {"pruefung": json.loads((FEST / "pruefung.json").read_text(encoding="utf-8")), "rueckblick": json.loads((FEST / "rueckblick.json").read_text(encoding="utf-8"))}
-    D = {"v": 2, "ts": int(jetzt), "kt": max((x["k"]["kt"] for x in X.values()), default=0), "ki": KI.adresse(), "usd": S["fx"]["USD"], "laender": laender, "waehrungen": waehr, "branchen": branchen, "sektoren": sektoren, "sp": SPALTEN, "w": spalte(haupt), "anz": {"alle": len(haupt) + len(rest), "tr": sum(1 for z in haupt + rest if z[10] & BEI_TR), "mehr": len(rest)},
+    D = {"v": 2, "ts": int(jetzt), "kt": max((x["k"]["kt"] for x in X.values()), default=0), "ki": KI.adresse(), "kiab": (S.get("ki_ab") or [0, 0])[1], "usd": S["fx"]["USD"], "laender": laender, "waehrungen": waehr, "branchen": branchen, "sektoren": sektoren, "sp": SPALTEN, "w": spalte(haupt), "anz": {"alle": len(haupt) + len(rest), "tr": sum(1 for z in haupt + rest if z[10] & BEI_TR), "mehr": len(rest)},
          "br": g(br), "se": g(se), "news": news, "ana": ana, "termine": termine(jetzt), "quellen": [[k] + v for k, v in sorted(S.get("quellen", {}).items())], "bilanz": {"seit": B.get("seit"), "n": len(B["z"]), "fertig": len(fertig), "plus": sum(1 for z in fertig if z["e"]["21"][0] > 0)}, "bau": bau()}
     js = lambda o: json.dumps(o, ensure_ascii=False, separators=(",", ":"))
     for name, o in (("aktien.json", D), ("aktien_mehr.json", {"ts": int(jetzt), "laender": laender, "waehrungen": waehr, "w": spalte(rest)}), ("aktien_test.json", test), ("aktien_bilanz.json", B)): (ordner / name).write_text(js(o), encoding="utf-8")

@@ -89,8 +89,9 @@ def _vorjahr(L):
     a, b = L[-1]; t = _tage(a); v = [y for x, y in L[:-1] if abs(t - _tage(x) - 365) <= 25]; return a, b, v[0] if v else None
 
 
-def zahlen(z, fx, sec=None, dv=None):
-    """Aus den Rohwerten von Yahoo (oder der SEC): letzter Zeitraum gegen denselben ein Jahr davor, Marge, freies Geld, Schulden, Bewertung."""
+def zahlen(z, fx, sec=None, dv=None, kap=None):
+    """Aus den Rohwerten von Yahoo (oder der SEC): letzter Zeitraum gegen denselben ein Jahr davor, Marge, freies Geld, Schulden, Bewertung.
+    kap = Boersenwert von heute in Euro. dv = (Dividenden, heutiger Tag, Kurs) oder None, wenn wir die Dividenden noch nicht kennen."""
     z = z or {}; o = {}; rate = 1 / fx[z["w"]] if z.get("w") in fx else None
     def paar(k):
         q, j = z.get(k) or [], z.get("j" + k) or []
@@ -100,19 +101,20 @@ def zahlen(z, fx, sec=None, dv=None):
             return a, b, v, "h" if 150 < g < 220 else "q" if g < 150 else "j"
         if j: a, b, v = _vorjahr(j); return a, b, v, "j"
         return None
-    u, g = paar("u"), paar("g")
+    u, g = paar("u"), paar("g"); sb = ((sec or {}).get("u") or (sec or {}).get("g") or [None])[0]; yb = (u or g or [None])[0]
+    if sb and yb and sec.get("g") and (_tage(sb) - _tage(yb) > 45 or not (u and g) and sec.get("u") and _tage(sb) >= _tage(yb) - 20): u = g = None          # die Boersenaufsicht hat schon das naechste Quartal oder ist vollstaendiger
     if u or g:
         o["bis"], o["art"], o["q"] = (u or g)[0], (u or g)[3], "Yahoo Finance"
         for n, p in (("u", u), ("g", g)):
             if p and p[0] == o["bis"]:
                 if rate: o[n] = [float("%.4g" % (p[1] * rate)), None if p[2] is None else float("%.4g" % (p[2] * rate))]
                 if p[2]: o[n + "w"] = round(100 * (p[1] / p[2] - 1), 1) if p[2] > 0 else None
-        if u and g and u[0] == g[0] and u[1] > 0: o["marge"] = round(100 * g[1] / u[1], 1)
+        if u and g and u[0] == g[0] and u[1] > 0 and g[1] <= u[1]: o["marge"] = round(100 * g[1] / u[1], 1)
         q = z.get("u") or []
         if len(q) >= 6:                                                   # Wachstum im Quartal davor, um zu sehen, ob es schneller oder langsamer wird
             a, b, v = _vorjahr(q[:-1]); o["uw0"] = round(100 * (b / v - 1), 1) if v and v > 0 else None
     elif sec and (sec.get("u") or sec.get("g")):
-        r = 1 / fx["USD"]; o["bis"], o["art"], o["q"] = (sec.get("u") or sec["g"])[0], "q", "US-Börsenaufsicht SEC"
+        r = 1 / fx["USD"]; o["bis"], o["art"], o["q"] = (sec.get("u") or sec["g"])[0], "q", "US-Börsenaufsicht SEC" + (" und Yahoo Finance" if z.get("f") or z.get("e") else "")
         for n in "ug":
             p = sec.get(n)
             if p and p[0] == o["bis"]: o[n] = [float("%.4g" % (p[1] * r)), None if p[2] is None else float("%.4g" % (p[2] * r))]; o[n + "w"] = round(100 * (p[1] / p[2] - 1), 1) if p[2] and p[2] > 0 else None
@@ -128,10 +130,14 @@ def zahlen(z, fx, sec=None, dv=None):
     if len(n) >= 2:
         a, b, v = _vorjahr(n)
         if v and 0.3 < b / v < 3.5: o["mehr"] = round(100 * (b / v - 1), 1)
-    for k in ("kgv", "kgvf", "kuv", "kbv"):
-        if z.get(k) and 0 < z[k] < 5000: o[k] = float("%.3g" % z[k])
-    if dv and dv[2]:                                                      # (Dividenden, heutiger Tag, Kurs)
-        s = sum(b for a, b in dv[0] if a > dv[1] - 372); o["div"] = round(100 * s / dv[2], 1) if s else None
+    if kap and rate:                                                      # Bewertung: Boersenwert von heute durch die letzten zwoelf Monate
+        def jahr(k):
+            q, j = z.get(k) or [], z.get("j" + k) or []
+            if len(q) >= 4 and 240 < _tage(q[-1][0]) - _tage(q[-4][0]) < 310: return rate * sum(b for _, b in q[-4:])
+            return rate * j[-1][1] if j else None
+        for n, w in (("kgv", jahr("g")), ("kuv", jahr("u")), ("kbv", o.get("eigen"))):
+            if w and w > 0 and 0.01 < kap / w < 5000: o[n] = float("%.3g" % (kap / w))
+    if dv and dv[2]: s = sum(b for a, b in dv[0] if a > dv[1] - 372); o["div"] = round(100 * s / dv[2], 1) if s < 0.4 * dv[2] else None          # 0 heisst: in den letzten 12 Monaten keine
     return {k: v for k, v in o.items() if v is not None}
 
 
@@ -216,7 +222,7 @@ def pruefe(x, jetzt, V, usd):
         gr, kt = groesse(x["kap"]), kaptext(x["kap"], usd)
         if gr == "w": p("Risiko", -1, "Sehr kleine Firma (Börsenwert %s). Solche Kurse springen stark, und Kauf- und Verkaufspreis liegen weit auseinander." % kt if x["kap"] else "Der Börsenwert ist unbekannt.")
         elif gr == "k": p("Risiko", -1, "Kleine Firma (Börsenwert %s). Im Test half die Regel bei kleinen Firmen kaum." % kt)
-        else: p("Risiko", 0, "%s, Börsenwert %s." % (GTEXT[gr].capitalize(), kt))
+        else: p("Risiko", 0, "%s, Börsenwert %s." % (GTEXT[gr][0].upper() + GTEXT[gr][1:], kt))
         u = (x["k"].get("u") or 0) / usd
         if u < 1e6: p("Risiko", -1, "Wird kaum gehandelt: etwa %s am Tag. Dann bekommst du schnell einen schlechten Preis." % geld(u))
         else: p("Risiko", 0, "Wird genug gehandelt: etwa %s am Tag." % geld(u))
@@ -231,7 +237,7 @@ def pruefe(x, jetzt, V, usd):
             d = z["uw"] - z["uw0"]; p("Zahlen", 1 if d >= 5 and z["uw"] > 5 else -1 if d <= -8 else 0, "Das Wachstum wird schneller: %s nach %s im Quartal davor." % (pz(z["uw"]), pz(z["uw0"])) if d >= 5 and z["uw"] > 5 else "Das Wachstum lässt nach: %s nach %s im Quartal davor." % (pz(z["uw"]), pz(z["uw0"])) if d <= -8 else "Das Wachstum ist etwa so wie im Quartal davor.")
         else: p("Zahlen", None, "Wachstum wird schneller oder langsamer")
         if not ge: p("Zahlen", None, "Gewinn")
-        elif ge[0] < 0: p("Zahlen", -1, "Die Firma macht Verlust: %s %s." % (geld(ge[0]), wz))
+        elif ge[0] < 0: p("Zahlen", -1, "Die Firma macht Verlust: %s %s%s." % (geld(-ge[0]), wz, "" if ge[1] is None else ", ein Jahr davor waren es %s Gewinn" % geld(ge[1]) if ge[1] > 0 else ", ein Jahr davor %s" % geld(-ge[1])))
         elif ge[1] is not None and ge[1] < 0: p("Zahlen", 1, "Aus Verlust ist Gewinn geworden: %s %s." % (geld(ge[0]), wz))
         elif ge[1] and ge[0] / ge[1] >= 1.12: p("Zahlen", 1, "Der Gewinn steigt: %s %s, %s zum Vorjahr." % (geld(ge[0]), wz, pz(min(100 * (ge[0] / ge[1] - 1), 999))))
         elif ge[1] and ge[0] / ge[1] <= 0.85: p("Zahlen", -1, "Der Gewinn sinkt: %s %s, %s zum Vorjahr." % (geld(ge[0]), wz, pz(100 * (ge[0] / ge[1] - 1))))
@@ -243,7 +249,7 @@ def pruefe(x, jetzt, V, usd):
         else: p("Zahlen", 0, "Von 100 € Umsatz bleiben %s € Gewinn." % eu(m) if m >= 0 else "Auf 100 € Umsatz kommen %s € Verlust." % eu(m))
         fr = z.get("f")
         if fr is None or fin: p("Zahlen", None, "Geld, das übrig bleibt")
-        elif fr < 0: p("Zahlen", -1, "Die Firma gibt mehr Geld aus, als sie einnimmt: %s in 12 Monaten." % geld(fr))
+        elif fr < 0: p("Zahlen", -1, "Die Firma gibt mehr Geld aus, als sie einnimmt: In 12 Monaten fehlten %s." % geld(-fr))
         else: p("Zahlen", 1 if x["kap"] and x["kap"] > 0 and fr * usd / (x["kap"] * 1e9) >= 0.05 else 0, "Nach allen Ausgaben blieben %s in 12 Monaten übrig." % geld(fr))
         sc, ka, ei = z.get("schuld"), z.get("kasse"), z.get("eigen")
         if fin or (sc is None and ei is None): p("Zahlen", None, "Schulden")
@@ -262,7 +268,7 @@ def pruefe(x, jetzt, V, usd):
         elif z.get("kuv") and vb.get("kuv"): ku, kb = z["kuv"], vb["kuv"]; p("Preis", 1 if ku <= 0.6 * kb else -1 if ku >= 2.5 * kb else 0, ("Günstiger als die Branche: " if ku <= 0.6 * kb else "Teurer als die Branche: " if ku >= 2.5 * kb else "Preis wie in der Branche üblich: ") + "Du zahlst das %s-Fache des Jahresumsatzes, üblich ist das %s-Fache." % (eu(ku, 1), eu(kb, 1)))
         else: p("Preis", None, "Bewertung")
         if z.get("div"): p("Preis", 0, "Dividende: etwa %s %% im Jahr." % eu(z["div"], 1))
-        elif "zahlen" in x and z: p("Preis", 0, "Keine Dividende in den letzten 12 Monaten.")
+        elif z.get("div") == 0: p("Preis", 0, "Keine Dividende in den letzten 12 Monaten.")
         else: p("Preis", None, "Dividende")
         # ---- Meldungen
         R = x.get("reakt") or []
@@ -298,7 +304,7 @@ def noten(x, V):
     o.append(["Trend", hu((x["pa"] + x["pb"]) / 2) if x.get("pa") is not None else None, "6 und 12 Monate, gemessen am Auf und Ab"])
     r = _rang(V["v"], k["v250"]) if k["v250"] else None; o.append(["Ruhe", hu(1 - r) if r is not None else None, "wie wenig der Kurs schwankt"])
     r = _rang(V["w"], z["uw"]) if z.get("uw") is not None else None; o.append(["Wachstum", hu(r), "Umsatz gegen das Vorjahr"])
-    r = _rang(V["m"], z["marge"]) if z.get("marge") is not None else None; o.append(["Gewinn", hu(r), "Gewinn je Euro Umsatz"])
+    r = _rang(V["m"], z["marge"]) if z.get("marge") is not None and not (x.get("branche") and x["branche"][2] in FINANZ) else None; o.append(["Gewinn", hu(r), "Gewinn je Euro Umsatz"])
     p = None
     if z.get("kgv") and vb.get("kgv"): p = 0.5 - 0.35 * math.log(z["kgv"] / vb["kgv"])
     elif z.get("kuv") and vb.get("kuv"): p = 0.5 - 0.28 * math.log(z["kuv"] / vb["kuv"])

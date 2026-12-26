@@ -252,7 +252,7 @@ a.rang:hover .t b{text-decoration:underline;text-underline-offset:4px}
 .laeufer{width:22px;height:33px;flex:none;animation:kilauf 3.2s linear infinite}
 .laeufer .bein rect{fill:#7686c4;transform-box:fill-box;transform-origin:50% 0;animation:kibein .52s ease-in-out infinite alternate}
 .laeufer .zwei rect{animation-direction:alternate-reverse}
-.kiwarte span{padding-left:66px;margin-left:-66px;transform:translateX(66px)}
+.kiwarte span{flex:1;min-width:0;margin-left:52px;line-height:1.4}
 @keyframes kibein{from{transform:rotate(-24deg)}to{transform:rotate(24deg)}}
 @keyframes kilauf{0%{transform:translateX(0)}48%{transform:translateX(52px)}50%{transform:translateX(52px) scaleX(-1)}98%{transform:translateX(0) scaleX(-1)}100%{transform:translateX(0)}}
 #kiform{flex:none;display:grid;grid-template-columns:1fr auto;gap:0 10px;align-items:end;padding:12px 14px 11px;border-top:1px solid var(--linie);background:#0a112b}
@@ -357,4 +357,5 @@ a.rang:hover .t b{text-decoration:underline;text-underline-offset:4px}
 @media (max-width:999px){.ohne3d #start{padding-top:0;display:flex;flex-direction:column}.ohne3d #links{order:2}.ohne3d #wegweiser{padding-top:130px}.ohne3d #wichtig{padding-top:26px}}
 
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+@media (min-width:1000px) and (max-width:1130px){.offen #wechsel a{min-width:74px;padding:0 11px}}
 @media print{#haus,#kopf,#wechsel,.aufzug{display:none}body{overflow:visible}#tafel{position:static;transform:none}}

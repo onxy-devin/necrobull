@@ -63,7 +63,7 @@ def test_boersenzeiten():
     z = lambda *a: datetime(*a, tzinfo=timezone.utc).timestamp()
     assert A.schluss("NY", z(2026, 12, 23, 16, 0)) == (True, z(2026, 12, 22, 21, 0)) and A.schluss("NY", z(2026, 12, 26, 12, 0)) == (False, z(2026, 12, 25, 21, 0)) and A.schluss("EU", z(2026, 12, 21, 7, 0)) == (False, z(2026, 12, 18, 16, 35)) and A.schluss("NY", z(2026, 7, 1, 20, 30))[1] == z(2026, 7, 1, 20, 0)
     assert A.schluss("TYO", z(2026, 12, 23, 7, 0))[1] == z(2026, 12, 23, 6, 30) and A.schluss("KRY", z(2026, 12, 27, 7, 0)) == (True, z(2026, 12, 27, 0, 0)) and {A.markt(s) for s in ("AAPL", "BF-B")} == {"NY"} and A.markt("SAP.DE") == "EU" and A.markt("X5R.F") == "DE" and A.markt("1810.HK") == "HK" and A.markt("BTC-EUR") == "KRY" and A.markt("SHOP.TO") == "NY"
-    f = next(f for f in FIRMEN if f.sym == "NVDA"); j = z(2026, 12, 23, 16, 0); F = lambda k, w=(), t=j: A.faellige([f], {f.sym: k} if k else {}, set(w), t, 9)[0]; assert F({"ts": j - 3000}, {f.sym}) == [f.sym] and F({"ts": j - 3000}) == [] and F(None) == [f.sym] and F({"weg": j - 100}) == []
+    f = next(f for f in FIRMEN if f.sym == "NVDA"); j = z(2026, 12, 23, 16, 0); F = lambda k, w=(), t=j: A.faellige([f], {f.sym: {"dv": [], **k}} if k else {}, set(w), t, 9)[0]; assert F({"ts": j - 3000}, {f.sym}) == [f.sym] and F({"ts": j - 3000}) == [] and F(None) == [f.sym] and F({"weg": j - 100}) == []
     n = z(2026, 12, 23, 22, 0); assert F({"ts": n - 9000, "u": 5e7}, t=n) == [f.sym] and F({"ts": n - 9000, "u": 1e5}, t=n) == [] and F({"ts": n - 6 * 86400, "u": 1e5}, t=n) == [f.sym]                # kaum gehandelte Aktien nur alle paar Tage
 
 
@@ -99,15 +99,23 @@ def test_firmenzahlen_sec():
     x = T.zahlen(None, {"EUR": 1.0, "USD": 1.25}, z); assert x["u"] == [960.0, 800.0] and x["uw"] == 20.0 and x["g"][0] == -4.0 and x["q"].endswith("SEC") and x["art"] == "q"
     for j, w in ((2026, 4000), (2025, 3000)): e(u, "CY%d" % j, w); [e(u, "CY%dQ%d" % (j, q), w / 5) for q in (1, 2, 3)]                       # viertes Quartal = Jahr minus drei Quartale
     maerz = datetime(2027, 3, 20, tzinfo=timezone.utc).timestamp(); z = Q.firmenzahlen(R, 42, maerz); assert z["u"][1] == 1600 and z["u"][2] == 1200, z
+    R = {}; e(u, "CY2026Q3", 9); e(g, "CY2026Q3", 120); assert "u" not in Q.firmenzahlen(R, 42, JETZT)                                  # Bank: 9 Umsatz und 120 Gewinn kann nicht der ganze Umsatz sein
+    e("Revenues", "CY2026Q3", 400); assert Q.firmenzahlen(R, 42, JETZT)["u"][1] == 400 and Q.firmenzahlen(R, 42, JETZT, True)["u"][1] == 400; e(u, "CY2026Q3", 500); assert Q.firmenzahlen(R, 42, JETZT, True)["u"][1] == 400
     assert (u, "CY2026") in Q.rahmen_liste(maerz) and len(Q.rahmen_liste(JETZT)) == 16 and (u, "CY2026Q3") in Q.rahmen_liste(JETZT)
 
 
 def test_firmenzahlen_yahoo():
-    p = lambda art, L, w="GBP": {"meta": {"type": [art]}, "timestamp": [1], art: [None if b is None else {"asOfDate": a, "currencyCode": w, "reportedValue": {"raw": b}} for a, b in L]}
-    q = ["2025-06-30", "2025-09-30", "2025-12-31", "2026-03-31", "2026-06-30", "2026-09-30"]; W = [80, 100, 105, 110, 120, 150]
-    d = {"timeseries": {"result": [p("quarterlyTotalRevenue", zip(q, W)), p("quarterlyNetIncome", zip(q, [8, 10, 9, 11, 12, 18])), p("quarterlyFreeCashFlow", zip(q, [1, 1, 5, 5, 5, 5])), p("quarterlyTotalDebt", [(q[-1], 40)]), p("quarterlyStockholdersEquity", [(q[-1], 100)]), p("quarterlyOrdinarySharesNumber", [(q[1], 100), (q[-1], 110)]), p("trailingMarketCap", [("2026-12-24", 840)], "USD"), p("trailingPeRatio", [("2026-12-24", 21.0)]), {"meta": {"type": ["annualNetIncome"]}}]}}
-    z = Q.hole_zahlen(Netz({"timeseries/ABC.L": d}), "ABC.L", JETZT); assert z["kap"] == 840 and z["wk"] == "USD" and z["w"] == "GBP" and z["u"][-1] == ["2026-09-30", 150.0] and "jg" not in z, z
-    x = T.zahlen(z, {"EUR": 1.0, "USD": 1.2, "GBP": 0.8}, None, ([[20700, 0.2], [20000, 9.0]], 20813, 10.0)); assert x["u"] == [187.5, 125.0] and x["uw"] == 50.0 and x["uw0"] == 50.0 and x["marge"] == 12.0 and x["f"] == 25.0 and x["schuld"] == 50.0 and x["mehr"] == 10.0 and x["div"] == 2.0 and x["kgv"] == 21.0 and x["bis"] == "2026-09-30", x
+    p = lambda art, L, w="GBP", feld="reportedValue": {"meta": {"type": [art]}, "timestamp": [1], art: [None if b is None else {"asOfDate": a, "currencyCode": w, feld: {"raw": b}} for a, b in L]}
+    q = ["2025-06-30", "2025-09-30", "2025-12-31", "2026-03-31", "2026-06-30", "2026-09-30"]; W = [80, 100, 105, 110, 120, 150]; netz = lambda *E: Netz({"timeseries/ABC.L": {"timeseries": {"result": list(E)}}})
+    E = [p("quarterlyNetIncome", zip(q, [8, 10, 9, 11, 12, 18])), p("quarterlyFreeCashFlow", zip(q, [1, 1, 5, 5, 5, 5])), p("quarterlyTotalDebt", [(q[-1], 40)]), p("quarterlyStockholdersEquity", [(q[-1], 100)]), p("quarterlyOrdinarySharesNumber", [(q[1], 100), (q[-1], 110)]), {"meta": {"type": ["annualNetIncome"]}}]
+    leer = {"meta": {"type": ["quarterlyTotalRevenue"]}}; code = p("EQ2CG_3M", zip(q, W), "GBP", "restatedValue"); op = p("quarterlyOperatingRevenue", zip(q, [x - 1 for x in W]))
+    z = Q.hole_zahlen(netz(leer, code, op, *E), "ABC.L", JETZT); assert z["v"] == Q.FASSUNG and z["w"] == "GBP" and z["u"][-1] == ["2026-09-30", 150.0] and "jg" not in z and "ju" not in z, z                   # Umsatz unter dem neuen Namen
+    assert Q.hole_zahlen(netz(leer, op, *E), "ABC.L", JETZT)["u"][-1][1] == 149.0 and Q.hole_zahlen(netz(p("quarterlyTotalRevenue", zip(q, W)), op, *E), "ABC.L", JETZT)["u"][-1][1] == 150.0                 # notfalls der alte oder OperatingRevenue
+    assert Q.hole_zahlen(netz(p("quarterlyTotalRevenue", list(zip(q, W))[:4]), code, *E), "ABC.L", JETZT)["u"][-1][0] == "2026-09-30" and "u" not in Q.hole_zahlen(netz(leer, *E), "ABC.L", JETZT)
+    x = T.zahlen(z, {"EUR": 1.0, "USD": 1.2, "GBP": 0.8}, None, ([[20700, 0.2], [20000, 9.0]], 20813, 10.0), 1250.0); assert x["u"] == [187.5, 125.0] and x["uw"] == 50.0 and x["uw0"] == 50.0 and x["marge"] == 12.0 and x["f"] == 25.0 and x["schuld"] == 50.0 and x["mehr"] == 10.0 and x["div"] == 2.0 and x["bis"] == "2026-09-30", x
+    assert x["kgv"] == 20.0 and x["kuv"] == round(1250 / (485 / .8), 2) and x["kbv"] == 10.0                                             # Bewertung: 1.250 durch 50 Gewinn, 485 Umsatz und 100 eigenes Geld (in Pfund)
+    n = T.zahlen(z, {"EUR": 1.0, "USD": 1.25, "GBP": 0.8}, {"u": ["2026-12-31", 250, 200], "g": ["2026-12-31", 25, 20]}, None, None); assert n["bis"] == "2026-12-31" and n["u"] == [200.0, 160.0] and "SEC und Yahoo" in n["q"] and n["schuld"] == 50.0 and "div" not in n and "kgv" not in n, n          # die Boersenaufsicht ist ein Quartal weiter
+    assert T.zahlen(z, {"EUR": 1.0, "USD": 1.25, "GBP": 0.8}, {"u": ["2026-09-30", 1, 1], "g": ["2026-09-30", 1, 1]})["q"] == "Yahoo Finance" and T.zahlen({}, {"EUR": 1.0, "USD": 1.2}, None, ([], 20813, 10.0)) == {"div": 0.0}
     h = T.zahlen({"w": "EUR", "u": [["2025-06-30", 100], ["2025-12-31", 90], ["2026-06-30", 80]]}, {"EUR": 1.0, "USD": 1.2}); assert h["art"] == "h" and h["uw"] == -20.0 and T.wannz(h) == "im Halbjahr bis Ende Juni"
     j = T.zahlen({"w": "XXX", "ju": [["2024-12-31", 100], ["2025-12-31", 130]]}, {"EUR": 1.0, "USD": 1.2}); assert "u" not in j and j["uw"] == 30.0 and j["art"] == "j"            # Waehrung unbekannt: nur Prozente
     assert T.zahlen({}, {"EUR": 1.0, "USD": 1.2}) == {}
@@ -122,6 +130,32 @@ def test_neue_aktien():
     w["US0000000019"] = f.name; assert Q.tr_abgleich(FIRMEN, w)[f.sym] == ["US0000000019", 1]                   # neue ISIN, gleicher Name
     try: Q.tr_abgleich(FIRMEN, dict(list(alle.items())[:500])); assert False
     except ValueError: pass
+
+
+def test_boersenwert():
+    f = lambda **k: type("F", (), {**dict(sym="ABC", markt="NY", isin="US0000000001", land="USA", kap0=None), **k})(); fx = {"EUR": 1.0, "USD": 1.25}; k = {"c": [50.0], "cur": "USD", "kap": 10.0}; r = {"n": [["2026-06-30", 2e8], ["2026-09-30", 2.2e8]]}
+    assert A.boersenwert(f(), k, r, fx) == 11.0 and A.boersenwert(f(), {**k, "kap": 1.0}, r, fx) is None and A.boersenwert(f(land="China"), k, r, fx) is None and A.boersenwert(f(), k, {}, fx) is None          # passt nicht, ADR, keine Aktienzahl
+    g = f(sym="ABC.DE", markt="EU", isin="DE0000000001", land="Deutschland"); e = {"c": [40.0], "cur": "EUR"}; assert A.boersenwert(g, {**e, "kap": -2}, r, fx) == 11.0 and A.boersenwert(g, {**e, "kap": -4}, r, fx) is None and A.boersenwert(g, {**e, "kap": None}, r, fx) == 11.0
+
+
+def test_alte_kurse_nicht_in_der_rangliste():
+    F = [f for f in FIRMEN if f.reg == 0 and f.tr and f.markt == "NY" and not (f.neben or f.fremd or f.krypto) and f.kap0 and f.kap0 > 5][:30]; n = int(JETZT // 86400) - 1; K = {}
+    for i, f in enumerate(F): K[f.sym] = {"ts": JETZT, "kt": n * 86400 + 75600, "cur": "USD", "kap": f.kap0, "u": 5e7, "dv": [], "d": list(range(n - 299, n + 1)), "c": [100 * 1.0005 ** (j * (1 + i / 9)) * (1.02 if j % 2 else 1) for j in range(300)]}
+    alt = F[-1].sym; K[alt]["kt"] -= 8 * 86400; X, Z, _, _ = A.werte_aus({"k": K, "fx": {"EUR": 1.0, "USD": 1.25}}, F, BRANCHEN, SEKTOREN, JETZT); assert X[alt]["m"] & A.ALT and not X[F[0].sym]["m"] & A.ALT
+    L = A.reihenfolge(Z, 21, "m"); assert len(L) == 29 and alt not in L
+    k = {f.sym: {"ts": JETZT - 3600, "u": 1e6, "dv": []} for f in F}; del k[F[3].sym]["dv"]; k[F[4].sym] = {}; assert A.faellige(F, k, set(), JETZT, 9)[0] == [F[4].sym, F[3].sym]          # erst ohne Kurs, dann ohne Dividenden
+
+
+def test_meldungen_passen():
+    for ti, na, sy, ja in (("Travelers (TRV) Stock Could Be 48% Undervalued", "Travelers Companies", "TRV", 1), ("Inflation Added $3,700 To A $100,000 Budget", "Marathon Petroleum", "MPC", 0), ("Can RGA's Portfolio Sustain Earnings?", "Reinsurance Group of America", "RGA", 1), ("Rheinmetall erhält Großauftrag", "Rheinmetall", "RHM.DE", 1), ("American Airlines hebt Prognose an", "American Express", "AXP", 0), ("AI stocks to watch", "C3.ai", "AI", 0), ("C3.ai (NYSE: AI) rises", "C3.ai", "AI", 1), ("Apples neues iPhone", "Apple", "AAPL", 1)): assert Q.passt(ti, na, sy) == bool(ja), ti
+    n = lambda ti, zu: {"title": ti, "link": "https://finance.yahoo.com/x", "providerPublishTime": 5, "publisher": "Zacks", "relatedTickers": zu}; netz = Netz({"search?q=MPC": {"news": [n("Marathon Petroleum raises outlook", ["MPC", "A", "B", "C"]), n("Ten stocks to watch", ["A", "B", "C", "MPC"]), n("Refiner beats estimates", ["MPC"]), n("Best Momentum Stocks to Buy for December 14th", ["MPC"])]}})
+    assert [q[1] for q in Q.hole_meldungen(netz, "MPC", "Marathon Petroleum")] == ["Marathon Petroleum raises outlook", "Refiner beats estimates"]
+    m = [[900, "Quartalsbericht", 0, "a"], [500, "Quartalsbericht kommt zu spät", -1, "b"], [400, "Hackerangriff gemeldet", -1, "c"]]; assert [q[2] for q in Q.pflicht(m)] == [0, 0, -1] and "inzwischen da" in Q.pflicht(m)[1][1] and Q.pflicht(m[1:])[0][2] == -1 and Q.pflicht(None) == []
+
+
+def test_ganze_saetze():
+    a = "Die Nvidia Corporation ist ein Hersteller von Grafikprozessoren (GPUs) für Computer."; assert Q.ganze_saetze(a + " Der Hauptsitz liegt in Santa Clara, d.") == a and Q.ganze_saetze(a + " Der Sitz liegt in Santa Clara, d. h. in Kalifornien.") == a + " Der Sitz liegt in Santa Clara, d. h. in Kalifornien."
+    b = "Apple Inc. ist ein Entwickler von Computern und Telefonen. Gegründet wurde die Firma am 1. April 1976 in Los Altos."; assert Q.ganze_saetze(b) == b and Q.ganze_saetze("Wort " * 200).endswith(" …") and len(Q.ganze_saetze("Ein Satz mit Text. " * 60)) <= 460
 
 
 def test_erfahrung():
@@ -158,6 +192,7 @@ def test_ganzer_lauf_ohne_internet():
             d = json.loads((p / "aktien" / (s + ".json")).read_text(encoding="utf-8")); assert len(d["c"]) <= 252 and len(d["d"]) == len(d["c"]) - 1 and max(d["c"]) == 9999 and all(len(q) == 3 and q[0] for q in d["pro"] + d["con"]) and len(d["pro"]) == d["zahl"]["gut"] and len(d["con"]) == d["zahl"]["schlecht"] and d["zahl"]["n"] >= 20 and len(d["noten"]) == 6 and (d["erf"] is None or len(d["erf"]) == 15), s
             assert not VERBOTEN.search(d["wissen"]) and 700 < len(d["wissen"]) < 9000 and X[s]["f"].name in d["wissen"], (s, VERBOTEN.search(d["wissen"]))
         k = json.loads((p / "ki_aktien.json").read_text(encoding="utf-8")); assert not VERBOTEN.search(k["lage"]) and 4000 < len(k["lage"]) < 16000 and k["auftraege"]["fazit"]["anweisung"] and all(m["id"].startswith("@cf/") for m in k["modelle"]) and k["modelle"][0]["opt"]["chat_template_kwargs"]["enable_thinking"] is True and k["modelle"][1]["opt"]["chat_template_kwargs"]["enable_thinking"] is False
+        assert J["kiab"] == int(JETZT) and k["tief"]["gilt"] == 1200                                                                                # neue Anweisungen: aeltere Pruefungen gelten nicht mehr
         ids = [s["id"] for g in k["tief"]["schritte"] for s in g]; assert ids == ["zahlen", "meldungen", "chancen", "risiken", "leitung"] and set(k["tief"]["klassen"]) == {"kurz", "mittel", "lang"} and "{ZAHLEN}" in k["tief"]["nochmal"]
         q = json.loads((p / "ki_plan.json").read_text(encoding="utf-8"))["l"]; assert 20 <= len(q) <= 60 and all((p / "aktien" / (s + ".json")).exists() and w in k["tief"]["klassen"] for s, w in q) and q[0] == [L["k", "n"][0], "mittel"]
         h = (p / "aktien.html").read_text(encoding="utf-8"); assert not re.search(r"/\*(CSS|THREE|HAUS|FIRMA|APP|KI)\*/|__(BAU|SCHRIFT_TAFEL|SCHRIFT_TEXT)__", h) and h.count("<script>") == 5 and 'data-bau="%s"' % D["bau"] in h

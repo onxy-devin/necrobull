@@ -93,29 +93,37 @@ def hole_kurs(netz, sym):
         elif n > d[-1] and 0.4 < p / teil / c[-1] < 2.5: d.append(n); c.append(p / teil); u.append(0)
     um = sorted(u[-21:-1] or [0]); lang = sorted(u[-61:-1] or [0]); mitte = lang[len(lang) // 2]
     dv = sorted([int((int(e.get("date") or 0) + off) // TAG), float("%.4g" % (e["amount"] / teil))] for e in ((r.get("events") or {}).get("dividends") or {}).values() if e.get("amount"))
+    if teil > 1 and dv and 0 < sum(b for a, b in dv if a > d[-1] - 372) / c[-1] < 0.0015: dv = [[a, round(100 * b, 4)] for a, b in dv]          # Dividende in Pfund, Kurs in Pence: Yahoo mischt das
     zt = sorted((int(e["date"]) for e in ((r.get("events") or {}).get("earnings") or {}).values() if isinstance(e, dict) and e.get("date")), reverse=True)          # Tage der Quartalszahlen, falls Yahoo sie mitschickt
     return {"kt": int(t or d[-1] * TAG + 72000), "cur": cur, "zt": zt[:9], "um": um[len(um) // 2], "uv": round(sum(u[-6:-1]) / 5 / mitte, 2) if mitte > 0 and len(u) > 30 else None, "dv": dv[-9:], "d": d, "c": [float("%.6g" % x) for x in c]}
 
 
 FELDER = {"u": "TotalRevenue", "g": "NetIncome", "f": "FreeCashFlow", "s": "TotalDebt", "e": "StockholdersEquity", "c": "CashCashEquivalentsAndShortTermInvestments", "n": "OrdinarySharesNumber"}
-WERTE = {"kap": "MarketCap", "kgv": "PeRatio", "kgvf": "ForwardPeRatio", "kuv": "PsRatio", "kbv": "PbRatio"}
+# Seit Dezember 2026 liefert Yahoo TotalRevenue leer. Der Umsatz steht jetzt unter einem Code (3M = Quartal, 12M = Jahr), notfalls unter OperatingRevenue.
+# Boersenwert und Bewertung (KGV und so weiter) gibt es dort auch nicht mehr, die rechnen wir selbst (aktien_tiefe.zahlen).
+REIHEN = {**{k: ("quarterly" + v,) for k, v in FELDER.items()}, **{"j" + k: ("annual" + FELDER[k],) for k in "ugfn"}, "u": ("quarterlyTotalRevenue", "EQ2CG_3M", "quarterlyOperatingRevenue"), "ju": ("annualTotalRevenue", "EQ2CG_12M", "annualOperatingRevenue")}
+FASSUNG = 2                                           # hochzaehlen, wenn sich die Felder aendern, dann werden alle Firmenzahlen neu geholt
 
 
 def hole_zahlen(netz, sym, jetzt):
-    """Umsatz, Gewinn, freies Geld, Schulden, Aktienzahl der letzten Quartale und Jahre, dazu Boersenwert und Bewertung. Gibt es fuer fast alle Laender."""
-    arten = ["quarterly" + v for v in FELDER.values()] + ["annual" + FELDER[k] for k in "ugfn"] + ["trailing" + v for v in WERTE.values()]
-    r = json.loads(netz.hole("Yahoo Firmenzahlen", YAHOO + "/ws/fundamentals-timeseries/v1/finance/timeseries/%s?symbol=%s&type=%s&period1=%d&period2=%d" % (_q(sym), _q(sym), ",".join(arten), jetzt - 5 * 366 * TAG, jetzt + TAG)))
-    aus = {"ts": int(jetzt)}; nach = {**{"quarterly" + v: k for k, v in FELDER.items()}, **{"annual" + FELDER[k]: "j" + k for k in "ugfn"}, **{"trailing" + v: k for k, v in WERTE.items()}}
+    """Umsatz, Gewinn, freies Geld, Schulden, eigenes Geld und Aktienzahl der letzten Quartale und Jahre. Gibt es fuer fast alle Laender."""
+    arten = [a for L in REIHEN.values() for a in L]
+    r = json.loads(netz.hole("Yahoo Firmenzahlen", YAHOO + "/ws/fundamentals-timeseries/v1/finance/timeseries/%s?symbol=%s&type=%s&period1=%d&period2=%d" % (_q(sym), _q(sym), ",".join(arten), jetzt - 5 * 366 * TAG, jetzt + TAG))); roh = {}
     for x in (r.get("timeseries") or {}).get("result") or []:
         for art, L in x.items():
-            k = nach.get(art)
-            if not k or not isinstance(L, list): continue
-            w = sorted((p["asOfDate"], p["reportedValue"]["raw"], p.get("currencyCode")) for p in L if p and p.get("asOfDate") and isinstance((p.get("reportedValue") or {}).get("raw"), (int, float)))
-            if not w: continue
-            if k in WERTE: aus[k] = float("%.5g" % w[-1][1]); aus["wk"] = w[-1][2] if k == "kap" else aus.get("wk")
-            else:
-                aus[k] = [[a, float("%.5g" % b)] for a, b, _ in w[-(4 if k[0] == "j" else 6):]]
-                if w[-1][2] and k[-1] != "n": aus["w"] = w[-1][2]
+            if art not in arten or not isinstance(L, list): continue
+            w = {}
+            for p in L:
+                v = ((p or {}).get("reportedValue") or (p or {}).get("restatedValue") or {}).get("raw")          # die neuen Codes heissen restatedValue
+                if p and p.get("asOfDate") and isinstance(v, (int, float)): w[p["asOfDate"]] = (v, p.get("currencyCode"))
+            if w: roh[art] = sorted((d,) + v for d, v in w.items())
+    aus = {"ts": int(jetzt), "v": FASSUNG}
+    for k, L in REIHEN.items():
+        da = [roh[a] for a in L if a in roh]
+        if not da: continue
+        neu = max(w[-1][0] for w in da); w = next(w for w in da if w[-1][0] == neu)          # der erste Name, der bis zum neuesten Zeitraum reicht
+        aus[k] = [[a, float("%.5g" % b)] for a, b, _ in w[-(4 if k[0] == "j" else 6):]]
+        if w[-1][2] and k[-1] != "n": aus["w"] = w[-1][2]
     return aus
 
 
@@ -131,12 +139,26 @@ def hole_kuerzel(netz, isin):
     return {"sym": x["symbol"], "name": x.get("longname") or x.get("shortname") or "", "boerse": x.get("exchange") or "", "sektor": x.get("sector") or "", "industrie": x.get("industry") or ""}
 
 
-def hole_meldungen(netz, sym):
+ALLERWELT = set("first american national united general global international new core royal bank china japan deutsche western southern northern eastern central pacific atlantic energy capital financial health medical digital advanced applied best great standard universal premier consolidated strategy target block gap visa match unity snap ball crown compass progressive travelers".split())
+
+
+def passt(titel, name, sym):
+    """Geht es in der Ueberschrift um diese Firma? Es reicht ihr Kuerzel oder ihr Name. Yahoo haengt sonst auch Sammelartikel ueber zehn andere Firmen an."""
+    k = sym.split(".")[0]; wort = re.escape(k)
+    if re.search(r"[(:]\s?%s\)" % wort, titel): return True
+    if len(k) >= 2 and not k.isdigit() and k not in ("AI", "IT", "US", "UK", "EU", "CEO", "IPO", "ETF", "EPS", "GDP", "FDA", "SEC", "TV", "EV", "DAX") and re.search(r"(?<![A-Za-z0-9])%s(?![A-Za-z0-9])" % wort, titel): return True
+    n, w = _worte(name), " ".join(_worte(titel))
+    if not n: return False
+    if len(n[0]) >= 4 and n[0] not in ALLERWELT or len(n) == 1 and len(n[0]) >= 3: return bool(re.search(r"(^| )%s( |$|s )" % re.escape(n[0]), w + " "))
+    return len(n) > 1 and " ".join(n[:2]) in w
+
+
+def hole_meldungen(netz, sym, name=""):
     """Ueberschriften zu einer Aktie bei Yahoo Finance: [[Zeit, Titel, Adresse, Quelle]]. Nur Ueberschrift, Quelle und Link, der Text bleibt dort."""
     r = json.loads(netz.hole("Yahoo Meldungen", YAHOO + "/v1/finance/search?q=%s&quotesCount=1&newsCount=10&listsCount=0" % _q(sym))); aus = []
     for x in r.get("news") or []:
         t, ti, li = x.get("providerPublishTime"), re.sub(r"\s+", " ", str(x.get("title") or "")).strip(), str(x.get("link") or ""); zu = x.get("relatedTickers") or []
-        if t and ti and li.startswith("https://") and (not zu or sym in zu) and not MUELL.search(ti): aus.append([int(t), ti[:170], li, str(x.get("publisher") or "Yahoo Finance")[:40]])
+        if t and ti and li.startswith("https://") and (passt(ti, name, sym) or sym in zu and len(zu) <= 2) and not MUELL.search(ti): aus.append([int(t), ti[:170], li, str(x.get("publisher") or "Yahoo Finance")[:40]])
     return aus
 
 
@@ -254,14 +276,25 @@ def aus_rahmen(R, tag, q, cik):
     return [t[0][0], t[0][1] - sum(y[1] for y in t[1:])] if all(t) else None
 
 
-def firmenzahlen(R, cik, jetzt):
-    """Umsatz und Gewinn im letzten gemeldeten Quartal und im selben Quartal ein Jahr davor (in Dollar)."""
+def firmenzahlen(R, cik, jetzt, finanz=False):
+    """Umsatz und Gewinn im letzten gemeldeten Quartal und im selben Quartal ein Jahr davor (in Dollar).
+    finanz: Bei Banken und Versicherungen meint der erste Posten nur die Gebuehren, dort zaehlen nur die Posten fuer den ganzen Umsatz."""
     c, q0, out = str(cik), quartal(jetzt - 35 * TAG) - 1, {}
-    for name, tags in (("u", UMSATZ), ("g", GEWINN)):
+    for name, tags in (("u", UMSATZ[1:] if finanz else UMSATZ), ("g", GEWINN)):
         for q in (q0, q0 - 1):
             b = [(x, aus_rahmen(R, t, q - 4, c)) for t in tags for x in [aus_rahmen(R, t, q, c)] if x]
             if b: x, v = max(b, key=lambda y: abs(y[0][1])); out[name] = [x[0], x[1], v[1] if v else None]; break
+    if "u" in out and "g" in out and out["g"][1] > 0.9 * out["u"][1]: del out["u"]          # Gewinn fast so gross wie der Umsatz: das war nur ein Teil des Umsatzes
     return out
+
+
+def pflicht(m):
+    """Pflichtmeldungen fuer die Seite. Kam ein verspaeteter Bericht inzwischen, ist das keine schlechte Nachricht mehr."""
+    aus = []
+    for x in m or []:
+        da = "kommt zu spät" in x[1] and next((y for y in m if y[0] > x[0] and y[1] in ("Quartalsbericht", "Jahresbericht")), None)
+        aus.append([x[0], x[1].replace("kommt zu spät", "kam zu spät, ist aber inzwischen da"), 0, x[3]] if da else x)
+    return aus
 
 
 def naechste_zahlen(z, jetzt):
@@ -284,7 +317,7 @@ def reaktionen(z, d, c, reg=0):
 
 # ================================================================ Meldungen und Analysten
 FEEDS = (("Meldungen", "https://www.finanznachrichten.de/rss-aktien-nachrichten"), ("Analysten", "https://www.finanznachrichten.de/rss-aktien-analysen"))
-MUELL = re.compile(r"Net Asset Value|Stimmrecht|Voting Right|Directors'? Dealing|\bNAV\b|Optionsschein|Zertifikat|Hebel|Knock|DGAP-DD|EQS-DD|Total Voting|Holding\(s\) in|Transaction in Own|Form 8\.|Gewinnen Sie|Webinar", re.I)
+MUELL = re.compile(r"Net Asset Value|Stimmrecht|Voting Right|Directors'? Dealing|\bNAV\b|Optionsschein|Zertifikat|Hebel|Knock|DGAP-DD|EQS-DD|Total Voting|Holding\(s\) in|^(New )?(Strong|Best) (Buy|Momentum|Value|Growth|Income) Stocks|Transaction in Own|Form 8\.|Gewinnen Sie|Webinar", re.I)
 KAUF = re.compile(r"^(strong |conviction )?buy|outperform|overweight|kaufen|^add$|accumulate|übergewichten|positiv", re.I)
 VERK = re.compile(r"sell|underperform|underweight|reduce|verkaufen|reduzieren|untergewichten|negativ", re.I)
 
@@ -341,14 +374,26 @@ RECHT = set("inc corp corporation co company companies ltd limited plc sa nv ag 
 def _worte(s): return [w for w in re.sub(r"[^a-z0-9äöüß]+", " ", re.sub(r"\(.*?\)", " ", s.lower())).split() if w not in RECHT]
 
 
+KURZWORT = re.compile(r"(\b[A-Za-zÄÖÜäöü]{1,2}|\b(?:Inc|Corp|Ltd|Co|Nr|St|Mio|Mrd|ca|bzw|usw|etc|engl|sog|Dr|Prof|ehem|vgl|dt|franz|jap|chin|urspr|Abk|gegr|Jan|Feb|Aug|Sept|Okt|Nov|Dez)|\d)\.$")
+
+
+def ganze_saetze(t, hoechstens=460):
+    """Der Anfang eines Textes bis zum letzten vollstaendigen Satz. Abkuerzungen wie d. h. oder Inc. beenden keinen Satz."""
+    t = re.sub(r"\s+", " ", t or "").strip(); ende = 0
+    for m in re.finditer(r"[.!?](?=\s+[A-ZÄÖÜ„\"(]|$)", t):
+        if m.end() > hoechstens: break
+        if not KURZWORT.search(t[:m.end()]): ende = m.end()
+    if ende >= 40: return t[:ende]
+    return t if len(t) <= hoechstens and t.endswith(".") and not KURZWORT.search(t) else t[:hoechstens].rsplit(" ", 1)[0].rstrip(" ,;:") + " …"
+
+
 def hole_wiki(netz, name):
     """[Text, Adresse] oder None. Genommen wird nur eine Seite, deren Titel zum Firmennamen passt und die von einer Firma handelt."""
-    u = "https://de.wikipedia.org/w/api.php?action=query&format=json&generator=search&gsrlimit=3&prop=extracts%7Cinfo&exintro=1&explaintext=1&exsentences=2&exlimit=3&inprop=url&gsrsearch=" + urllib.request.quote(name + " Unternehmen")
+    u = "https://de.wikipedia.org/w/api.php?action=query&format=json&generator=search&gsrlimit=3&prop=extracts%7Cinfo&exintro=1&explaintext=1&exsentences=4&exlimit=3&inprop=url&gsrsearch=" + urllib.request.quote(name + " Unternehmen")
     s = sorted(((json.loads(netz.hole("Wikipedia", u, UA_WIKI)).get("query") or {}).get("pages") or {}).values(), key=lambda x: x.get("index", 9)); n = _worte(name)
     for x in s:
         ti, tx = _worte(x.get("title", "")), re.sub(r"\s*\[[^\]]*\]", "", re.sub(r"\s+", " ", x.get("extract") or "")).strip()
         if n and ti and (ti[:len(n)] == n or (n[:len(ti)] == ti and len("".join(ti)) >= 4)) and FIRMA.search(tx) and 40 < len(tx) and str(x.get("fullurl", "")).startswith("https://de.wikipedia.org/"):
-            if len(tx) > 460: tx = tx[:460].rsplit(" ", 1)[0] + " …"
-            return [tx, x["fullurl"]]
+            return [ganze_saetze(tx), x["fullurl"]]
     return None
 
