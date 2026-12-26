@@ -8,6 +8,7 @@
   "ai": { "binding": "AI" },
   "ratelimits": [
     { "name": "BREMSE", "namespace_id": "4711", "simple": { "limit": 8, "period": 60 } },
+    { "name": "BREMSE_AUFTRAG", "namespace_id": "4713", "simple": { "limit": 12, "period": 60 } },
     { "name": "GESAMT", "namespace_id": "4712", "simple": { "limit": 40, "period": 60 } }
   ],
   "observability": { "enabled": false }

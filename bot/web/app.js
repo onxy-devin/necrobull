@@ -134,7 +134,7 @@
   }
   function maleStand() {
     var alt = jetzt() - D.ts > 1500, el = $("#stand"), an = LIVE.an && jetzt() - LIVE.t < 120, kn = innerWidth < 600; el.className = alt ? "alt" : an ? "" : "warten";
-    var tx = "<i></i>" + (alt ? (an && !kn ? "Kurs live, Bots zuletzt " : "Bots zuletzt ") + seit(D.ts) + " gerechnet" : an ? "Kurs live" + (kn ? "" : ", Bots " + seit(D.ts) + " gerechnet") : "Stand " + uhr(D.kurs_ts)); if (el.innerHTML !== tx) el.innerHTML = tx;
+    var tx = "<i></i>" + (alt ? kn ? seit(D.ts) : (an ? "Kurs live, Bots zuletzt " : "Bots zuletzt ") + seit(D.ts) + " gerechnet" : an ? "Kurs live" + (kn ? "" : ", Bots " + seit(D.ts) + " gerechnet") : kn ? uhr(D.kurs_ts).replace(" Uhr", "") : "Stand " + uhr(D.kurs_ts)); if (el.innerHTML !== tx) el.innerHTML = tx;
   }
 
   // ================================================================ Zustand der Tafeln
@@ -449,6 +449,14 @@
     if (ev.key === "Escape" && Z.e) { if (Z.b) gehe(Z.e); else heim(); } else if (/^[0-7]$/.test(ev.key)) gehe(ETAGEN[+ev.key].id);
   });
   $("#rolle").addEventListener("scroll", pausePruefen, { passive: true }); addEventListener("scroll", pausePruefen, { passive: true });
+
+  // Umschalter: kurz abheben, dann zur Aktien-Station. Auf dem Mac (Datei) liegt die Aktien-Seite nur online.
+  alle("#wechsel a").forEach(function (a) {
+    if (!a.hasAttribute("aria-current") && !/^https?:$/.test(location.protocol)) a.href = "https://onxy-devin.github.io/necrobull/aktien.html";
+    a.addEventListener("click", function (ev) { if (a.hasAttribute("aria-current")) { ev.preventDefault(); gehe(""); return; } if (ruhig || ev.metaKey || ev.ctrlKey || ev.shiftKey || !/^https?:$/.test(location.protocol)) return; ev.preventDefault(); document.body.classList.add("abflug"); setTimeout(function () { location.href = a.href; }, 420); });
+  });
+  addEventListener("pageshow", function () { document.body.classList.remove("abflug"); });
+  if (/^https?:$/.test(location.protocol)) setTimeout(function () { var l = document.createElement("link"); l.rel = "prefetch"; l.href = "aktien.html"; document.head.appendChild(l); }, 6000);
 
   // ================================================================ Aktuell halten
   function neuMalen(mitHaus) { if (window.NBKI) NBKI.pruefe(); maleStart(); maleWegweiser(); maleStand(); if (Z.e) { var R = $("#rolle"), y = R.scrollTop; if (!$("#inhalt").contains(document.activeElement)) { fuelle(); R.scrollTop = y; } } if (haus && mitHaus) { Haus.daten(hausDaten()); richteWegweiser(); } }

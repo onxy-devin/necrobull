@@ -2,3 +2,6 @@ three.min.js   three.js 0.188 (Auszug), MIT-Lizenz, Copyright 2010-2026 three.js
 tafel.woff2    Schrift Big Shoulders (Auszug), SIL Open Font License 1.1, https://fonts.google.com/specimen/Big+Shoulders
 text.woff2     Schrift Public Sans (Auszug), SIL Open Font License 1.1, https://fonts.google.com/specimen/Public+Sans
 haus.js, app.js, seite.html, seite.css gehoeren zu diesem Projekt.
+station.js, aktien.js, aktien.html, aktien.css gehoeren ebenfalls zu diesem Projekt.
+bot/aktien/firmen.json   Firmennamen, Branchen, ISIN aus der FinanceDatabase von Jeroen Bouma (MIT-Lizenz), https://github.com/JerBouma/FinanceDatabase
+bot/aktien/start.bin.gz  Tagesschlusskurse bis 16.12.2026 aus den oeffentlichen Nasdaq-Listen, gesammelt in https://github.com/rreichel3/US-Stock-Symbols
