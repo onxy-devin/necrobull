@@ -54,22 +54,23 @@
   function ansehen(l) { return l.slice(0, 3).map(ansehenEine).join(""); }
   function ansehenEine(s) { var q = K.zu && K.zu(s), e = NB.ET.analyse; return q && e && NB.Z.b !== s ? '<a class="kizu" href="' + q.h + '" style="' + e.css + '"><i class="stock">' + e.nr + "</i>" + NB.esc(q.n) + " ansehen</a>" : ""; }
   function nachfragen(l) {                                                                  // kurze Knoepfe unter der letzten Antwort, schon Gefragtes faellt weg
-    if (!K.nach || !l || !l.length) return ""; var da = G.map(function (x) { return x.r === "f" ? x.t : ""; }), n = K.nach(l).filter(function (x) { return da.indexOf(x) < 0; }).slice(0, 3); return n.length ? '<ul class="kinach">' + n.map(function (v) { return '<li><button type="button" data-frag="' + NB.esc(v) + '">' + NB.esc(v) + "</button></li>"; }).join("") + "</ul>" : "";
+    if (!K.nach || !l || !l.length) return ""; var da = G.map(function (x) { return x.r === "f" ? roh(x.t) : ""; }), n = K.nach(l).filter(function (x) { return da.indexOf(roh(x)) < 0; }).slice(0, 3); return n.length ? '<ul class="kinach">' + n.map(function (v) { return '<li><button type="button" data-frag="' + NB.esc(v) + '">' + NB.esc(v) + "</button></li>"; }).join("") + "</ul>" : "";
   }
   function wiederAb() { var d = new Date(); d.setUTCHours(24, 0, 0, 0); return d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" }); }
   var FEHLER = {
-    bremse: function () { return "Das war etwas zu schnell. Frag bitte in einer Minute noch einmal."; }, limit: function () { return "Die kostenlose KI hat für heute genug geantwortet. Ab " + wiederAb() + " Uhr geht es weiter."; },
+    bremse: function () { return "Das war etwas zu schnell. Frag bitte in einer Minute noch einmal."; }, limit: function () { return "Die kostenlose KI hat für heute genug geantwortet. Ab " + wiederAb() + " Uhr geht es weiter. " + (K.trotz || "Fragen zu Bitcoin und zu den Bots beantwortet die Seite trotzdem."); },
     daten: function () { return "Die KI bekommt gerade keine frischen Zahlen. Versuch es in ein paar Minuten noch einmal."; }, netz: function () { return "Die KI ist gerade nicht erreichbar. Prüf dein Internet und versuch es noch einmal."; }, ki: function () { return "Die KI antwortet gerade nicht. Versuch es gleich noch einmal."; }
   };
 
   // ------------------------------------------------------------ Anzeigen
   function wartetext(a) { var n = a.ab ? Math.round((Date.now() - a.ab) / 1000) : 0; return n < 4 ? (K.wartet || "Schaut im Haus nach") : "Denkt gründlich nach, " + n + "\u00a0Sekunden"; }
   setInterval(function () { var a = G[G.length - 1]; if (!offen || !a || !a.an || sauber(a.t || "").t) return; var el = $(".kiwarte span", liste); if (el) el.textContent = wartetext(a); }, 1000);
+  function notiz(x, schon) { var l = x === "limit", g = x === "bremse" ? "Das ging der KI etwas zu schnell." : "Die KI ist gerade nicht erreichbar."; return schon ? "Antwort der Seite. " + (l ? "Die KI ist ab " + wiederAb() + " Uhr wieder da." : g) : (l ? "Die kostenlose KI ist für heute verbraucht und antwortet ab " + wiederAb() + " Uhr wieder." : g) + " Diese Antwort kommt direkt von der Seite, aus den gleichen Zahlen."; }
   function antwortHtml(a, i) {
     var s = sauber(a.t || ""), f = G[i - 1] ? G[i - 1].t : "", l = G[i - 1] && G[i - 1].l || [], letzte = i === G.length - 1;
     if (a.x) return (s.t ? html(s.t) : "") + '<p class="kifehler">' + (FEHLER[a.x] || FEHLER.ki)() + "</p>" + (letzte && a.x !== "limit" ? '<button type="button" class="mehrzeigen" data-nochmal="1">Noch einmal fragen</button>' : "") + stock(rate(f) || K.erst || "trades", "Solange hier selbst nachsehen");
     if (!s.t) return '<p class="kiwarte">' + LAEUFER + "<span>" + wartetext(a) + "</span></p>";
-    var e = s.e === "keins" ? "" : s.e || rate(f + " " + s.t); return html(s.t, l) + (a.an ? "" : (l.length && (e === "analyse" || !e) ? ansehen(l) : stock(e)) + (letzte ? nachfragen(l) : ""));
+    var e = s.e === "keins" ? "" : s.e || rate(f + " " + s.t); return html(s.t, l) + (a.selbst ? '<p class="kinote">' + notiz(a.selbst, G.slice(0, i).some(function (x) { return x.selbst; })) + "</p>" : "") + (a.an ? "" : (l.length && (e === "analyse" || !e) ? ansehen(l) : stock(e)) + (letzte && a.selbst && a.selbst !== "limit" ? '<button type="button" class="mehrzeigen" data-nochmal="1">Noch einmal die KI fragen</button>' : "") + (letzte ? nachfragen(l) : ""));
   }
   function male() {
     neu.hidden = !G.length; fenster.classList.toggle("leer", !G.length);
@@ -100,12 +101,54 @@
     return (function weiter() { return L.read().then(function (q) { rest += dec.decode(q.value || new Uint8Array(0), { stream: !q.done }); var Z = rest.split("\n"); rest = q.done ? "" : Z.pop(); Z.forEach(zeile); if (!q.done) return weiter(); }); })();
   }
   function mische(a, b) { for (var k in b) a[k] = b[k]; return a; }
+  function zusatz(f) { try { return K.mit ? K.mit(f, G.slice(0, -2)) : {}; } catch (e) { if (window.console) console.error(e); return {}; } }
   function hole(f, a, verlauf, versuch) {
-    var ab = window.AbortController ? new AbortController() : null, uhr = 0, wecker = function () { clearTimeout(uhr); uhr = setTimeout(function () { if (ab) ab.abort(); }, WARTEN); }, L = NB.live, jetzt = Date.now() / 1000, mit = K.mit ? K.mit(f, G.slice(0, -2)) : {}, fr = G[G.length - 2]; if (fr && fr.r === "f") { fr.l = mit.aktien || []; fr.b = NB.Z.b || ""; } laeuft = { ab: ab, a: a }; a.t = ""; wecker(); sende();
+    var ab = window.AbortController ? new AbortController() : null, uhr = 0, wecker = function () { clearTimeout(uhr); uhr = setTimeout(function () { if (ab) ab.abort(); }, WARTEN); }, L = NB.live, jetzt = Date.now() / 1000, mit = zusatz(f), fr = G[G.length - 2]; if (fr && fr.r === "f") { fr.l = mit.aktien || []; fr.b = NB.Z.b || ""; } laeuft = { ab: ab, a: a }; a.t = ""; wecker(); sende();
     return fetch(NB.D().ki, { method: "POST", headers: { "Content-Type": "application/json" }, signal: ab ? ab.signal : undefined, body: JSON.stringify(mische({ frage: f, verlauf: verlauf, ort: ort(), versuch: versuch, kurs: L.px && jetzt - L.t < 120 ? Math.round(L.px) : undefined }, mit)) })
       .then(function (r) { if (!r.ok) return r.json().catch(function () { return {}; }).then(function (j) { throw { code: FEHLER[j.fehler] ? j.fehler : "ki" }; }); return lies(r, function (t) { if (a.weg) return; wecker(); a.t += t; maleLetzte(); }, wecker); })
-      .then(function () { clearTimeout(uhr); if (a.weg) return; if (!sauber(a.t).t) { if (versuch < 3) return hole(f, a, verlauf, versuch + 1); throw { code: "ki" }; } fertig(a); }, function (e) { clearTimeout(uhr); if (a.weg) return; fertig(a, e && e.code || (e && e.name === "AbortError" ? "ki" : "netz")); })
-      .catch(function (e) { if (!a.weg) fertig(a, e && e.code || "ki"); });
+      .then(function () { clearTimeout(uhr); if (a.weg) return; if (!sauber(a.t).t) { if (versuch < 3) return hole(f, a, verlauf, versuch + 1); throw { code: "ki" }; } fertig(a); }, function (e) { clearTimeout(uhr); if (a.weg) return; return ohneKi(f, a, mit.aktien || [], e && e.code || (e && e.name === "AbortError" ? "ki" : "netz")); })
+      .catch(function (e) { if (!a.weg) return ohneKi(f, a, mit.aktien || [], e && e.code || "ki"); });
+  }
+  // Die KI kann gerade nicht (Tageskontingent leer, kein Netz): Haeufige Fragen beantwortet die Seite selbst, mit den gleichen geprueften Zahlen.
+  function ohneKi(f, a, l, x) {
+    a.t = ""; return Promise.resolve(K.selbst ? K.selbst(f, l) : null).then(function (r) { return r || ausWissen(f); }).catch(function () { return null; }).then(function (r) {
+      if (a.weg) return; if (!r || !r.t) return fertig(a, x); a.t = r.t + (r.e ? "\n[" + r.e + "]" : ""); a.selbst = x; fertig(a);
+    });
+  }
+  var KURZ = {}; "aber alle als auch auf aus bei bin bist dann das dass dein deine dem den der des die dir doch du ein eine einen einer er es fuer gerade gib habe hab hast ich ihr im in ist ja jetzt kann kannst kein mal man mein mich mir mit nach nicht noch nur ob oder schon sein sich sie sind so soll sollte und uns vom von vor war was welche welcher welches wenn wer wie wird wo zu zum zur ueber um am an heute eigentlich denn denken sagen".split(" ").forEach(function (w) { KURZ[w] = 1; });
+  function stamm(t) { return t.toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").replace(/[^a-z0-9]+/g, " ").trim().split(" ").filter(function (w) { return w.length > 1 && !KURZ[w]; }).map(function (w) { w = w === "btc" ? "bitcoin" : w; return w.length > 5 ? w.slice(0, 5) : w; }); }
+  var WISSEN = null;
+  function holeWissen() { if (!WISSEN) WISSEN = fetch(K.wissen || "ki.json", { cache: "no-cache" }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) { setTimeout(function () { WISSEN = null; }, 300000); return j; }, function (e) { WISSEN = null; throw e; }); return WISSEN; }
+  function roh(t) { return " " + t.toLowerCase().replace(/[^a-z0-9äöüß]+/g, " ").trim() + " "; }
+  function ausWissen(f) {                                                                     // sucht unter den fertigen Antworten der Seite die, deren Frage am besten passt
+    return holeWissen().then(function (j) {
+      var w = stamm(f), L = (j.woerter || []).map(function (x) { return { f: x[0], t: x[1], e: x[2] || "", wort: 1 }; }), re = /Frage: (.+)\nAntwort: (.+)\n\[([a-z]+)\]/g, m, best = null; while ((m = re.exec(j.lage || ""))) L.push({ f: m[1], t: m[2], e: m[3] });
+      L.forEach(function (q) { q.f.split(/[?!]/).forEach(function (teil) { if (!best && teil.trim() && roh(f).indexOf(roh(teil)) >= 0) best = { p: 2, q: q }; }); });
+      var begriff = /\bwas (ist|sind|hei(ss|ß)t|bedeutet|meint)\b|erkl[aä]r|versteh|bedeutung/i.test(f) || w.length < 3;
+      L.forEach(function (q) { if (q.wort && !begriff && /^Was (ist|sind|heißt|bedeutet)/.test(q.f)) return; q.f.split(/[?!]/).forEach(function (teil) { var z = stamm(teil); if (!z.length || !w.length) return; var n = w.filter(function (x) { return z.indexOf(x) >= 0; }).length, p = n / w.length * .65 + n / z.length * .35; if (n && (!best || p > best.p)) best = { p: p, q: q }; }); });
+      var a = best && { t: best.q.t, e: best.q.e }; if (K.selbst) return a && best.p >= .5 ? a : null; return a && best.p >= .75 ? a : ausBot(f, j) || ausAbschnitt(f, j) || (a && best.p >= .5 ? a : null);
+    });
+  }
+  // Bitcoin-Seite: Frage zu einem Bot. Die Antwort steht in seinem Absatz.
+  function ausBot(f, j) {
+    var B = j.bots || {}, x = roh(f), id = Object.keys(B).filter(function (i) { return x.indexOf(roh(B[i].replace(/ \(.*/, ""))) >= 0; })[0] || Object.keys(B).filter(function (i) { var w = roh(B[i]).trim().split(" ")[0]; return w.length > 4 && !/^(klassischer|ausbruch|signal)$/.test(w) && x.indexOf(" " + w + " ") >= 0; })[0] || NB.Z.b && B[NB.Z.b] && /\b(er|ihn|ihm|sein|seine|der bot|dieser bot|hier)\b/i.test(f) && NB.Z.b; if (!id) return null;
+    var n = B[id].replace(/ \(.*/, ""), i = j.lage.indexOf("\n## " + B[id]), a = i < 0 ? "" : j.lage.slice(i + 1, (j.lage.indexOf("\n## ", i + 4) + 1 || j.lage.length + 1) - 1).split("\n# ")[0], z = function (k) { var m = new RegExp("^" + k + ": (.+)$", "m").exec(a); return m ? m[1] : ""; }, so = z("So handelt er"), test = / Test: (.+)$/.exec(so), offen = z("Offen"), dann = z("Als Nächstes"), leer = !offen || /^gerade nichts/.test(offen); if (!a) return null;
+    so = so.replace(/ (Test: .+|Kein langer Test\.)$/, ""); var wartet = dann ? n + " " + dann : "";
+    return { e: "bots", t: /test|jahre?n?\b/i.test(f) ? (test ? "Mit den gleichen Regeln und echten Kursen von 2017 bis Dezember 2026 kam für " + n + " heraus: " + test[1] : "Für " + n + " gibt es keinen langen Test.") : /wartet|wann|n[aä]chste/i.test(f) ? wartet : /warum|wieso|long|short|offen|trade|stop/i.test(f) ? (leer ? n + " hat gerade keinen Trade offen. " + wartet : "Bei " + n + " läuft gerade: " + offen + " " + wartet) + (/warum|wieso/i.test(f) && /Einstieg: (.+?) (Ausstieg|Risiko|Stop): /.exec(so) ? " Seine Regel für den Einstieg: " + RegExp.$1 : "") : /handelt|funktion|arbeitet|strateg|regel|was macht|verdient|erkl/i.test(f) ? n + ": " + so : n + " hat " + (z("Konto") || "noch 1.000 $.") + " " + (leer ? "Gerade ist kein Trade offen. " : "Offen ist: " + offen + " ") + wartet };
+  }
+  // Bitcoin-Seite: sonst der passende Abschnitt aus dem Wissenstext
+  function ausAbschnitt(f, j) {
+    var l = "\n" + (j.lage || ""), T = function (k) { var i = l.indexOf("\n# " + k); if (i < 0) return ""; var e = l.indexOf("\n# ", i + 3); return l.slice(l.indexOf("\n", i + 1) + 1, e < 0 ? l.length : e).trim(); }, z = function (t, re) { var m = re.exec(t); return m ? m[1] : ""; }, P = function (t, n) { return t.split("\n").filter(function (x) { return x.indexOf("- ") === 0; }).slice(0, n).join("\n"); }, r = T("Risiko"), o = T("Offene Trades"), k = T("Bitcoin"), w = T("Weltlage"), a, b;
+    if (/stop/i.test(f)) { a = z(r, /Fällt BTC, greifen diese Stops der Reihe nach: (.+? bei [\d.]+ \$)/); b = z(r, /Steigt BTC, greifen diese Stops der Reihe nach: (.+? bei [\d.]+ \$)/); if (a || b) return { t: (a ? "Fällt BTC, greift zuerst der Stop von " + a + ". " : "") + (b ? "Steigt BTC, greift zuerst der Stop von " + b + "." : ""), e: "trades" }; }
+    if (/trades?\b|offen/i.test(f) && o) { a = o.split("\n"); b = (a[1] || "").replace(/\.$/, "").split(/, (?=[A-ZÄÖÜ0-9])/); return { t: a[0].replace(/ Der beste zuerst:$/, "") + (b.length > 1 ? " Am besten läuft " + b[0] + ", am schlechtesten " + b[b.length - 1] + "." : ""), e: "trades" }; }
+    if (/verlier|verlust|risiko/i.test(f) && r) return { t: r.split("\n")[0] + " " + z(r, /^(Regeln: .+?\. .+?\.) /m), e: "risiko" };
+    if (/marke|linie|widerstand|unterst[uü]tz|chart|\bkurs\b|wo steht/i.test(f) && k) return { t: k.split("\n").filter(function (x) { return /^(Kurs|Großer Trend|Marken)/.test(x); }).map(function (x) { return /^Marken/.test(x) ? x.split(", ").slice(0, 3).join(", ").replace(/\.$/, "") + "." : x; }).join(" "), e: "chart" };
+    if (/nachricht|meldung|news|schlagzeile/i.test(f) && (a = T("Nachrichten"))) return { t: "Das sind die neuesten Meldungen:\n" + P(a, 4) + (z(a, /^(Am wichtigsten davon: .+)$/m) ? "\n" + z(a, /^(Am wichtigsten davon: .+)$/m) : ""), e: "news" };
+    if (/termin|\bfed\b|inflation|zins|arbeitsmarkt/i.test(f) && (a = T("Termine"))) return { t: "Das kommt als Nächstes:\n" + P(a, 3), e: "termine" };
+    if (/alte[nr]? |archiv|keller|15.minuten/i.test(f) && (a = T("Archiv"))) return { t: a.replace(/\n/g, " "), e: "archiv" };
+    if (/weltlage|spricht|daf[uü]r|dagegen|stimmung/i.test(f) && w) { a = w.slice(w.indexOf("Spricht für")); b = a.slice(a.indexOf("Spricht dagegen")); return { t: "Für steigende Kurse spricht:\n" + P(a.slice(0, a.indexOf("Spricht dagegen")), 3) + "\nDagegen spricht:\n" + P(b.slice(0, (b.indexOf("Neutral") + 1 || b.length + 1) - 1), 3), e: "welt" }; }
+    if (/bots?\b|konto|konten|verdien|ergebnis|minus|plus/i.test(f) && (a = T("Alle Bots"))) return { t: a.split("\n").slice(0, 4).join(" "), e: "bots" };
+    return null;
   }
   function fertig(a, x) { a.an = false; a.x = x; laeuft = null; maleLetzte(); sende(); merke(); laut.textContent = x ? (FEHLER[x] || FEHLER.ki)() : sauber(a.t).t; }
   function frage(f) {
@@ -121,11 +164,11 @@
   function sperre() { var zu = offen && !breit(); ["#kopf", "#tafel", "#start"].forEach(function (s) { var el = $(s); if (zu) el.setAttribute("inert", ""); else if (s !== "#start" || !NB.Z.e) el.removeAttribute("inert"); }); fenster.setAttribute("aria-modal", zu ? "true" : "false"); }
   function auf() {
     if (!NB.D().ki || K.braucht && !kann) return; if (/^(file|app):$/.test(location.protocol)) { window.open(SEITE, "_blank", "noopener"); return; }
-    if (offen) { feld.focus(); return; } offen = true; if (!G.length) male(); fenster.hidden = false; document.body.classList.add("kiauf"); knopf.setAttribute("aria-expanded", "true"); masse(); sperre(); hoch(); if (G.length) nachOben(); if (finger) $("#kititel").focus({ preventScroll: true }); else feld.focus({ preventScroll: true }); merke();
+    if (offen) { feld.focus(); return; } offen = true; if (!laeuft) male(); fenster.hidden = false; document.body.classList.add("kiauf"); knopf.setAttribute("aria-expanded", "true"); masse(); sperre(); hoch(); if (G.length) nachOben(); if (finger) $("#kititel").focus({ preventScroll: true }); else feld.focus({ preventScroll: true }); merke();
   }
   function zu(ohneFokus) { if (!offen) return; offen = false; fenster.hidden = true; document.body.classList.remove("kiauf"); knopf.setAttribute("aria-expanded", "false"); masse(); sperre(); merke(); if (!ohneFokus) knopf.focus({ preventScroll: true }); }
   // Die Aktien-Seite braucht die neue Fassung des Dienstes. Kann er noch keine Aktien, bleibt der Knopf weg, statt Falsches zu antworten.
-  var kann = null; function faehig() { if (!K.braucht || kann !== null || !NB.D().ki) return; kann = false; fetch(NB.D().ki).then(function (r) { return r.json(); }).then(function (j) { kann = !!(j && j.kann && j.kann.indexOf(K.braucht) >= 0); tiefKann = !!(j && j.kann && j.kann.indexOf("tief") >= 0); ladeListe(); pruefe(); if (K.bereit) K.bereit(); }).catch(function () { setTimeout(function () { kann = null; faehig(); }, 60000); }); }
+  var kann = null, spaeter = false; function faehig() { if (!K.braucht || kann !== null || !NB.D().ki) return; kann = false; fetch(NB.D().ki).then(function (r) { return r.json(); }).then(function (j) { kann = !!(j && j.kann && j.kann.indexOf(K.braucht) >= 0); tiefKann = !!(j && j.kann && j.kann.indexOf("tief") >= 0); ladeListe(); pruefe(); if (K.bereit) K.bereit(); if (kann && spaeter) { spaeter = false; auf(); } }).catch(function () { setTimeout(function () { kann = null; faehig(); }, 60000); }); }
   function pruefe() { faehig(); var da = !!NB.D().ki && (!K.braucht || !!kann); knopf.hidden = !da; document.body.classList.toggle("mitki", da); if (!da) zu(true); }
 
   knopf.addEventListener("click", function () { if (offen) zu(); else auf(); });
@@ -207,5 +250,5 @@
 
   try { var s = JSON.parse(sessionStorage.getItem(MERK) || "null"); if (s && s.g) { G = s.g.filter(function (x) { return x && (x.r === "f" || x.r === "a") && typeof x.t === "string"; }); male(); } } catch (e) { s = null; }
   pruefe(); window.NBKI = { auf: auf, zu: zu, pruefe: pruefe, ort: function () { if (offen) neuMalen(); }, offen: function () { return offen; }, frage: frage, tief: tief, reihe: reihe, stand: stand, PR: PR, ergebnis: function (s, k) { var p = PR[s + ":" + k]; return p && p.e || null; } };
-  if (location.hash === "#ki") { try { history.replaceState("", "", location.pathname + location.search); } catch (e) { } auf(); } else if (s && s.o && breit()) auf();
+  if (location.hash === "#ki") { try { history.replaceState("", "", location.pathname + location.search); } catch (e) { } if (K.braucht && !kann) spaeter = true; auf(); } else if (s && s.o && breit()) { if (K.braucht && !kann) spaeter = true; auf(); }
 })();

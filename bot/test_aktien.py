@@ -220,6 +220,14 @@ def test_pruefpunkte():
     x.update(fremd=True, zahlen={}, naechste=None); P = T.pruefe(x, JETZT, V, 1.2); assert len(P) >= 9 and not any("Branche" in p[2] or "Umsatz" in p[2] for p in P)
 
 
+def test_nachschlagen():
+    import ki_aktien as K
+    W = K.woerter({"br": [["Chips", 0, 0, 0.3], ["Banken", 0, 0, 0.2], ["Autos", 0, 0, 0.1], ["Medien", 0, 0, 0.05], ["Pharma", 0, 0, 0.0], ["Wasser", 0, 0, -0.1], ["Immobilien", 0, 0, -0.2]], "markt": 0.05})
+    assert len(W) == len(K.WOERTER) + 1 and len({w[0] for w in W}) == len(W) and K.woerter({"br": [], "markt": 0}) == K.WOERTER
+    for f, a, o in W: assert f and a.endswith((".", "!", "“")) and o in K.MODULE and "  " not in a and len(a) < 480 and "Gedanken" not in a, f
+    a = W[-1][1]; assert "Chips (+30 %)" in a and "Immobilien (−20 %)" in a and "+5 %" in a, a
+
+
 def test_wikipedia():
     seiten = lambda *l: Netz({"wikipedia": {"query": {"pages": {str(i): {"index": i, "title": a, "extract": b, "fullurl": "https://de.wikipedia.org/wiki/X%d" % i} for i, (a, b) in enumerate(l)}}}})
     r = Q.hole_wiki(seiten(("Lam Dong", "Lam Dong ist eine Provinz und hat ein Unternehmen dort in der Nähe."), ("Lam Research", "Lam Research ist ein US-amerikanisches Unternehmen, das Maschinen für die Chipherstellung baut.")), "Lam Research"); assert r and r[0].startswith("Lam Research ist") and r[1].endswith("X1")

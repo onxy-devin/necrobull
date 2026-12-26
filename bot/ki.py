@@ -350,13 +350,34 @@ def lage(D, tz):
     return "\n".join(t)
 
 
+# Woerter zum Nachschlagen fuer die Seite, wenn die KI gerade nicht antworten kann
+WOERTER = [["Was heißt Long und Short?", "Long heißt: Der Bot setzt darauf, dass BTC steigt. Short heißt: Er setzt darauf, dass BTC fällt. Läuft der Kurs in die andere Richtung, macht er Verlust.", "trades"],
+           ["Was ist ein Stop?", "Der Stop ist eine Notbremse: Erreicht der Kurs diese Marke, endet der Trade automatisch. So bleibt der Verlust klein.", "risiko"],
+           ["Was ist Funding?", "Funding ist eine Zahlung alle 8 Stunden am Terminmarkt. Liegt der Kurs dort über dem normalen BTC-Kurs, zahlen die Longs an die Shorts, sonst umgekehrt. So bleiben beide Kurse nah beieinander.", "welt"],
+           ["Was ist ein Hebel?", "Mit einem Hebel bewegt ein Bot mehr Geld, als er hat. Bei 2-fachem Hebel zählt jede Bewegung doppelt, beim Gewinn und beim Verlust. Darum ist er hier auf höchstens 2 begrenzt.", "risiko"],
+           ["Was ist ein Grid?", "Ein Grid kauft und verkauft in festen Stufen, wie auf einer Leiter. Fällt der Kurs eine Stufe, kauft es, steigt er eine Stufe, verkauft es mit kleinem Gewinn. Das klappt gut, wenn der Kurs hin und her läuft.", "bots"],
+           ["Was bedeutet Angst und Gier?", "Der Wert zeigt die Stimmung von 0 (große Angst) bis 100 (große Gier). Bei großer Angst sind viele schon ausgestiegen, das war oft nahe an Tiefpunkten. Bei großer Gier wird es eher gefährlich. Verlassen kann man sich darauf nicht.", "welt"],
+           ["Warum bewegt die Fed den Bitcoin?", "Die Fed ist die US-Notenbank und legt die Zinsen fest. Hohe Zinsen machen sichere Anlagen attraktiver, dann fließt weniger Geld in Bitcoin. Sinken die Zinsen, hilft das meistens.", "termine"],
+           ["Ist das echtes Geld? Ist das Spielgeld? Verliert ihr echtes Geld?", "Nein, alles ist Spielgeld. Jeder Bot hat mit 1.000 $ Spielgeld angefangen. Die Kurse sind echt, die Trades werden aber nur gerechnet, es geht nichts an die Börse.", "bots"],
+           ["Kann ich der Seite vertrauen? Stimmen die Zahlen?", "Der Kurs kommt live von der Börse OKX, und Gebühren sind in den Ergebnissen schon abgezogen. Trotzdem ist es nur ein Test mit Spielgeld, und kein Bot kennt die Zukunft. Nimm die Seite als zweite Meinung und entscheide selbst.", "bots"],
+           ["Was machen die Agenten im Haus? Was sind die Stockwerke?", "Jedes Stockwerk hat eine Aufgabe: Im 1. Stock stehen die Trades, im 2. die Bots, im 3. das Risiko, im 4. der Chart, im 5. die Nachrichten, im 6. die Termine und im 7. die Weltlage. Im Keller liegen die alten Regeln. Tipp auf ein Stockwerk, dann öffnet es sich.", "bots"],
+           ["Hallo! Guten Morgen! Guten Tag! Guten Abend!", "Hallo! Frag mich etwas zu Bitcoin oder zu den Bots, zum Beispiel: „Was ist gerade wichtig?“", "news"],
+           ["Danke! Dankeschön! Vielen Dank!", "Gern! Wenn du noch etwas zu Bitcoin oder den Bots wissen willst, frag einfach.", "news"],
+           ["Wer bist du? Was kannst du? Bist du ein Mensch? Bist du eine KI?", "Ich bin die KI dieser Seite, ein Sprachmodell und kein Mensch. Ich kenne die Zahlen der Bots und die Lage bei Bitcoin und erkläre sie dir. Handeln kann ich nicht, und irren kann ich mich auch.", "bots"],
+           ["Was sagt die 200-Tage-Linie?", "Die 200-Tage-Linie ist der Durchschnittskurs der letzten 200 Tage. Liegt BTC darüber, zeigt der große Trend nach oben, liegt er darunter, nach unten.", "chart"]]
 ORTE = {"trades": "im 1. Stock, Papertrades", "bots": "im 2. Stock, Bots und Konten", "risiko": "im 3. Stock, Risiko", "chart": "im 4. Stock, Chart und Marken", "news": "im 5. Stock, Nachrichten",
         "termine": "im 6. Stock, Termine", "welt": "im 7. Stock, Weltlage", "archiv": "im Keller, Archiv", "info": "auf der Seite „Über die Seite“"}
 
 
+def woerter(D):
+    """Nachschlagewoerter, bei der 200-Tage-Linie mit dem Stand von jetzt."""
+    if not (D.get("px") and D.get("s200")): return WOERTER
+    u = D["px"] < D["s200"]; return [[f, t + (" Gerade steht BTC bei %s, die Linie liegt bei %s. BTC ist also %s." % (usd(D["px"]), usd(D["s200"]), "darunter" if u else "darüber") if "200-Tage-Linie?" in f else ""), e] for f, t, e in WOERTER]
+
+
 def daten(D, tz):
     """Inhalt der Datei ki.json: Anweisung, Wissen und Modelle."""
-    return {"v": 1, "ts": D["ts"], "px": D["px"], "stand": D["stand"], "modelle": [IM_GESPRAECH] + MODELLE, "orte": ORTE, "bots": {b["id"]: b["n"] for b in D["bots"]}, "anweisung": ANWEISUNG, "lage": lage(D, tz)}
+    return {"v": 1, "ts": D["ts"], "px": D["px"], "stand": D["stand"], "modelle": [IM_GESPRAECH] + MODELLE, "orte": ORTE, "bots": {b["id"]: b["n"] for b in D["bots"]}, "anweisung": ANWEISUNG, "lage": lage(D, tz), "woerter": woerter(D)}
 
 
 def adresse():

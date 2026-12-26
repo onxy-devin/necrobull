@@ -140,9 +140,10 @@ def reihe(n, ohne): return [{"id": GEMMA, "opt": _DENKT(n)}, {"id": GEMMA, "opt"
 
 # Der Dienst waehlt die Klasse nach der eingestellten Haltedauer und merkt sich das Ergebnis je Aktie und Klasse.
 KLASSEN = {"kurz": "1 bis 3 Wochen", "mittel": "1 bis 3 Monate", "lang": "4 bis 12 Monate"}
-# Die Neuronen sind das Tageskontingent bei Cloudflare (kostenlos 10.000). Eine gruendliche Pruefung braucht etwa 400 bis 600, eine Frage im Gespraech etwa 120 bis 180.
+# Die Neuronen sind das Tageskontingent bei Cloudflare (kostenlos 10.000). Eine gruendliche Pruefung braucht etwa 400 bis 600, eine Frage im Gespraech etwa 80.
+# "frei" = so viele Pruefungen auf Knopfdruck am Tag, damit fuer das Gespraech etwa die Haelfte bleibt. "tag" = so viele insgesamt mit der Nachtschicht, die nimmt nur, was abends uebrig ist.
 # "v" hochzaehlen, wenn sich Anweisungen oder Daten deutlich aendern: Dann zeigt die Seite aeltere Pruefungen nicht mehr und die KI prueft neu.
-TIEF = {"v": 2, "klassen": KLASSEN, "schritte": [[{**r, "modelle": reihe(3800 if r["id"] == "leitung" else 2800, 900 if r["id"] == "leitung" else 600)[1 if r["id"] == "meldungen" else 0:]} for r in g] for g in ROLLEN], "gilt": 40 * 3600, "tag": 18, "frei": 14,
+TIEF = {"v": 2, "klassen": KLASSEN, "schritte": [[{**r, "modelle": reihe(3800 if r["id"] == "leitung" else 2800, 900 if r["id"] == "leitung" else 600)[1 if r["id"] == "meldungen" else 0:]} for r in g] for g in ROLLEN], "gilt": 40 * 3600, "tag": 18, "frei": 10,
         "nochmal": "In deinem Ergebnis stehen Zahlen, die nicht in den DATEN vorkommen: {ZAHLEN}. Schreib das ganze Ergebnis im gleichen Format noch einmal, ohne diese Zahlen und nur mit Angaben, die wörtlich in den DATEN stehen."}
 
 
@@ -349,6 +350,40 @@ def fertig(D, X, L):
     return F
 
 
+# Woerter zum Nachschlagen. Die Seite nimmt sie, wenn die KI gerade nicht antworten kann. In den Fragen an die KI stehen sie nicht, die kennt sie selbst.
+WOERTER = [
+    ["Was ist das KGV? Kurs-Gewinn-Verhältnis", "Das KGV zeigt, wie viel du für 1 € Jahresgewinn einer Firma zahlst. Macht eine Firma 1 € Gewinn je Aktie und die Aktie kostet 15 €, ist das KGV 15. Ein niedriges KGV heißt günstig, kann aber auch heißen, dass die Firma Probleme hat. Vergleich es am besten mit der eigenen Branche.", "analyse"],
+    ["Was ist ein ETF? Fonds", "Ein ETF ist ein Korb aus vielen Aktien, den du wie eine einzelne Aktie kaufen kannst. Ein ETF auf den MSCI World enthält zum Beispiel über 1.000 große Firmen. Fällt eine davon, merkst du das kaum. Dafür steigt er auch nicht so stark wie eine einzelne gute Aktie.", "suche"],
+    ["Was ist eine Aktie?", "Mit einer Aktie gehört dir ein kleines Stück einer Firma. Läuft es gut, wird das Stück meistens mehr wert, und manche Firmen zahlen dir jedes Jahr einen Teil vom Gewinn. Läuft es schlecht, fällt der Kurs, im schlimmsten Fall bis auf null.", "suche"],
+    ["Was ist eine Dividende?", "Eine Dividende ist ein Teil vom Gewinn, den eine Firma an ihre Aktionäre auszahlt. 3 % Dividende heißt: Bei 100 € bekommst du etwa 3 € im Jahr. Am Tag der Auszahlung fällt der Kurs meistens um den gleichen Betrag, geschenkt ist sie also nicht.", "analyse"],
+    ["Was ist der Schnitt der letzten 200 Tage? 200-Tage-Linie, 200-Tage-Schnitt", "Das ist der Durchschnitt aller Schlusskurse der letzten 200 Börsentage. Liegt der Kurs darüber, zeigt der große Trend nach oben, liegt er darunter, nach unten. Die Seite schlägt nur Aktien vor, die darüber liegen.", "markt"],
+    ["Was ist der Trend?", "Der Trend zeigt, wohin ein Kurs über längere Zeit läuft. Die Seite schaut dafür auf die letzten 6 und 12 Monate und auf den Schnitt der letzten 200 Tage. Ein starker Trend läuft oft noch eine Weile weiter, er kann aber jederzeit brechen.", "markt"],
+    ["Was ist der Börsenwert? Marktkapitalisierung", "Der Börsenwert ist der Preis für die ganze Firma: Kurs mal Zahl aller Aktien. Ab 10 Mrd. € gilt eine Firma auf der Seite als groß, unter 2 Mrd. € als klein. Kleine Firmen schwanken meistens stärker.", "analyse"],
+    ["Was ist eine ISIN?", "Die ISIN ist die Nummer einer Aktie, wie ein Ausweis. Sie hat 12 Zeichen und ist bei jeder Bank gleich. Bei Trade Republic kannst du sie in die Suche eingeben, dann findest du sicher die richtige Aktie.", "suche"],
+    ["Was sind Quartalszahlen?", "Alle drei Monate zeigen Firmen, wie viel Umsatz und Gewinn sie gemacht haben. Ist es besser als erwartet, springt der Kurs oft hoch, sonst fällt er. Darum warnt die Seite, wenn so ein Tag bald kommt.", "termine"],
+    ["Was ist ein Stop? Stop-Loss", "Ein Stop verkauft deine Aktie automatisch, wenn der Kurs unter eine Marke fällt, die du vorher festlegst. So bleibt ein Verlust begrenzt. Bei einem plötzlichen Kurssprung kann der Verkauf aber auch zu einem schlechteren Preis passieren.", "risiko"],
+    ["Was ist mit Gebühren und Steuern?", "Jeder Kauf und jeder Verkauf kostet eine Gebühr, und auf Gewinne zahlst du Steuern. Beides ist in den Zahlen der Seite nicht abgezogen. Je kürzer du hältst, desto mehr fällt es ins Gewicht.", "bilanz"],
+    ["Was heißt Schwankung? Volatilität", "Die Schwankung zeigt, wie stark sich ein Kurs an einem normalen Tag bewegt. 2 % heißt: Aus 100 € werden an einem normalen Tag 98 € oder 102 €. Mehr Schwankung heißt mehr Chance, aber auch mehr Risiko.", "risiko"],
+    ["Was bedeutet es, wenn Analysten auf Kaufen stufen?", "Analysten arbeiten meistens bei Banken und sagen, was sie von einer Aktie halten. „Kaufen“ heißt, dass sie steigende Kurse erwarten. Sie liegen oft daneben und raten viel öfter zum Kauf als zum Verkauf. Nimm es also als eine Meinung von vielen.", "news"],
+    ["Warum fällt eine Aktie trotz guter Meldung?", "Oft haben die Anleger die gute Nachricht schon erwartet, dann steckt sie schon im Kurs. Manchmal ist auch der Ausblick schlechter, oder der ganze Markt fällt gerade. Und nach einem großen Anstieg nehmen viele einfach ihren Gewinn mit.", "news"],
+    ["Gibt es eine sichere Aktie? Kannst du mir eine sichere Aktie nennen? Welche Aktie ist am sichersten?", "Eine sichere Aktie gibt es nicht, jede kann fallen. Ruhiger sind oft große Firmen, deren Kurs wenig schwankt. Stell das Risiko auf „klein“ und drück auf „Aktien suchen“, dann zeigt die Seite nur Aktien, die sich an einem normalen Tag wenig bewegen.", "suche"],
+    ["Warum springen Aktien bei Quartalszahlen?", "Alle drei Monate zeigt eine Firma, wie es wirklich läuft. Vorher kennen die Anleger nur Schätzungen. Ist das Ergebnis viel besser oder schlechter als gedacht, wollen viele gleichzeitig kaufen oder verkaufen, und der Kurs springt.", "termine"],
+    ["Warum bewegt die Fed die Aktien?", "Die Fed ist die US-Notenbank und legt die Zinsen fest. Hohe Zinsen machen Kredite für Firmen teurer und sichere Anlagen attraktiver, das drückt oft auf Aktien. Sinken die Zinsen, hilft das meistens.", "termine"],
+    ["Wann ist die Börse offen?", "Bei Trade Republic kannst du an Werktagen von 7:30 bis 23:00 Uhr handeln. Die besten Preise gibt es meistens, wenn auch die Heimatbörse offen ist: in Deutschland von 9:00 bis 17:30 Uhr, in den USA meistens von 15:30 bis 22:00 Uhr deutscher Zeit.", "termine"],
+    ["Hallo! Guten Morgen! Guten Tag! Guten Abend!", "Hallo! Frag mich etwas zu einer Aktie, zum Beispiel: „Wie ist deine Meinung zu Oracle?“", "suche"],
+    ["Danke! Dankeschön! Vielen Dank!", "Gern! Wenn du noch etwas zu einer Aktie wissen willst, frag einfach.", "suche"],
+    ["Wer bist du? Was kannst du? Bist du ein Mensch? Bist du eine KI?", "Ich bin die KI dieser Seite, ein Sprachmodell und kein Mensch. Ich kenne die Zahlen zu über 9.000 Aktien und erkläre sie dir. Kaufen oder verkaufen kann ich für dich nichts, und irren kann ich mich auch.", "suche"]]
+
+
+def woerter(D):
+    """Nachschlagewoerter und das, was sich taeglich aendert, aber nicht in die Fragen an die KI muss."""
+    br = D["br"]; W = list(WOERTER)
+    if len(br) > 6:
+        m = lambda l: ", ".join("%s (%s)" % (b[0], pz(100 * b[3])) for b in l[:-1]) + " und %s (%s)" % (l[-1][0], pz(100 * l[-1][3]))
+        W.append(["Welche Branchen laufen gerade am besten? Welche Branche ist gerade stark? Welche Branchen laufen gerade schlecht?", "Am besten liefen in den letzten 6 Monaten %s. Am schwächsten waren %s. Zum Vergleich: Alle gut handelbaren Aktien liegen im Schnitt bei %s. Vorsicht: Eine starke Branche allein war im Test kein Vorteil, wichtiger ist der Trend der einzelnen Aktie." % (m(br[:4]), m(br[-3:]), pz(100 * D["markt"])), "markt"])
+    return W
+
+
 def lage(D, X, L, jetzt):
     """Alles Allgemeine: Seite, Regel, Test, Rangliste, Branchen, Termine."""
     t = []; a = t.append; P = D["pruefung"]; frei = [x for x in X.values() if x["m"] & A.GENUG and x["m"] & A.BEI_TR and not x["m"] & A.NEBEN]; g = lambda c: sum(1 for x in frei if x["gr"] == c)
@@ -386,5 +421,5 @@ def schreibe(D, X, L, ordner, jetzt):
     js = lambda o: json.dumps(o, ensure_ascii=False, separators=(",", ":"))
     for s, x in X.items(): x["eins"]["wissen"] = wissen_aktie(x, D, platz.get(s), bool(x["m"] & (A.GENUG | A.FREMD) or x["news"] or x["gr"] != "w")); (ordner / "aktien" / (s + ".json")).write_text(js(x["eins"]), encoding="utf-8")
     kurz = [{**m, "opt": {**m["opt"], **({"max_completion_tokens": 420} if "max_completion_tokens" in m["opt"] else {"max_tokens": 420})}} for m in MODELLE]
-    (ordner / "ki_aktien.json").write_text(js({"v": 2, "ts": D["ts"], "modelle": [IM_GESPRAECH] + MODELLE, "orte": MODULE, "anweisung": ANWEISUNG, "lage": lage(D, X, L, jetzt), "auftraege": {"fazit": {"anweisung": FAZIT, "frage": "Fass das Wichtigste zu dieser Aktie in vier Sätzen zusammen.", "modelle": kurz}}, "tief": {**TIEF, "gilt": int(max(0, min(TIEF["gilt"], jetzt - D.get("kiab", 0) + 900)))}}), encoding="utf-8")
+    (ordner / "ki_aktien.json").write_text(js({"v": 2, "ts": D["ts"], "modelle": [IM_GESPRAECH] + MODELLE, "orte": MODULE, "anweisung": ANWEISUNG, "lage": lage(D, X, L, jetzt), "woerter": woerter(D), "auftraege": {"fazit": {"anweisung": FAZIT, "frage": "Fass das Wichtigste zu dieser Aktie in vier Sätzen zusammen.", "modelle": kurz}}, "tief": {**TIEF, "gilt": int(max(0, min(TIEF["gilt"], jetzt - D.get("kiab", 0) + 900)))}}), encoding="utf-8")
     (ordner / "ki_plan.json").write_text(js({"ts": D["ts"], "kt": D["kt"], "l": plan(L)}), encoding="utf-8")

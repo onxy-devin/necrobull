@@ -108,6 +108,13 @@ def test_leere_daten():
     t = ki.lage(D, TZ); assert "Gerade ist kein Trade offen." in t and "None" not in t and "Gerade keine Meldungen." in t
 
 
+def test_nachschlagen():
+    D = daten(); W = ki.woerter(D); assert len(W) >= 12 and len({w[0] for w in W}) == len(W)
+    for f, a, o in W: assert f and a.endswith((".", "!", "“")) and o in ki.ORTE and "  " not in a and len(a) < 420, f
+    a = next(w[1] for w in W if "200-Tage-Linie?" in w[0]); assert "Gerade steht BTC bei" in a and ki.usd(D["s200"]) in a
+    assert ki.woerter({"px": None, "s200": None}) == ki.WOERTER
+
+
 def test_datei_und_adresse():
     with tempfile.TemporaryDirectory() as o:
         ki.schreibe(daten(), Path(o), TZ); k = json.loads((Path(o) / "Strategie-KI.json").read_text(encoding="utf-8"))
