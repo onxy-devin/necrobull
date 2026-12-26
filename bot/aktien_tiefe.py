@@ -110,6 +110,7 @@ def zahlen(z, fx, sec=None, dv=None, kap=None):
                 if rate: o[n] = [float("%.4g" % (p[1] * rate)), None if p[2] is None else float("%.4g" % (p[2] * rate))]
                 if p[2]: o[n + "w"] = round(100 * (p[1] / p[2] - 1), 1) if p[2] > 0 else None
         if u and g and u[0] == g[0] and u[1] > 0 and g[1] <= u[1]: o["marge"] = round(100 * g[1] / u[1], 1)
+        if g and rate and "g" not in o and 0 < _tage(o["bis"]) - _tage(g[0]) < 200: o["ga"], o["gab"], o["gaa"] = [float("%.4g" % (g[1] * rate)), None if g[2] is None else float("%.4g" % (g[2] * rate))], g[0], g[3]          # neuester Umsatz ist da, der Gewinn dazu noch nicht: den aus dem Quartal davor mit seinem Datum merken
         q = z.get("u") or []
         if len(q) >= 6:                                                   # Wachstum im Quartal davor, um zu sehen, ob es schneller oder langsamer wird
             a, b, v = _vorjahr(q[:-1]); o["uw0"] = round(100 * (b / v - 1), 1) if v and v > 0 else None
@@ -228,7 +229,7 @@ def pruefe(x, jetzt, V, usd):
         else: p("Risiko", 0, "Wird genug gehandelt: etwa %s am Tag." % geld(u))
     # ---- Firmenzahlen
     if not fremd:
-        wz = wannz(z) if z.get("bis") else ""; u, ge = z.get("u"), z.get("g"); fin = b and b[2] in FINANZ
+        wz = wg = wannz(z) if z.get("bis") else ""; u, ge = z.get("u"), z.get("g"); fin = b and b[2] in FINANZ
         if z.get("uw") is None: p("Zahlen", None, "Umsatz")
         elif z["uw"] >= 8: p("Zahlen", 1, "Die Firma wächst: %s Umsatz %s, %s zum Vorjahr." % (geld(u[0]) if u else "mehr", wz, pz(min(z["uw"], 999))))
         elif z["uw"] <= -3: p("Zahlen", -1, "Der Umsatz schrumpft: %s %s, %s zum Vorjahr." % (geld(u[0]) if u else "weniger", wz, pz(z["uw"])))
@@ -236,12 +237,13 @@ def pruefe(x, jetzt, V, usd):
         if z.get("uw") is not None and z.get("uw0") is not None:
             d = z["uw"] - z["uw0"]; p("Zahlen", 1 if d >= 5 and z["uw"] > 5 else -1 if d <= -8 else 0, "Das Wachstum wird schneller: %s nach %s im Quartal davor." % (pz(z["uw"]), pz(z["uw0"])) if d >= 5 and z["uw"] > 5 else "Das Wachstum lässt nach: %s nach %s im Quartal davor." % (pz(z["uw"]), pz(z["uw0"])) if d <= -8 else "Das Wachstum ist etwa so wie im Quartal davor.")
         else: p("Zahlen", None, "Wachstum wird schneller oder langsamer")
+        if not ge and z.get("ga"): ge, wg = z["ga"], wannz({"bis": z["gab"], "art": z["gaa"]})
         if not ge: p("Zahlen", None, "Gewinn")
-        elif ge[0] < 0: p("Zahlen", -1, "Die Firma macht Verlust: %s %s%s." % (geld(-ge[0]), wz, "" if ge[1] is None else ", ein Jahr davor waren es %s Gewinn" % geld(ge[1]) if ge[1] > 0 else ", ein Jahr davor %s" % geld(-ge[1])))
-        elif ge[1] is not None and ge[1] < 0: p("Zahlen", 1, "Aus Verlust ist Gewinn geworden: %s %s." % (geld(ge[0]), wz))
-        elif ge[1] and ge[0] / ge[1] >= 1.12: p("Zahlen", 1, "Der Gewinn steigt: %s %s, %s zum Vorjahr." % (geld(ge[0]), wz, pz(min(100 * (ge[0] / ge[1] - 1), 999))))
-        elif ge[1] and ge[0] / ge[1] <= 0.85: p("Zahlen", -1, "Der Gewinn sinkt: %s %s, %s zum Vorjahr." % (geld(ge[0]), wz, pz(100 * (ge[0] / ge[1] - 1))))
-        else: p("Zahlen", 0, "Der Gewinn: %s %s." % (geld(ge[0]), wz))
+        elif ge[0] < 0: p("Zahlen", -1, "Die Firma macht Verlust: %s %s%s." % (geld(-ge[0]), wg, "" if ge[1] is None else ", ein Jahr davor waren es %s Gewinn" % geld(ge[1]) if ge[1] > 0 else ", ein Jahr davor %s" % geld(-ge[1])))
+        elif ge[1] is not None and ge[1] < 0: p("Zahlen", 1, "Aus Verlust ist Gewinn geworden: %s %s." % (geld(ge[0]), wg))
+        elif ge[1] and ge[0] / ge[1] >= 1.12: p("Zahlen", 1, "Der Gewinn steigt: %s %s, %s zum Vorjahr." % (geld(ge[0]), wg, pz(min(100 * (ge[0] / ge[1] - 1), 999))))
+        elif ge[1] and ge[0] / ge[1] <= 0.85: p("Zahlen", -1, "Der Gewinn sinkt: %s %s, %s zum Vorjahr." % (geld(ge[0]), wg, pz(100 * (ge[0] / ge[1] - 1))))
+        else: p("Zahlen", 0, "Der Gewinn: %s %s." % (geld(ge[0]), wg))
         m, mb = z.get("marge"), vb.get("marge")
         if m is None or fin: p("Zahlen", None, "Gewinn je Euro Umsatz")
         elif mb is not None and m >= max(5, 1.4 * mb) and m >= mb + 4: p("Zahlen", 1, "Von 100 € Umsatz bleiben %s € Gewinn, in der Branche sind %s € normal." % (eu(m), eu(mb) if mb >= 0 else "minus " + eu(mb)))
@@ -289,7 +291,9 @@ def pruefe(x, jetzt, V, usd):
         schon = set()
         for m in (x.get("sec") or {}).get("m", []):
             if m[2] and m[1] not in schon and jetzt - m[0] < 45 * TAG: schon.add(m[1]); p("Meldungen", 1 if m[2] > 0 else -1, "Meldung an die Börsenaufsicht vom %s: %s." % (tagtext(m[0]), m[1]))
-        n = len(x["news"]); p("Meldungen", 0, "Keine Meldungen in den letzten 3 Wochen." if not n else "%s in den letzten 3 Wochen." % mal(n, "Meldung", "Meldungen"))
+        n = len(x["news"])
+        if not n and not x.get("gefragt"): p("Meldungen", None, "aktuelle Meldungen")
+        else: p("Meldungen", 0, "Keine Meldungen in den letzten 3 Wochen." if not n else "%s in den letzten 3 Wochen." % mal(n, "Meldung", "Meldungen"))
     if x["cur"] != "EUR": p("Risiko", -1, "Der Kurs läuft in %s. Wird der Euro stärker, verlierst du beim Umrechnen." % WAEHRD.get(x["cur"], "einer anderen Währung"))
     return P
 
@@ -311,6 +315,42 @@ def noten(x, V):
     o.append(["Preis", hu(max(0.02, min(0.98, p))) if p is not None else None, "günstig oder teuer gegen die Branche"])
     m = [q[1] for q in x["pruef"] if q[0] == "Meldungen" and q[1] is not None and not q[2].startswith("Quartalszahlen kommen")]
     o.append(["Stimmung", hu(0.5 + 0.18 * sum(m)) if any(m) or len(m) >= 3 else None, "Analysten, Meldungen, letzte Quartalszahlen"]); return o
+
+
+# ================================================================ Was wiegt am schwersten?
+# Anfang des Textes, Thema, Gewicht. Danach sind die Gruende auf der Seite und fuer die KI sortiert. Aus jedem Thema kommt zuerst nur ein Grund nach vorn.
+_DAFUER = [("Starker Aufwärtstrend", "trend", 9), ("Der Trend lebt noch", "trend", 7), ("Es geht gleichmäßig", "trend", 5), ("Kleine Verschnaufpause", "trend", 3), ("Stärker als die eigene", "trend", 5), ("Die ganze Branche", "branche", 1), ("Aus Verlust", "gewinn", 9), ("Der Gewinn steigt", "gewinn", 8),
+           ("Von 100 €", "gewinn", 5), ("Die Firma wächst", "umsatz", 8), ("Das Wachstum", "umsatz", 6), ("Günstiger als", "preis", 7), ("Die letzten Quartalszahlen", "zahlentag", 6), ("Analysten", "analysten", 5), ("Mehr Geld auf dem Konto", "geld", 5), ("Nach allen Ausgaben", "geld", 6), ("Die Firma kauft eigene", "geld", 4),
+           ("Ruhiger Kurs", "ruhe", 5), ("In 12 Monaten ging es nie", "ruhe", 4), ("Meldung an die", "meldung", 5)]
+_DAGEGEN = [("Der Kurs bewegt sich fast nicht", "trend", 10), ("Der Kurs liegt %", "trend", 9), ("Kein Aufwärtstrend", "trend", 8), ("Die Aktie ist noch kein", "trend", 8), ("In den letzten 6 Monaten", "trend", 6), ("Schwächer als die eigene", "trend", 6), ("Schon weit gelaufen", "trend", 6), ("Gerade erst stark", "trend", 6), ("Der letzte Monat", "trend", 5), ("Der Kurs ist unter seinen", "trend", 4),
+            ("Die meisten Wochen", "trend", 3), ("Die ganze Branche", "branche", 3), ("Die Firma macht Verlust", "gewinn", 8), ("Der Gewinn sinkt", "gewinn", 7), ("Von 100 €", "gewinn", 4), ("Der Umsatz schrumpft", "umsatz", 7), ("Das Wachstum", "umsatz", 5), ("Die Schulden sind größer", "geld", 8), ("Die Firma gibt mehr Geld", "geld", 7), ("Hohe Schulden", "geld", 6), ("Es gibt %", "geld", 4),
+            ("Teurer als", "preis", 6), ("Sehr sprunghaft", "ruhe", 6), ("Zuletzt viel unruhiger", "ruhe", 5), ("Größter Rückschlag", "ruhe", 4), ("An einem einzigen Tag", "ruhe", 3), ("Sehr kleine Firma", "groesse", 6), ("Kleine Firma", "groesse", 4), ("Wird kaum gehandelt", "groesse", 7), ("Der Börsenwert", "groesse", 2),
+            ("Die letzten Quartalszahlen", "zahlentag", 5), ("Quartalszahlen kommen", "termin", 3), ("Analysten", "analysten", 5), ("Meldung an die", "meldung", 8), ("Der Kurs läuft", "waehrung", 1)]
+
+
+def wiegt(q):
+    """(Thema, Gewicht) zu einem Punkt [Text, im Test geprueft, ab Tag], der gut oder schlecht ist."""
+    def in_(l):
+        for a, thema, w in l:
+            if q[0].startswith(a.split("%")[0]) and ("%" not in a or q[0][len(a) - 1:len(a)].isdigit()): return thema, w
+    t = q[0]
+    if t.startswith("Der Kurs liegt") and "Höchststand" in t: return "ruhe", 4
+    return in_(_DAGEGEN if q[3] < 0 else _DAFUER) or ("sonst", 2)
+
+
+def sortiert(P, gut):
+    """Die Punkte dafuer (gut = 1) oder dagegen (-1), das Wichtigste zuerst. Ein naher Zahlentermin zaehlt mehr."""
+    l = [q[2:] for q in P if q[1] == gut]; w = lambda q: 7 if q[0].startswith("Quartalszahlen kommen") and q[2] <= 14 else wiegt(q + [gut])[1]
+    return sorted(l, key=lambda q: -w(q))
+
+
+def die_besten(l, gut, n=2):
+    """Die n staerksten Gruende aus verschiedenen Themen."""
+    aus, da = [], set()
+    for q in l:
+        th = wiegt(list(q) + [gut])[0]
+        if th not in da and th not in ("branche", "waehrung", "termin"): da.add(th); aus.append(q)
+    return aus[:n]
 
 
 def zaehle(P): return {"n": len(P), "gut": sum(1 for q in P if q[1] == 1), "neutral": sum(1 for q in P if q[1] == 0), "schlecht": sum(1 for q in P if q[1] == -1), "ohne": sum(1 for q in P if q[1] is None)}

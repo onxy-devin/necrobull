@@ -271,8 +271,9 @@ def sammle(S, firmen, jetzt, netz, wichtig, branchen, sektoren):
         if r and not r.get("weg"): E[s] = r; n2 += 1
         elif r: E[s] = {"ts": int(jetzt), "z": [], "m": []}
     if n2: ok("Pflichtmeldungen", "US-Börsenaufsicht SEC")
-    # Ueberschriften bei Yahoo Finance zu den vorderen Aktien, alle 8 Stunden
-    Y = S.setdefault("ym", {}); L = [s for s in list(S.get("vorn", []))[:220] if s in bekannt and jetzt - Y.get(s, {}).get("ts", 0) > 8 * 3600]; n4 = 0
+    # Ueberschriften bei Yahoo Finance zu den vorderen Aktien, alle 8 Stunden, und zu den 300 am meisten gehandelten, zweimal am Tag
+    Y = S.setdefault("ym", {}); vo = list(S.get("vorn", []))[:220]; viel = sorted((s for s in K if s in bekannt and not bekannt[s].fremd and not bekannt[s].neben), key=lambda s: -(K[s].get("u") or 0))[:300]; n4 = 0
+    L = [s for i in range(300) for l, h in ((vo, 8), (viel, 12)) for s in l[i:i + 1] if s in bekannt and jetzt - Y.get(s, {}).get("ts", 0) > h * 3600]; L = list(dict.fromkeys(L))
     for s, r in viele(netz, "Yahoo Meldungen", L[:25], lambda s: {"z": Q.hole_meldungen(netz, s, bekannt[s].name)}, 3, 0.4):
         if r and "z" in r: Y[s] = {"ts": int(jetzt), "z": [x for x in r["z"] if jetzt - x[0] < 21 * TAG][:8]}; n4 += 1
     for s in [s for s in Y if jetzt - Y[s]["ts"] > 10 * TAG]: del Y[s]
@@ -326,10 +327,11 @@ def ergaenze(X, S, genug, jetzt):
         x["news"] = sorted(n + [q for q in (S.get("ym", {}).get(s) or {}).get("z", []) if q[1] not in da and Q.passt(q[1], f.name, s)], key=lambda q: -q[0])[:14]
         x["ana"], x["sec"] = S.get("ana", {}).get(x["isin"], []) if x["isin"] else [], {**sec, "m": Q.pflicht(sec.get("m"))}; x["naechste"] = min([q for q in k.get("zt") or [] if q > jetzt - 2 * TAG], default=None) or Q.naechste_zahlen(z, jetzt); x["reakt"] = Q.reaktionen(z, k["d"], k["c"])
         x["zahlen"] = {} if x["fremd"] else T.zahlen(S.get("fz", {}).get(s), fx, Q.firmenzahlen(fr, f.cik, jetzt, x["branche"] is not None and x["branche"][2] in T.FINANZ) if f.cik and fr else None, (k["dv"], heute, k["c"][-1]) if k.get("dv") is not None else None, x["kap"] * 1e9 / usd if x["kap"] and x["kap"] > 0 else None)
+        x["gefragt"] = bool(x["news"]) or jetzt - (S.get("ym", {}).get(s) or {}).get("ts", 0) < 5 * TAG          # haben wir ueberhaupt nach Meldungen gefragt?
         w = S.get("wiki", {}).get(s, [0])[1:]; x["wiki"] = [Q.ganze_saetze(w[0])] + w[1:] if w else []
     V = T.vergleich(X, genug)
     for s, x in X.items():
-        x["pruef"] = P = T.pruefe(x, jetzt, V, usd); x["pro"], x["con"] = [q[2:] for q in P if q[1] == 1], [q[2:] for q in P if q[1] == -1]; x["zahl"] = T.zaehle(P)
+        x["pruef"] = P = T.pruefe(x, jetzt, V, usd); x["pro"], x["con"] = T.sortiert(P, 1), T.sortiert(P, -1); x["zahl"] = T.zaehle(P)
         x["noten"] = None if x["fremd"] else T.noten(x, V); v = x["z"]["v250"] or x["z"]["va"]
         x["erf"] = (T.erfahrung(E, x.get("pa"), x.get("pb"), x["z"]["v250"], x["gr"]) if not x["fremd"] else None) or T.schwankband(v)
     return V

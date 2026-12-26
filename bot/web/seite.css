@@ -247,6 +247,8 @@ a.rang:hover .t b{text-decoration:underline;text-underline-offset:4px}
 .kizu{display:flex;align-items:center;gap:11px;width:fit-content;margin-top:15px;font-weight:650;text-decoration:none}
 .kizu .stock{font-style:normal;flex:none}.kizu:hover{text-decoration:underline;text-underline-offset:4px}
 .kifehler{color:#ffd166}
+.kiantwort .kinach{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}.kiantwort .kinach li{padding:0;margin:0}.kiantwort .kinach li::before{content:none}
+.kinach button{border:1px solid #4a5488;border-radius:10px;background:none;padding:8px 12px;font-size:15px;font-weight:600;line-height:1.3;text-align:left;cursor:pointer}.kinach button:hover{border-color:var(--text)}
 .kiantwort .mehrzeigen{margin-top:12px;display:block}
 .kiwarte{display:flex;align-items:flex-end;gap:14px;color:var(--leise)}
 .laeufer{width:22px;height:33px;flex:none;animation:kilauf 3.2s linear infinite}
