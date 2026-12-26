@@ -6,6 +6,8 @@ firma.js, aktien.js, aktien.html, aktien.css gehoeren ebenfalls zu diesem Projek
 bot/aktien/firmen.json   Firmennamen, Branchen, ISIN aus der FinanceDatabase von Jeroen Bouma (MIT-Lizenz), https://github.com/JerBouma/FinanceDatabase
 bot/aktien/start.bin.gz  Tagesschlusskurse bis 16.12.2026 aus den oeffentlichen Nasdaq-Listen, gesammelt in https://github.com/rreichel3/US-Stock-Symbols
 reisen_kern.js, reisen_ki.js, reisen.js, reisen.html, reisen.css, terminal.js gehoeren ebenfalls zu diesem Projekt.
+karte.js, reisen_plan.js, handy.js und der Ordner app gehoeren ebenfalls zu diesem Projekt.
+bot/reisen/karte.json    Landflaechen (Auszug, vereinfacht) von Natural Earth, gemeinfrei, ueber das Paket world-atlas (ISC-Lizenz), https://www.naturalearthdata.com
 bot/reisen/kueste.json.gz  Kuestenlinien (Auszug, vereinfacht) aus @geo-maps/earth-coastlines-10m, Grundlage OpenStreetMap, Lizenz ODbL, https://github.com/simonepri/geo-maps
 
 Daten der Reise-Seite (stehen auch auf der Seite unter "Ueber die Seite"):
