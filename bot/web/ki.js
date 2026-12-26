@@ -51,7 +51,7 @@
     return h + (ul ? "</ul>" : "");
   }
   function stock(e, wort) { var q = NB.ET[e]; return q && NB.Z.e !== e ? '<a class="kizu" href="#' + e + '" style="' + q.css + '"><i class="stock">' + q.nr + "</i>" + (wort || (K.wo ? K.wo(q) : q.nr === "K" ? "Im Keller" : "Im " + q.nr + ". Stock") + " ansehen") + "</a>" : ""; }
-  function ansehen(l) { return l.slice(0, 3).map(ansehenEine).join(""); }
+  function ansehen(l) { var v = K.vergleich && K.vergleich(l), q = NB.ET.analyse; return (v ? '<a class="kizu" href="' + v + '" style="' + q.css + '"><i class="stock">' + q.nr + "</i>Nebeneinander vergleichen</a>" : "") + l.slice(0, 3).map(ansehenEine).join(""); }
   function ansehenEine(s) { var q = K.zu && K.zu(s), e = NB.ET.analyse; return q && e && NB.Z.b !== s ? '<a class="kizu" href="' + q.h + '" style="' + e.css + '"><i class="stock">' + e.nr + "</i>" + NB.esc(q.n) + " ansehen</a>" : ""; }
   function nachfragen(l) {                                                                  // kurze Knoepfe unter der letzten Antwort, schon Gefragtes faellt weg
     if (!K.nach || !l || !l.length) return ""; var da = G.map(function (x) { return x.r === "f" ? roh(x.t) : ""; }), n = K.nach(l).filter(function (x) { return da.indexOf(roh(x)) < 0; }).slice(0, 3); return n.length ? '<ul class="kinach">' + n.map(function (v) { return '<li><button type="button" data-frag="' + NB.esc(v) + '">' + NB.esc(v) + "</button></li>"; }).join("") + "</ul>" : "";
@@ -70,7 +70,7 @@
     var s = sauber(a.t || ""), f = G[i - 1] ? G[i - 1].t : "", l = G[i - 1] && G[i - 1].l || [], letzte = i === G.length - 1;
     if (a.x) return (s.t ? html(s.t) : "") + '<p class="kifehler">' + (FEHLER[a.x] || FEHLER.ki)() + "</p>" + (letzte && a.x !== "limit" ? '<button type="button" class="mehrzeigen" data-nochmal="1">Noch einmal fragen</button>' : "") + stock(rate(f) || K.erst || "trades", "Solange hier selbst nachsehen");
     if (!s.t) return '<p class="kiwarte">' + LAEUFER + "<span>" + wartetext(a) + "</span></p>";
-    var e = s.e === "keins" ? "" : s.e || rate(f + " " + s.t); return html(s.t, l) + (a.selbst ? '<p class="kinote">' + notiz(a.selbst, G.slice(0, i).some(function (x) { return x.selbst; })) + "</p>" : "") + (a.an ? "" : (K.karten ? K.karten(l, f) + (l.length ? "" : stock(e)) : l.length && (e === "analyse" || !e) ? ansehen(l) : stock(e)) + (letzte && a.selbst && a.selbst !== "limit" ? '<button type="button" class="mehrzeigen" data-nochmal="1">Noch einmal die KI fragen</button>' : "") + (letzte ? nachfragen(l) : ""));
+    var e = s.e === "keins" ? "" : s.e || rate(f + " " + s.t); return html(s.t, l) + (a.selbst ? '<p class="kinote">' + notiz(a.selbst, G.slice(0, i).some(function (x) { return x.selbst; })) + "</p>" : "") + (a.an ? "" : leseKnopf(i) + (K.karten ? K.karten(l, f) + (l.length ? "" : stock(e)) : l.length && (e === "analyse" || !e) ? ansehen(l) : stock(e)) + (letzte && a.selbst && a.selbst !== "limit" ? '<button type="button" class="mehrzeigen" data-nochmal="1">Noch einmal die KI fragen</button>' : "") + (letzte ? nachfragen(l) : ""));
   }
   function male() {
     neu.hidden = !G.length; fenster.classList.toggle("leer", !G.length);
@@ -214,12 +214,46 @@
     if (/bots?\b|konto|konten|verdien|ergebnis|minus|plus/i.test(f) && (a = T("Alle Bots"))) return { t: a.split("\n").slice(0, 4).join(" "), e: "bots" };
     return null;
   }
-  function fertig(a, x) { a.an = false; a.x = x; laeuft = null; maleLetzte(); sende(); merke(); laut.textContent = x ? (FEHLER[x] || FEHLER.ki)() : sauber(a.t).t; }
+  function fertig(a, x) { a.an = false; a.x = x; laeuft = null; maleLetzte(); sende(); merke(); laut.textContent = x ? (FEHLER[x] || FEHLER.ki)() : sauber(a.t).t; if (a.laut && offen) vorlesen(G.indexOf(a)); }
   function frage(f) {
-    f = String(f).trim().slice(0, MAX); if (!f || laeuft) return; var v = paare(G.length), a = { r: "a", t: "", an: true, ab: Date.now() }; G.push({ r: "f", t: f }, a); male(); feld.value = ""; hoch(); gefragt = Date.now(); if (finger) feld.blur(); nachOben(); laut.textContent = ""; hole(f, a, v, 0);
+    f = String(f).trim().slice(0, MAX); if (!f || laeuft) return; var v = paare(G.length), a = { r: "a", t: "", an: true, ab: Date.now(), laut: perStimme }; perStimme = false; stille(); G.push({ r: "f", t: f }, a); male(); feld.value = ""; hoch(); gefragt = Date.now(); if (finger) feld.blur(); nachOben(); laut.textContent = ""; hole(f, a, v, 0);
   }
   function nochmal() { var i = G.length - 2; if (laeuft || i < 0 || G[i].r !== "f") return; var f = G[i].t; G.length = i; frage(f); }
-  function vonVorn() { if (laeuft) { laeuft.a.weg = true; if (laeuft.ab) laeuft.ab.abort(); laeuft = null; } G = []; male(); sende(); merke(); if (!finger) feld.focus(); }
+  function vonVorn() { stille(); if (laeuft) { laeuft.a.weg = true; if (laeuft.ab) laeuft.ab.abort(); laeuft = null; } G = []; male(); sende(); merke(); if (!finger) feld.focus(); }
+
+  // ------------------------------------------------------------ Sprechen und Vorlesen: macht alles der Browser, wir schicken keinen Ton irgendwohin
+  var Erk = window.SpeechRecognition || window.webkitSpeechRecognition, SPR = window.SpeechSynthesisUtterance && window.speechSynthesis, hoert = null, liest = null, perStimme = false, frei = false, hinweisUhr = 0, unten = $("#kiform p"), untenText = unten ? unten.textContent : "", mikro = null, TON = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7.500v5h3l4 3.500v-12l-4 3.500zM13 7.200a4 4 0 0 1 0 5.600M15.300 4.900a7.200 7.200 0 0 1 0 10.200"/></svg>', AUS = '<svg viewBox="0 0 20 20" class="voll" aria-hidden="true"><rect x="5" y="5" width="10" height="10" rx="2"/></svg>';
+  function unterFeld(t, lang) { if (!unten) return; clearTimeout(hinweisUhr); unten.textContent = t || untenText; unten.classList.toggle("wach", !!t); if (t && lang) hinweisUhr = setTimeout(function () { unterFeld(""); }, lang); }
+  var MIKROFEHLER = { "not-allowed": "Das Mikrofon ist für diese Seite gesperrt. Erlaub es in den Einstellungen des Browsers.", "service-not-allowed": "Die Spracherkennung ist aus. Auf dem iPhone braucht sie Siri oder die Diktierfunktion. Das Mikrofon auf deiner Tastatur geht auch.", "no-speech": "Ich habe nichts gehört. Tippe noch einmal auf das Mikrofon.", "audio-capture": "Ich finde kein Mikrofon.", "network": "Die Spracherkennung ist gerade nicht erreichbar. Prüf dein Internet.", "language-not-supported": "Dieser Browser versteht hier kein Deutsch." };
+  function mikroAn(an) { if (!mikro) return; mikro.classList.toggle("an", an); mikro.setAttribute("aria-pressed", an ? "true" : "false"); mikro.setAttribute("aria-label", an ? "Fertig gesprochen" : "Frage sprechen"); feld.placeholder = an ? "Ich höre zu" : "Deine Frage"; }
+  function entsperre() { if (!SPR || frei) return; frei = true; try { var u = new SpeechSynthesisUtterance(" "); u.volume = 0; u.lang = "de-DE"; SPR.speak(u); } catch (e) { } }          // das iPhone liest nur vor, wenn vorher einmal getippt wurde
+  function hoere() {
+    if (hoert) { try { hoert.stop(); } catch (e) { } return; } if (laeuft) return; stille(); entsperre();
+    var r = new Erk(), text = "", fehl = "", aus = false, uhr = 0, ende = function () { if (aus) return; aus = true; clearTimeout(uhr); hoert = null; mikroAn(false); if (r.weg) return unterFeld(""); if (text) { unterFeld(""); perStimme = !!SPR; frage(text.charAt(0).toUpperCase() + text.slice(1)); } else unterFeld(MIKROFEHLER[fehl] || (fehl === "aborted" ? "" : MIKROFEHLER["no-speech"]), 9000); };
+    r.lang = "de-DE"; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
+    r.onresult = function (ev) { var t = "", f = false; for (var i = 0; i < ev.results.length; i++) { t += ev.results[i][0].transcript; f = f || ev.results[i].isFinal; } text = t.replace(/\s+/g, " ").trim().slice(0, MAX); feld.value = text; hoch(); clearTimeout(uhr); uhr = setTimeout(function () { try { r.stop(); } catch (e) { } setTimeout(ende, 1200); }, f ? 900 : 3500); };
+    r.onerror = function (ev) { fehl = ev.error || "network"; if (fehl !== "no-speech") setTimeout(ende, 300); }; r.onend = ende;
+    try { r.start(); } catch (e) { return unterFeld(MIKROFEHLER["service-not-allowed"], 9000); } hoert = r; mikroAn(true); unterFeld("Sprich jetzt. Tippe noch einmal, wenn du fertig bist."); uhr = setTimeout(function () { try { r.stop(); } catch (e) { } setTimeout(ende, 1200); }, 12000);
+  }
+  function vorlesbar(t) {                                                                 // Zeichen und Abkuerzungen so schreiben, wie man sie spricht
+    return t.replace(/^\s*[-•*–]\s+(.+?)[.:]?$/gm, "$1.").replace(/\*+/g, "").replace(/[„“”"]/g, "").replace(/S&P/g, "S und P").replace(/&/g, " und ").replace(/(\d)\.(?=\d{3}(?!\d))/g, "$1").replace(/(^|[\s(])[\u2212-](?=\d)/g, "$1minus ").replace(/(^|[\s(])\+(?=\d)/g, "$1plus ").replace(/[\u00a0\u202f]/g, " ").replace(/ ?%/g, " Prozent").replace(/ ?€/g, " Euro").replace(/ ?\$/g, " Dollar").replace(/\bBTC\b/g, "Bitcoin").replace(/\bETH\b/g, "Ethereum").replace(/\bSOL\b/g, "Solana").replace(/\bMio\./g, "Millionen").replace(/\bMrd\./g, "Milliarden").replace(/\bStd\./g, "Stunden").replace(/\bca\./g, "circa").replace(/\bz\. ?B\./g, "zum Beispiel").replace(/(\d) m\b/g, "$1 Meter").replace(/(\d) km\b/g, "$1 Kilometer").replace(/\bKI\b/g, "K I").replace(/\bKGV\b/g, "K G V").replace(/\bRSI\b/g, "R S I").replace(/\bVIX\b/g, "Vix").replace(/ {2,}/g, " ").trim();
+  }
+  function stimme() {
+    var l = (SPR.getVoices() || []).filter(function (v) { return /^de/i.test(v.lang); }), wert = function (v) { return (/premium|enhanced|erweitert|natural|neural|siri/i.test(v.name + v.voiceURI) ? 6 : 0) + (/google deutsch/i.test(v.name) ? 4 : 0) + (/anna|petra|markus|viktor|yannick|helena|martin/i.test(v.name) ? 3 : 0) - (/eloquence|grandma|grandpa|eddy|flo\b|reed|rocko|sandy|shelley/i.test(v.name + v.voiceURI) ? 9 : 0) + (/de-de/i.test(v.lang) ? 1 : 0); };
+    return l.sort(function (a, b) { return wert(b) - wert(a); })[0] || null;
+  }
+  function stille() { if (!SPR || liest === null) return; var i = liest; liest = null; try { SPR.cancel(); } catch (e) { } zeigeLesen(i); }
+  function zeigeLesen() { [].forEach.call(document.querySelectorAll("#ki [data-lesen]"), function (b) { var an = liest === +b.getAttribute("data-lesen"); b.classList.toggle("an", an); b.innerHTML = (an ? AUS : TON) + (an ? "Stopp" : "Vorlesen"); }); }
+  function leseKnopf(i) { return SPR ? '<button type="button" class="kilesen' + (liest === i ? " an" : "") + '" data-lesen="' + i + '">' + (liest === i ? AUS + "Stopp" : TON + "Vorlesen") + "</button>" : ""; }
+  function vorlesen(i) {
+    var a = G[i]; if (!SPR || !a || a.r !== "a" || a.an) return; stille(); var t = vorlesbar(a.x ? (FEHLER[a.x] || FEHLER.ki)() : sauber(a.t || "").t), S = [], v = stimme(); if (!t) return;
+    (t.match(/[^.!?:\n]+(?:[.,](?=\d)[^.!?:\n]*)*[.!?:\n]*/g) || [t]).forEach(function (s) { s = s.trim(); if (!s) return; if (S.length && (S[S.length - 1] + " " + s).length < 180) S[S.length - 1] += " " + s; else S.push(s); });          // kurze Stuecke, lange Texte brechen sonst mittendrin ab
+    liest = i; S.forEach(function (s, n) { var u = new SpeechSynthesisUtterance(s); u.lang = "de-DE"; if (v) u.voice = v; u.rate = 1.03; if (n === S.length - 1) u.onend = u.onerror = function () { if (liest === i) { liest = null; zeigeLesen(); } }; SPR.speak(u); }); zeigeLesen();
+  }
+  if (Erk && form) {
+    mikro = document.createElement("button"); mikro.id = "kimikro"; mikro.type = "button"; mikro.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="2" width="6" height="10" rx="3"/><path d="M4 9.500a6 6 0 0 0 12 0M10 15.500V18"/></svg>'; form.insertBefore(mikro, $("#kisenden")); form.classList.add("mitmikro"); mikroAn(false); mikro.addEventListener("click", hoere);
+    if (SPR && SPR.getVoices) SPR.getVoices();                                          // manche Browser laden die Stimmen erst nach der ersten Frage danach
+  }
 
   // ------------------------------------------------------------ Auf und zu
   function masse() {                                                                   // Platz ueber der Bildschirmtastatur, auch auf dem iPad quer
@@ -230,7 +264,7 @@
     if (!NB.D().ki || K.braucht && !kann && !K.immer) return; if (/^(file|app):$/.test(location.protocol)) { window.open(SEITE, "_blank", "noopener"); return; }
     if (offen) { feld.focus(); return; } offen = true; if (!laeuft) male(); fenster.hidden = false; document.body.classList.add("kiauf"); knopf.setAttribute("aria-expanded", "true"); masse(); sperre(); hoch(); if (G.length) nachOben(); if (finger) $("#kititel").focus({ preventScroll: true }); else feld.focus({ preventScroll: true }); merke();
   }
-  function zu(ohneFokus) { if (!offen) return; offen = false; fenster.hidden = true; document.body.classList.remove("kiauf"); knopf.setAttribute("aria-expanded", "false"); masse(); sperre(); merke(); if (!ohneFokus) knopf.focus({ preventScroll: true }); }
+  function zu(ohneFokus) { if (!offen) return; offen = false; stille(); if (hoert) { hoert.weg = true; hoert.abort(); } fenster.hidden = true; document.body.classList.remove("kiauf"); knopf.setAttribute("aria-expanded", "false"); masse(); sperre(); merke(); if (!ohneFokus) knopf.focus({ preventScroll: true }); }
   // Die Aktien-Seite braucht die neue Fassung des Dienstes. Kann er noch keine Aktien, bleibt der Knopf weg, statt Falsches zu antworten. Die Reise-Seite (K.immer) antwortet dann selbst.
   var kann = null, spaeter = false; function faehig() { if (!K.braucht || kann !== null || !NB.D().ki) return; kann = false; fetch(NB.D().ki).then(function (r) { return r.json(); }).then(function (j) { kann = !!(j && j.kann && j.kann.indexOf(K.braucht) >= 0); tiefKann = !!(j && j.kann && j.kann.indexOf("tief") >= 0); ladeListe(); pruefe(); if (K.bereit) K.bereit(); if (kann && spaeter) { spaeter = false; auf(); } }).catch(function () { setTimeout(function () { kann = null; faehig(); }, 60000); }); }
   function pruefe() { faehig(); var da = !!NB.D().ki && (!K.braucht || !!kann || !!K.immer); knopf.hidden = !da; document.body.classList.toggle("mitki", da); if (!da) zu(true); }
@@ -240,7 +274,7 @@
   form.addEventListener("submit", function (ev) { ev.preventDefault(); frage(feld.value); });
   feld.addEventListener("input", hoch); feld.addEventListener("keydown", function (ev) { if (ev.key === "Enter" && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); frage(feld.value); } });
   fenster.addEventListener("click", function (ev) {
-    var z = ev.target.closest ? ev.target : ev.target.parentNode, q = z.closest("[data-frag]"); if (q) { frage(q.getAttribute("data-frag")); return; } if (z.closest("[data-nochmal]")) { nochmal(); return; }
+    var z = ev.target.closest ? ev.target : ev.target.parentNode, q = z.closest("[data-frag]"), le = z.closest("[data-lesen]"); if (le) { var nr = +le.getAttribute("data-lesen"); entsperre(); if (liest === nr) stille(); else vorlesen(nr); return; } if (q) { frage(q.getAttribute("data-frag")); return; } if (z.closest("[data-nochmal]")) { nochmal(); return; }
     if (z.closest("a[href^='#']") && !breit()) zu(true);                              // auf dem Handy erst das Gespraech schliessen, dann faehrt die Seite ins Stockwerk
   });
   addEventListener("keydown", function (ev) { if (ev.key === "Escape" && offen) { ev.stopImmediatePropagation(); ev.preventDefault(); zu(); } }, true);

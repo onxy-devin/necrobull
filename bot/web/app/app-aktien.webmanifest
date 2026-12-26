@@ -1,0 +1,68 @@
+{
+ "id": "/necrobull/aktien.html",
+ "name": "NecroBull Aktien",
+ "short_name": "NB Aktien",
+ "description": "Sucht Aktien mit starkem Trend und zeigt, was dafür und was dagegen spricht. Keine Anlageberatung.",
+ "lang": "de",
+ "dir": "ltr",
+ "start_url": "./aktien.html",
+ "scope": "./",
+ "display": "standalone",
+ "orientation": "any",
+ "background_color": "#0a0f28",
+ "theme_color": "#0a0f28",
+ "categories": [
+  "finance",
+  "travel"
+ ],
+ "icons": [
+  {
+   "src": "app/aktien-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "app/aktien-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "maskable"
+  },
+  {
+   "src": "app/aktien-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "app/aktien-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ],
+ "shortcuts": [
+  {
+   "name": "Bitcoin",
+   "url": "./",
+   "icons": [
+    {
+     "src": "app/btc-192.png",
+     "sizes": "192x192",
+     "type": "image/png"
+    }
+   ]
+  },
+  {
+   "name": "Reisen",
+   "url": "./reisen.html",
+   "icons": [
+    {
+     "src": "app/reisen-192.png",
+     "sizes": "192x192",
+     "type": "image/png"
+    }
+   ]
+  }
+ ]
+}

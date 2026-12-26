@@ -54,6 +54,8 @@ jobs:
           cp "$A/Strategie-Dashboard.html" public/index.html
           cp "$A/Strategie-Daten.json" public/daten.json
           if [ -f "$A/Strategie-KI.json" ]; then cp "$A/Strategie-KI.json" public/ki.json; fi      # Wissen fuer den Knopf "KI fragen"
+          # Damit man die Seiten wie eine App auf den Homescreen legen kann: Symbole, Beschreibung und der kleine Helfer, der auch ohne Internet den letzten Stand zeigt
+          if [ -d bot/web/app ]; then mkdir -p public/app; cp bot/web/app/*.png public/app/; cp bot/web/app/*.webmanifest bot/web/app/sw.js public/; fi
       # Beide warten fast nur auf Antworten aus dem Internet, darum laufen sie gleichzeitig. Das Protokoll der Reisen kommt danach am Stueck.
       - name: Aktien und Reisen rechnen (geht hier etwas schief, kommt die Bitcoin-Seite trotzdem online)
         continue-on-error: true

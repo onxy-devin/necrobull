@@ -199,7 +199,7 @@ def test_ganzer_lauf_ohne_internet():
             if not X[s]["fremd"]: assert ("Warum schlägt die Seite" in e) or not vorn, (s, e[:900]); assert sum(q.startswith(("Warum", "Was ist deine Meinung")) for q in f) == 2, (s, list(f))
         ids = [s["id"] for g in k["tief"]["schritte"] for s in g]; assert ids == ["zahlen", "meldungen", "chancen", "risiken", "leitung"] and set(k["tief"]["klassen"]) == {"kurz", "mittel", "lang"} and "{ZAHLEN}" in k["tief"]["nochmal"]
         q = json.loads((p / "ki_plan.json").read_text(encoding="utf-8"))["l"]; assert 20 <= len(q) <= 60 and all((p / "aktien" / (s + ".json")).exists() and w in k["tief"]["klassen"] for s, w in q) and q[0] == [L["k", "n"][0], "mittel"]
-        h = (p / "aktien.html").read_text(encoding="utf-8"); assert not re.search(r"/\*(CSS|THREE|HAUS|FIRMA|APP|KI)\*/|__(BAU|SCHRIFT_TAFEL|SCHRIFT_TEXT)__", h) and h.count("<script>") == 5 and 'data-bau="%s"' % D["bau"] in h
+        h = (p / "aktien.html").read_text(encoding="utf-8"); assert not re.search(r"/\*(CSS|HANDY|THREE|HAUS|FIRMA|APP|KI)\*/|__(BAU|SCHRIFT_TAFEL|SCHRIFT_TEXT)__", h) and h.count("<script>") == 6 and 'data-bau="%s"' % D["bau"] in h
 
 
 def test_kaputte_aktie_stoert_die_anderen_nicht():
