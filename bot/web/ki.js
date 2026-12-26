@@ -27,7 +27,7 @@
       termine: ["Welcher Termin kommt als Nächstes?", "Warum bewegt die Fed den Bitcoin?"],
       welt: ["Spricht gerade mehr für oder gegen BTC?", "Was bedeutet Angst und Gier?"],
       archiv: ["Warum sind die alten Regeln im Minus?", "Welche alte Regel war am besten?"]
-    }[e] || ["Was ist gerade wichtig?", minus ? "Warum sind die Bots im Minus?" : "Womit verdienen die Bots gerade?", "Welcher Bot ist vorn?", "Was passiert, wenn BTC um 10 % fällt?"];
+    }[e] || ["Was ist gerade wichtig?", minus ? "Warum sind die Bots im Minus?" : "Womit verdienen die Bots gerade?", "Wie ist deine Meinung zu Bitcoin?", "Was passiert, wenn BTC um 10 % fällt?"];
   }
   // Findet das passende Stockwerk, falls die KI keins nennt
   var WORTE = K.worte || [["termine", /termin|fed|inflation|cpi|arbeitsmarkt|zinsentscheid/i], ["news", /nachricht|meldung|news|schlagzeile/i], ["risiko", /risiko|verlier|hebel|fällt|steigt um|absturz|crash|bremse/i], ["welt", /weltlage|stimmung|angst und gier|dollar|börse|s&p|nasdaq|vix|funding|trend/i], ["archiv", /archiv|alte regel|15-minuten/i],
@@ -51,7 +51,8 @@
     return h + (ul ? "</ul>" : "");
   }
   function stock(e, wort) { var q = NB.ET[e]; return q && NB.Z.e !== e ? '<a class="kizu" href="#' + e + '" style="' + q.css + '"><i class="stock">' + q.nr + "</i>" + (wort || (K.wo ? K.wo(q) : q.nr === "K" ? "Im Keller" : "Im " + q.nr + ". Stock") + " ansehen") + "</a>" : ""; }
-  function ansehen(s) { var q = K.zu && K.zu(s), e = NB.ET.analyse; return q && e && NB.Z.b !== s ? '<a class="kizu" href="' + q.h + '" style="' + e.css + '"><i class="stock">' + e.nr + "</i>" + NB.esc(q.n) + " ansehen</a>" : ""; }
+  function ansehen(l) { return l.slice(0, 3).map(ansehenEine).join(""); }
+  function ansehenEine(s) { var q = K.zu && K.zu(s), e = NB.ET.analyse; return q && e && NB.Z.b !== s ? '<a class="kizu" href="' + q.h + '" style="' + e.css + '"><i class="stock">' + e.nr + "</i>" + NB.esc(q.n) + " ansehen</a>" : ""; }
   function nachfragen(l) {                                                                  // kurze Knoepfe unter der letzten Antwort, schon Gefragtes faellt weg
     if (!K.nach || !l || !l.length) return ""; var da = G.map(function (x) { return x.r === "f" ? x.t : ""; }), n = K.nach(l).filter(function (x) { return da.indexOf(x) < 0; }).slice(0, 3); return n.length ? '<ul class="kinach">' + n.map(function (v) { return '<li><button type="button" data-frag="' + NB.esc(v) + '">' + NB.esc(v) + "</button></li>"; }).join("") + "</ul>" : "";
   }
@@ -68,7 +69,7 @@
     var s = sauber(a.t || ""), f = G[i - 1] ? G[i - 1].t : "", l = G[i - 1] && G[i - 1].l || [], letzte = i === G.length - 1;
     if (a.x) return (s.t ? html(s.t) : "") + '<p class="kifehler">' + (FEHLER[a.x] || FEHLER.ki)() + "</p>" + (letzte && a.x !== "limit" ? '<button type="button" class="mehrzeigen" data-nochmal="1">Noch einmal fragen</button>' : "") + stock(rate(f) || K.erst || "trades", "Solange hier selbst nachsehen");
     if (!s.t) return '<p class="kiwarte">' + LAEUFER + "<span>" + wartetext(a) + "</span></p>";
-    var e = s.e === "keins" ? "" : s.e || rate(f + " " + s.t); return html(s.t, l) + (a.an ? "" : (l.length && (e === "analyse" || !e) ? ansehen(l[0]) : stock(e)) + (letzte ? nachfragen(l) : ""));
+    var e = s.e === "keins" ? "" : s.e || rate(f + " " + s.t); return html(s.t, l) + (a.an ? "" : (l.length && (e === "analyse" || !e) ? ansehen(l) : stock(e)) + (letzte ? nachfragen(l) : ""));
   }
   function male() {
     neu.hidden = !G.length; fenster.classList.toggle("leer", !G.length);

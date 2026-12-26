@@ -356,7 +356,7 @@
       else if (da && w[0].length > 1 && w[1] && w[1].length > 2 && !ALLG[w[1]] && W.some(function (x, i) { var y = W[i + 1], g = x === w[0] && y && y.length > 2 && !NIE[y] && w[1].indexOf(y) === 0; if (g) ort = x + " " + y; return g; })) v = 40;
       else if (da && w[1] && z2.length > 6 && (eins[z2] || zwei[z2])) { v = 34; ort = zwei[z2] || z2; }
       else if (da && w[0].length > 3 && !ALLG[w[0]] && (eins[w[0]] || w[0].length > 4 && zwei[w[0]])) { v = 20 + (w.length === 1 ? 5 : 0); ort = eins[w[0]] ? w[0] : zwei[w[0]]; }
-      else if (da && s.length > 2 && new RegExp("(^|[^A-Za-z])" + s.replace(/[^A-Z0-9]/g, ".") + "([^A-Za-z]|$)").test(t) && (!WORT[klein] || W.length < 4 || t !== t.toUpperCase())) { v = 30; ort = klein; }
+      else if (da && s.length > 2 && (/[A-Z]/.test(s) || t.toUpperCase().indexOf(q.s) >= 0) && new RegExp("(^|[^A-Za-z])" + s.replace(/[^A-Z0-9]/g, ".") + "([^A-Za-z]|$)").test(t) && (!WORT[klein] || W.length < 4 || t !== t.toUpperCase())) { v = 30; ort = klein; }
       else if (da && /^[A-Z]{3,5}([.]DE|-EUR)?$/.test(q.s) && eins[klein] && !WORT[klein] && !NIE[klein]) { v = 28; ort = klein; }
       else if (dick(q) >= 2.3 && w.length > 1) for (var i = 1; i < Math.min(3, w.length) && !v; i++) if (w[i].length > 5 && eins[w[i]] && !ALLG[w[i]] && !NIE[w[i]] && genannt.z[w[i]] < 3) { v = 15; ort = w[i]; }
       if (v) o.push([v + (q.m & GENUG ? 4 : 0) + dick(q), q.s, ort]);
@@ -481,6 +481,25 @@
   setInterval(frisch, 240000); document.addEventListener("visibilitychange", function () { if (!document.hidden && A && jetzt() - A.ts > 420) frisch(); });
 
   // ================================================================ Was die KI wissen muss
+  // Was will der Besucher wissen? Daraus wird ein kurzer Hinweis fuer die KI, welche fertige Antwort passt. So weicht sie nicht aus.
+  function absicht(f, l) {
+    var n = l.length === 1 && R[l[0]] ? R[l[0]].n : "", x = function (t) { return " Zu dieser Frage passt die fertige Antwort „" + t + "“."; }; if (!l.length) return "";
+    if (/(warum|wieso|weshalb|was ist los).{0,60}(f[aä]ll|sink|steig|stieg|gefallen|runter|rauf|\bhoch|abst[uü]rz|eingebrochen|los)/i.test(f)) return " Der Besucher will den Grund für die Kursbewegung: Nimm die ein oder zwei passendsten Meldungen auf Deutsch, dazu Quartalszahlen und Branche.";
+    if (l.length > 1) return " Der Besucher vergleicht. Sag zuerst, welche nach den Zahlen besser dasteht, dann warum, dann den Vorteil der anderen. Wer stärker schwankt, ist riskanter, nenn so eine Aktie nicht stabil.";
+    if (/verkauf|\bhalten\b|behalten|aussteigen|\braus\b|(hab|habe|bin|war)\b.{0,50}(gekauft|drin|eingestiegen)/i.test(f)) return x("Ich habe " + n + " schon. Verkaufen oder halten?") + " Nennt er seinen Kaufkurs, vergleich ihn mit dem Kurs von heute.";
+    if (/(warum|wieso|weshalb).{0,80}(nicht|kein|nein|schlecht|passt|\brot)/i.test(f)) return x((urteil(l[0]).k === "gut" ? "Warum schlägt die Seite " + n + " vor?" : "Warum ist " + n + " keine Kaufempfehlung, warum kein Vorschlag?"));
+    if (/m[uü](ss|ß|es)s?te|sich [aä]ndern|worauf (soll|muss|sollte)|wann wird/i.test(f)) return " Nimm dafür „Was sich ändern müsste“ oder „Worauf achten“ aus der Einschätzung und die nächsten Termine.";
+    if (/meinung|h[aä]lt?st du|haltet ihr|denkst|findest|sagst du|einsch[aä]tz|gute aktie/i.test(f)) return x("Was ist deine Meinung zu " + n + "? Was hältst du davon?");
+    if (/verdoppel|kursziel|wo (steht|k[oö]nnte)|wie hoch|(steigt|f[aä]llt|geht).{0,40}(noch|bald|morgen|jahr|monat|woche)|in (einem|ein paar|\d+) (jahr|monat|woche|tag)/i.test(f)) return x("Wo steht " + n + " in 12 Monaten? Steigt sie? Kursziel?");
+    if (/kauf|lohnt|einsteig|investier|zugreif|zeitpunkt|rein ?gehen/i.test(f)) return x("Soll ich " + n + " kaufen? Lohnt sich das?");
+    if (/risik|riskant|gef[aä]hr|sicher\b|verlier/i.test(f)) return x("Wie riskant ist " + n + "?");
+    return "";
+  }
+  // Allgemeine Frage ohne Bezug auf die letzte Aktie? Dann zaehlt der Zusammenhang nicht.
+  function allgemein(f) {
+    if (/\b(sie|ihr|ihre[nrms]?|diese[rnms]?|davon|(die|der|den) (aktie|firma|kurs)|beide[nr]?|hier)\b/i.test(f)) return false;
+    return /\b(was (ist|sind|hei(ss|ß)t|bedeute[nt]) (?!deine?|mit|los|passiert|da\b|jetzt|besser|schlechter)|erkl[aä]r|wie funktioniert|welche (aktien?|branchen?|haltedauer|firm)|(eine|gute|beste[nr]?|sichere[nr]?|alle|andere) aktien?|was soll ich kaufen|tipps?\b|die seite|trade republic|b[oö]rse|steuer|geb[uü]hr|wie viel geld|wer bist du|vertrauen)/i.test(f);
+  }
   window.NB = {
     D: function () { return { ki: A && A.ki, kiab: A && A.kiab || 0, bots: [] }; }, Z: Z, live: {}, esc: esc, ET: ET, bot: function () { return null; }, gesamt: function () { return { p: 0 }; },
     ki: {
@@ -494,13 +513,13 @@
       },
       namen: function () { var o = {}, l = meine(); if (Z.b) l.push(Z.b); meineListe().slice(0, 12).forEach(function (s) { l.push(s); }); l.forEach(function (s) { if (R[s]) o[R[s].n] = "#analyse/" + encodeURIComponent(s); }); return o; },
       mit: function (f, G) {                                                                 // Zusatz zur Frage: um welche Aktien geht es, was ist eingestellt?
-        var l = genannt(f), alt = null, i; for (i = (G || []).length - 1; i >= 0 && !alt; i--) if (G[i].r === "f") alt = G[i]; var vor = (alt && alt.l || []).filter(function (s) { return R[s]; });
-        if (!l.length) l = Z.b && (!alt || alt.b !== Z.b || !vor.length) ? [Z.b] : /\b(aktien? (sind|ist) (gerade )?vorn|was soll ich kaufen|welche aktien?)\b/i.test(f) ? [] : vor.slice();          // "die Aktie", "sie", "und warum?": zuerst die offene Seite, wenn sie neu ist, sonst die Aktie aus der letzten Frage
+        var l = genannt(f), alt = null, i; for (i = (G || []).length - 1; i >= 0 && !alt; i--) if (G[i].r === "f") alt = G[i]; var vor = []; for (i = (G || []).length - 1; i >= 0 && i > G.length - 9 && !vor.length; i--) if (G[i].r === "f") vor = (G[i].l || []).filter(function (s) { return R[s]; });
+        if (!l.length) l = allgemein(f) ? [] : Z.b && (!alt || alt.b !== Z.b || !vor.length) ? [Z.b] : vor.slice();          // "die Aktie", "sie", "und warum?": zuerst die offene Seite, wenn sie neu ist, sonst die Aktie aus der letzten Frage
         else if (Z.b && l.indexOf(Z.b) < 0 && /\b(sie|diese[rn]?|hier)\b/i.test(f)) l.unshift(Z.b);
         else if (l.length === 1 && vor[0] && vor[0] !== l[0] && /vergleich|besser|schlechter|oder|statt|lieber|unterschied|dagegen als/i.test(f)) l.unshift(vor[0]);
         if (M.suchen[0] && /fundst|gefunden|vorschl[aä]ge|diese aktien|welche davon/i.test(f) && l.length < 2) l = M.suchen[0].l.filter(function (s) { return R[s]; });
         l = l.slice(0, 3); var pr = l[0] && window.NBKI && NBKI.ergebnis ? NBKI.ergebnis(l[0], klasse(M.h)) : null;
-        var t = "Eingestellt: Haltedauer " + DAUER[M.h] + ", Risiko " + RNAME[M.ris] + ", " + GNAME[M.gr] + "." + (M.suchen[0] ? " Zuletzt gefunden: " + M.suchen[0].l.map(function (s) { return R[s] ? R[s].n : ""; }).filter(Boolean).join(", ") + "." : "") + l.map(function (s) { var u = urteil(s); return " Bei dieser Einstellung sagt die Seite zu " + R[s].n + ": „" + u.t + "“. " + u.w; }).join("") + (pr ? " Die gründliche KI-Prüfung zu " + R[l[0]].n + " sagt: " + (pr.kurz || "") + " Gründe dafür " + pr.chance + " von 10, Gefahr " + pr.risiko + " von 10." : ""); return { seite: "aktien", aktien: l, lage: t.slice(0, 900) };
+        var t = "Eingestellt: Haltedauer " + DAUER[M.h] + ", Risiko " + RNAME[M.ris] + ", " + GNAME[M.gr] + "." + (M.suchen[0] ? " Zuletzt gefunden: " + M.suchen[0].l.map(function (s) { return R[s] ? R[s].n : ""; }).filter(Boolean).join(", ") + "." : "") + l.map(function (s) { var u = urteil(s); return " Bei dieser Einstellung sagt die Seite zu " + R[s].n + ": „" + u.t + "“. " + u.w; }).join("") + (pr ? " Die gründliche KI-Prüfung zu " + R[l[0]].n + " sagt: " + (pr.kurz || "") + " Gründe dafür " + pr.chance + " von 10, Gefahr " + pr.risiko + " von 10." : ""); var h = absicht(f, l) + " Antworte im ersten Satz genau auf die Frage, bei einer Ja-oder-Nein-Frage mit Ja, Nein oder Eher nicht. Weich nicht aus."; return { seite: "aktien", aktien: l, lage: t.slice(0, 899 - h.length) + h };
       }
     }
   };

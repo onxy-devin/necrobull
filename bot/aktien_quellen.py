@@ -379,7 +379,7 @@ KURZWORT = re.compile(r"(\b[A-Za-zÄÖÜäöü]{1,2}|\b(?:Inc|Corp|Ltd|Co|Nr|St|
 
 def ganze_saetze(t, hoechstens=460):
     """Der Anfang eines Textes bis zum letzten vollstaendigen Satz. Abkuerzungen wie d. h. oder Inc. beenden keinen Satz."""
-    t = re.sub(r"\s+", " ", t or "").strip(); ende = 0
+    t = re.sub(r"\s*\((?=[^()]*(?:Aussprache|Eigenschreib|lateinisch|englisch für|ehemals))[^()]*(?:\([^()]*\)[^()]*)*\)", "", re.sub(r"\s+", " ", t or "")).strip(); ende = 0          # Klammern mit Aussprache und Schreibweise helfen keinem
     for m in re.finditer(r"[.!?](?=\s+[A-ZÄÖÜ„\"(]|$)", t):
         if m.end() > hoechstens: break
         if not KURZWORT.search(t[:m.end()]): ende = m.end()
