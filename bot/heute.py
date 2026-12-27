@@ -30,7 +30,7 @@ def krypto(p, jetzt):
         if m.get(k) and m[k].get("px"): o["m"].append([k, n, m[k]["px"], m[k].get("chg") or 0])
     b = m.get("btc") or {}
     if b.get("eq") and b.get("st"):
-        r = 100 * (b["eq"] / b["st"] - 1); v = b.get("vorn"); o["z"].append(["krypto.html#bots", "Alle Bots zusammen: %s" % pz(r), "Spielgeld, %s $ von %s $.%s" % (zahl(b["eq"]), zahl(b["st"]), " Vorn liegt %s mit %s." % (v[0], pz(v[1])) if v and v[1] is not None else "")])
+        r = 100 * (b["eq"] / b["st"] - 1); v = b.get("vorn"); o["z"].append(["krypto.html#bots", "Alle Bots zusammen: %s" % pz(r), "Spielgeld, %s $ von %s $.%s" % (zahl(b["eq"]), zahl(b["st"]), (" Vorn liegt %s, gerade etwa bei null." % v[0] if abs(v[1]) < .05 else " Vorn liegt %s mit %s." % (v[0], pz(v[1]))) if v and v[1] is not None else "")])
     if not D: return o if o["m"] else None
     W = D.get("welt") or {}; f = next((x for x in W.get("lage") or [] if x.get("id") == "fng"), None)
     n = next((x for x in sorted(W.get("news") or [], key=lambda x: (-x.get("w", 0), -x["t"])) if jetzt - x["t"] < 86400), None)
