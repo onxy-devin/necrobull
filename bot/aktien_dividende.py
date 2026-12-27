@@ -17,7 +17,7 @@ def _ohne_sonder(l, frueher=(), kurs=0):
     """Betraege, bei denen auffaellig grosse Einmalzahlungen auf das Uebliche gekuerzt sind. Rueckgabe: (Betraege, gab es eine?)
     Bei ein oder zwei Zahlungen im Jahr zaehlt der Vergleich mit frueher, aber nur, wenn die Summe auffaellig hoch ist (ueber 10 % vom Kurs)."""
     if len(l) >= 3: m = sorted(l)[(len(l) - 1) // 2]; grenze = 2.2 * m
-    elif frueher and kurs and sum(l) > .1 * kurs: m = sorted(frueher)[len(frueher) // 2]; grenze = 2.2 * max(frueher)
+    elif frueher and kurs and sum(l) > .1 * kurs: m = sorted(frueher)[len(frueher) // 2]; grenze = 1.9 * max(frueher)
     else: return list(l), False
     return [m if a > grenze else a for a in l], any(a > grenze for a in l)
 

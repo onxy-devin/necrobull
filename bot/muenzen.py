@@ -182,6 +182,9 @@ def absatz(kz, D):
         if N: a("Nächste Einstiege: " + ", ".join("%s %s bei %s (%s %% entfernt)" % (b["n"], KI._ri(n[0]), KI.usd(n[1]), KI.zahl(100 * x, 1)) for x, b, n in N[:4]) + ".")
         T = sorted(((x, b) for b in bots for x in b["tr"]), key=lambda q: -q[0][4])[:4]
         if T: a("Zuletzt beendet: " + "; ".join("%s %s, %s" % (b["n"], Z.tag(x[4]), KI.plus(x[6])) for x, b in T) + ".")
+        for x in KI.lage(D, TZ).split("\n"):
+            if x.startswith("Springt BTC sofort"): a(x)
+            elif x.startswith("Das Gleiche für runde Kurse"): a(x.replace("Das Gleiche für runde Kurse", "Das Gleiche, wenn BTC auf einen dieser Kurse springt"))
         F = {f: x for f, x, _ in KI.fertig(D, Z, O, N)}
         for f, w in (("Warum sind die Bots im Minus?", "Warum die Bots im Minus sind"), ("Womit verdienen die Bots gerade?", "Womit die Bots verdienen"), ("Soll ich jetzt Bitcoin kaufen oder verkaufen?", "Kaufen oder verkaufen")):
             if f in F: a("%s: %s" % (w, F[f].replace(" Alles ist Spielgeld.", "")))
@@ -193,18 +196,30 @@ def absatz(kz, D):
     finally: KI.KLEIN = False
 
 
+def vergleich(U):
+    """Die Muenzen nebeneinander, dazu wer gerade vorn ist. So muss die KI nicht selbst rechnen."""
+    n = {"btc": "Bitcoin", **{k: z["n"] for k, z in MUENZEN.items()}}; g = lambda q: 100 * (q["eq"] / q["st"] - 1); t = ["# Münzen im Vergleich"]
+    for k, q in U.items():
+        t.append("- %s: Kurs %s%s, großer Trend %s, die Bots stehen zusammen bei %s%s." % (n[k], KI.usd(q["px"], 0 if q["px"] >= 1000 else 2), "" if q["chg"] is None else ", in 24 Stunden %s" % KI.pz(q["chg"]), {1: "aufwärts", -1: "abwärts"}.get(q["tr"], "gemischt"), KI.pz(g(q)), "" if q["h"] is None else ", einfach halten brachte seit dem Start %s" % KI.pz(q["h"])))
+    B = max(U, key=lambda k: g(U[k])); H = [k for k in U if U[k]["h"] is not None]; T = [k for k in U if U[k]["chg"] is not None]
+    if H and T: t.append("Vorn liegen gerade: bei den Bots %s, beim einfachen Halten %s, in den letzten 24 Stunden %s." % (n[B], n[max(H, key=lambda k: U[k]["h"])], n[max(T, key=lambda k: U[k]["chg"])]))
+    return "\n".join(t)
+
+
 REGEL = """
 WELCHE MÜNZE
 - Die Seite zeigt %s. Ohne weitere Angabe geht es um Bitcoin.
 - Fängt eine Frage mit „Es geht um ...“ an oder fragt jemand nach einer anderen Münze, nimmst du nur die Zahlen aus dem Abschnitt mit ihrem Namen, zum Beispiel „# %s“. Misch die Zahlen der Münzen nie, und nenn die Münze im ersten Satz.
+- Will jemand wissen, welche Münze besser ist, sagst du im ersten Satz klar, welche nach den Zahlen unter „# Münzen im Vergleich“ gerade besser dasteht und worin. Danach kommt, was für die andere spricht, und dass sich das schnell drehen kann. Sag nie, dass du das nicht vergleichen kannst.
+- Fragt jemand, was bei einem bestimmten Kurs passiert, nimmst du die Liste mit den runden Kursen und den Wert, der am nächsten dran ist.
 """
 
 
-def mit_anderen(j, F):
+def mit_anderen(j, F, U):
     """Die Absaetze zu den anderen Muenzen kommen vor die Weltlage von Bitcoin."""
     i = j["lage"].find("\n# Weltlage"); namen = ["Bitcoin"] + [MUENZEN[k]["n"] for k in F]
     if not F or i < 0: return j
-    j["lage"] = j["lage"][:i] + "\n" + "\n\n".join(absatz(k, D) for k, D in F.items()) + "\n" + j["lage"][i:]
+    j["lage"] = j["lage"][:i] + "\n" + "\n\n".join([vergleich(U)] + [absatz(k, D) for k, D in F.items()]) + "\n" + j["lage"][i:]
     liste = ", ".join(namen[:-1]) + " und " + namen[-1]; j["anweisung"] = j["anweisung"].replace("Bitcoin handeln.", liste + " handeln.", 1).replace("\nGRENZEN\n", REGEL % (liste, namen[1]) + "\nGRENZEN\n", 1); return j
 
 
@@ -250,7 +265,7 @@ def main(ziel, sekunden=75, hole=_holen, schlaf=time.sleep, jetzt=None):
         try: dump("ki-%s.json" % kz, wissen(kz, D))
         except Exception as e: print("%s: Wissen fuer die KI fehlt (%s: %s)" % (kz, type(e).__name__, str(e)[:120]))
     if F and (ziel / "ki.json").exists():
-        try: dump("ki.json", mit_anderen(json.loads((ziel / "ki.json").read_text(encoding="utf-8")), F))
+        try: dump("ki.json", mit_anderen(json.loads((ziel / "ki.json").read_text(encoding="utf-8")), F, U))
         except Exception as e: print("Bitcoin: Absatz zu den anderen Muenzen fehlt (%s)" % type(e).__name__)
     return F
 
