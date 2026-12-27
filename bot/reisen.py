@@ -19,6 +19,7 @@ CACHE = Path.home() / ".cache" / "necrobull" / "reisen.json.gz"
 TAG = 86400
 VERLAUF_ORT, VERLAUF_TAGE, VERLAUF_LAUF = 6, 90, 40      # Preis-Verlauf: Hotels je Ziel, so viele Tage aufheben, Messungen je Lauf
 JE_ORT, MESS, SPITZE = 120, 4, 14                       # Hotels je Ziel, Hotels fuer die Saison, Hotels, deren Preis zuerst geholt wird
+VORRANG = "Südtirol"                                     # Gegend, deren Haeuser zuerst einen Preis bekommen
 ALT_LISTE, ALT_PREIS, ALT_SAISON, ALT_KARTE, ALT_TOPF, ALT_FAHRT = 14 * TAG, 30 * TAG, 45 * TAG, 90 * TAG, 25 * TAG, 60 * TAG
 FASSUNG, JE_HAUS, WETTER_TAG = 2, 25, 8500                  # Listen neu holen, wenn sie aus einer aelteren Fassung sind; Haeuser je Ziel; Open-Meteo erlaubt 10.000 Abrufe am Tag, grosse Zeitraeume zaehlen mehrfach
 # Toepfe: Erst ganze Laender, dann ganze Erdteile, beliebte Hotels zuerst. Jedes Hotel wandert zu dem Ziel, in dessen Umkreis es liegt.
@@ -151,8 +152,9 @@ def listen(S, O, netz, jetzt, bis):
 
 def toepfe(S, O, netz, jetzt, bis):
     """Fuer neue Ziele: Listen ganzer Laender durchgehen, danach die der Erdteile, bis jedes Ziel genug Hotels hat. Hoechstens 3000 Eintraege je Topf gibt die Quelle her."""
-    X, T = S.setdefault("hx", {}), S.setdefault("tp", {}); neue = [o for o in O["orte"] if o.get("neu") and not o.get("berg")]; a = []
-    n = {o["id"]: len(X.get(o["id"], {})) + len(((S.get("h") or {}).get(o["id"]) or {}).get("l") or []) for o in neue}
+    X, T, B = S.setdefault("hx", {}), S.setdefault("tp", {}), S.get("_berge") or {}; lk = {o["l"]: o["lk"] for o in O["orte"] if o.get("lk")}; a = []
+    neue = [{**o, "lk": lk.get(o["l"])} if o.get("berg") else o for o in O["orte"] if o.get("neu") and not (o.get("berg") and len(B.get(o["id"], [])) >= 8)]          # Wandergegenden ohne eigene Liste (Schwarzwald, Allgaeu, Harz) kommen mit in den Topf
+    n = {o["id"]: len(X.get(o["id"], {})) + len(B.get(o["id"], []) if o.get("berg") else ((S.get("h") or {}).get(o["id"]) or {}).get("l") or []) for o in neue}
     def fertig(k): e = T.get(k) or {}; return e.get("ab", 0) >= min(3000, e.get("n", 3000)) and jetzt - e.get("t", 0) < ALT_TOPF
     gruppen = {}
     for o in neue:
@@ -161,11 +163,13 @@ def toepfe(S, O, netz, jetzt, bis):
         if n[o["id"]] < 8 and (not o.get("lk") or fertig(o["lk"])):
             for k in ERDTEIL[O["laender"][o["l"]].get("g", "n")]: gruppen.setdefault(k, []).append(o)
     for r, (k, l) in enumerate(gruppen.items()):
-        e = T.setdefault(k, {"ab": 0, "t": 0})
+        e = T.setdefault(k, {"ab": 0, "t": 0}); w = sum(1 for o in l if o.get("berg"))
+        if w > e.get("w", 0): e["ab"] = 0                                                # neue Gegenden im Topf: noch einmal von vorn
+        e["w"] = w
         if e["ab"] >= min(3000, e.get("n", 3000)):
             if jetzt - e["t"] < ALT_TOPF: continue
             e["ab"] = 0
-        if e["ab"] and all(n[o["id"]] >= o["je"] + 10 for o in l): e["ab"] = 3000; continue      # alle Ziele voll: der Rest des Topfes ist egal
+        if e["ab"] and all(n[o["id"]] >= o.get("je", JE_ORT) + 10 for o in l): e["ab"] = 3000; continue      # alle Ziele voll: der Rest des Topfes ist egal
         a += [((j, r), k, e["ab"] + 100 * j) for j in range(6) if e["ab"] + 100 * j < min(3000, e.get("n", 3000))]
     if not a: return
     kasten = [(o["id"], *o["p"], o["km"], o["km"] / 110.6, o["km"] / (111.3 * max(.2, math.cos(math.radians(o["p"][0]))))) for o in neue]; schloss = threading.Lock(); da, neu_ = {}, [0, 0]
@@ -206,7 +210,7 @@ def hotels(S, O):
     wo, B, X = {}, S.get("_berge") or {}, S.get("hx") or {}
     for o in O["orte"]:
         i = o["id"]
-        for h in B.get(i, []) if o.get("berg") else (((S.get("h") or {}).get(i) or {}).get("l") or []) + [x[:11] for x in X.get(i, {}).values()]:
+        for h in (B.get(i, []) if o.get("berg") else ((S.get("h") or {}).get(i) or {}).get("l") or []) + [x[:11] for x in X.get(i, {}).values()]:
             w = Q.km(h[6], h[7], *o["p"]) / o["km"]
             if h[0] not in wo or w < wo[h[0]][0]: wo[h[0]] = (w, i, h)
     aus = {o["id"]: [] for o in O["orte"]}
@@ -233,8 +237,8 @@ def aufgaben(S, O, H, jetzt):
                 if x is None: a.append(((1 if j == 0 else 3, j, i, m), o["id"], d, m))
                 elif jetzt - x[1] > ALT_SAISON: a.append(((5, x[1], i, m), o["id"], d, m))
         for n, h in enumerate(l):
-            x = P.get(str(h[0]))
-            if x is None: a.append(((0 if n < (16 if o.get("berg") else 6) else 2 if n < (40 if o.get("berg") else SPITZE) else 4, n, i, 0), o["id"], h[0], 0))
+            x = P.get(str(h[0])); vor = o.get("r") == VORRANG and h[10] in (3, 5, 6)                       # Haeuser in Suedtirol ganz zuerst, danach fragt die Familie
+            if x is None: a.append(((0 if vor or n < (16 if o.get("berg") else 6) else 2 if n < (40 if o.get("berg") else SPITZE) else 4, n - 1000 * vor, i, 0), o["id"], h[0], 0))
             elif jetzt - x[2] > (ALT_PREIS if x[0] else ALT_PREIS / 3): a.append(((5, x[2], i, 0), o["id"], h[0], 0))
     return sorted(a)
 

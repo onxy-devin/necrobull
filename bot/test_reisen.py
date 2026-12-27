@@ -181,6 +181,27 @@ def test_reihenfolge_und_schluessel():
     assert all(o["k"] for o in O["orte"] if not o.get("neu")) and all(r[2] is Q.KOPF for r in n.rufe) and "github.io" in Q.KOPF["User-Agent"]
 
 
+def test_wandergegend_ohne_eigene_liste():
+    """Schwarzwald, Allgaeu und Harz haben keine eigene Liste: Ihre Hotels kommen aus der Liste des ganzen Landes, auch wenn die schon einmal durch war."""
+    sw, sy, me = ORT["schwarzwald"], ORT["sylt"], ORT["meran"]; lk = sy["lk"]; o2 = {**O, "orte": [sw, sy, me]}; h = lambda d, p, art="Hotel": {"name": "Haus %d" % d, "key": "g187275-d%d" % d, "accommodation_type": art, "url": "https://www.tripadvisor.com/Hotel_Review-g187275-d%d-Reviews-Haus_%d-X.html" % (d, d), "review_summary": {"rating": 4.5, "count": 300}, "geo": {"latitude": p[0], "longitude": p[1]}, "image": "", "merchandising_labels": []}
+    l = [h(7000 + n, sw["p"]) for n in range(12)] + [h(8000 + n, sy["p"]) for n in range(5)] + [h(9001, [50.1, 8.7])]
+    n = Netz({"list?": lambda u: {"error": None, "result": {"total_count": len(l), "list": l if "offset=0" in u else []}}}); aus = io.StringIO()
+    S = {"_berge": {"meran": [[n_, 1, "x", "", 4.5, 90, *me["p"], "", 0, 0] for n_ in range(20)]}, "tp": {lk: {"ab": 3000, "t": JETZT - 500, "n": 3000}}}
+    with contextlib.redirect_stdout(aus): R.toepfe(S, o2, n, JETZT, time.monotonic() + 20)
+    assert len(S["hx"]["schwarzwald"]) == 12 and "meran" not in S["hx"], aus.getvalue()
+    H = R.hotels(S, o2); assert len(H["schwarzwald"]) == 12 and len(H["meran"]) == 20 and any(lk in r[1] for r in n.rufe); m = len(n.rufe)
+    with contextlib.redirect_stdout(aus): R.toepfe(S, o2, n, JETZT + 600, time.monotonic() + 20)
+    assert not any(lk in r[1] for r in n.rufe[m:])                                                                                                   # danach ist der Topf wieder fertig
+
+
+def test_haeuser_in_suedtirol_zuerst():
+    """Haeuser in Suedtirol bekommen vor allen anderen einen Preis, danach geht es weiter wie bisher."""
+    b = [o for o in O["orte"] if o.get("r") == R.VORRANG][:2]; andere = ORT["side"]; h = lambda d, art: [d, 1, "Haus %d" % d, "", 4.5, 50, 46.6, 11.1, "", 0, art]
+    H = {o["id"]: [] for o in O["orte"]}; H[b[0]["id"]] = [h(n, 6 if n % 2 else 0) for n in range(100, 180)]; H[b[1]["id"]] = [h(n, 3) for n in range(200, 230)]; H["side"] = [h(n, 6) for n in range(300, 330)]
+    a = R.aufgaben({}, O, H, JETZT); v = a[:70]; assert all(q[1] != "side" and q[3] == 0 for q in v) and {q[2] for q in v} == {n for n in range(100, 180) if n % 2} | set(range(200, 230)) and all(q[0][0] == 0 for q in v)
+    assert a[70][0][0] == 0 and {q[1] for q in a[70:]} >= {"side", b[0]["id"]} and [q[0][0] for q in a] == sorted(q[0][0] for q in a)
+
+
 def test_wetterpunkt():
     """Das Wetter kommt vom Strand, nicht aus dem Gebirge in der Mitte der Insel. Alte Werte von dort werden einmal neu geholt."""
     k = ORT["kreta"]; h = lambda d, la, lo: [d, 1, "Hotel %d" % d, "", 4.5, 500, la, lo, "", 0, 0]
