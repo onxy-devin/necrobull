@@ -33,6 +33,11 @@ def test_bad_im_ort():
     assert f("Hotel mit Tennis, Minigolf, Hallenbad und Sauna", 0) == {"Pool", "Sauna"}; x = {}; A.merkmale("romantisches chalet mit finnischer sauna im garten", 6, x); assert "finnischer sauna im garten" in x[12]; x = {}; assert not A.merkmale("die sauna der therme meran", 6, x) & 4096 and "sauna der therme" in x[-12] and 12 not in x
 
 
+def test_korrektur():
+    assert not bits("Und mal ehrlich: Wer braucht schon Whirlpool und Sauna wenn der Gebirgsbach gleich neben dem Hof vorbeirauscht?") and bits("Ein Urlaub, ohne auf Annehmlichkeiten wie Sauna verzichten zu müssen") == {"Sauna"}
+    k = next(iter(A.KORREKTUR)); F = A.Fertig({"z": {"1": ["https://" + k + "/", 0, 1], "2": ["https://x.it/", 0, 1]}, "e": {"1": [4096 | 512 | 32, 9, 0, A.FASSUNG, "https://" + k + "/"], "2": [4096, 9, 0, A.FASSUNG, "https://x.it/"]}}); assert F.hat(1) == (32, k) and F.hat(2) == (4096, "x.it")
+
+
 def test_unklar():
     """Steht die Sauna nur in der Naehe des Bades im Ort, sagt die Seite "nicht sicher"."""
     f = lambda t: A.merkmale(A.text("<body>" + t + "</body>"), 6) & (4096 | A.UNSICHER)

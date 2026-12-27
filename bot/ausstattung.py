@@ -55,7 +55,7 @@ UMFELD = re.compile(r"in (?:der|unserer|nächster|unmittelbarer|direkter) (?:\w+
 HAUS = re.compile(r"ausstattung|unser|im haus|wohnung|appart|zimmer|residence|inklusiv|wellness|\bspa\b|dotazion|amenit|facilit|servic|serviz|leistung")
 FREIZEIT = re.compile(r"tennis|minigolf|kegel|reit(?:en|stall|hof|sport|schule)|eislauf|bowling|\bgolf|museum|museen|biblioth|\bkino\b|squash|rodel|langlauf|skilift|seilbahn|kletter|paragleit|apotheke|supermarkt|bushaltestelle|theater")
 UNSICHER = 1 << 15                                                    # Die Seite spricht von Wellness, nennt aber keine Sauna: Dann wissen wir es nicht, statt "nein" zu sagen
-KEIN = re.compile(r"(?:\bkeine?n?\b|\bohne\b|\bnicht\b|\bno\b|\bnot\b|\bwithout\b|\bsenza\b|\bnon\b|\bsin\b)[^.!?,;]{0,18}$")
+KEIN = re.compile(r"(?:\bkeine?n?\b|\bohne\b|\bnicht\b|\bno\b|\bnot\b|\bwithout\b|\bsenza\b|\bnon\b|\bsin\b)[^.!?,;]{0,18}$|(?:wer braucht|chi ha bisogno|who needs)[^.!?;]{0,48}$")          # auch: "Wer braucht schon Whirlpool und Sauna, wenn der Bach vorbeirauscht?"
 NICHT_TIER = re.compile(r"(?:keine|nicht|no |not |non |leider)[^.!?]{0,40}(?:hund|haustier|pets?|dogs?|animali|erlaubt|gestattet|allowed|ammess|möglich)|(?:hund|haustier|pets?|animali)[^.!?]{0,30}(?:nicht|not|non|leider)")
 
 
@@ -366,12 +366,17 @@ def sichere(S):
     except Exception as e: print("Ausstattung: Zwischenspeicher nicht geschrieben (%s)" % e)
 
 
+# Von Hand nachgesehen und falsch gelesen: Name der Website: (was weg muss, was dazu kommt)
+KORREKTUR = {"www.heiserhof-ratschings.com": (4096 | 512, 0)}
+
+
 class Fertig:
     """Was reisen.py und berge.py daraus lesen: hat("123") = (Bits oder None, Website ohne https:// oder "")"""
     def __init__(s, S=None): S = lade() if S is None else S; s.z, s.e = S.get("z") or {}, S.get("e") or {}
     def hat(s, k):
         k = str(k); z, e = s.z.get(k) or ["", 0, 0], s.e.get(k); b = e[0] if e and e[0] is not None else None
         if z[1]: b = (b or 0) | z[1] if b is not None or z[1] & 4096 else z[1]          # was in der Karte steht, zaehlt auch ohne gelesene Website
+        kw, kd = KORREKTUR.get(urllib.parse.urlsplit(z[0] or "").hostname or "", (0, 0)); b = b & ~kw | kd if b is not None else b
         u = "" if e and len(e) > 5 and e[5] and e[4] == z[0] else re.sub(r"^https?://", "", z[0] or ""); return b, (u.rstrip("/") if len(u) <= 120 and not re.search(r"[\s\"'<>\\]", u) else "")
 
 
