@@ -17,7 +17,7 @@ import reisen as RE
 import reisen_quellen as Q
 
 CACHE = Path.home() / ".cache" / "necrobull" / "ausstattung.json.gz"
-TAG, FASSUNG = 86400, 4                                               # FASSUNG hochzaehlen, wenn alle Websites neu gelesen werden sollen
+TAG, FASSUNG = 86400, 5                                               # FASSUNG hochzaehlen, wenn alle Websites neu gelesen werden sollen
 ALT_SEITE, ALT_ADRESSEN, JE_LAUF, FAEDEN, GROSS = 120 * TAG, 60 * TAG, 150, 12, 700_000
 VORRANG = "Südtirol"
 NAME = "NecroBull"
@@ -51,7 +51,7 @@ BAD = re.compile(BAD)
 THERME = re.compile(r"therme\b|\btherm(?:en|al\w*)\b|\bterme\b")                    # Beschreibt die Seite gerade die Therme im Ort, gehoeren Pool und Whirlpool dorthin
 WOHL = re.compile(r"wellness|\bspa\b|benessere|\btherm(?:e|en|al\w*)\b|\bterme\b|dampfbad|hamm?am|infrarot|wohlfühl(?:bereich|oase)|relax(?:bereich|zone|oase|area)|ruheraum")
 STARK = re.compile(r"unser|hauseigen|eigene|im haus|privat|our |nostr|in-house")          # Damit ist sicher das eigene Haus gemeint
-UMFELD = re.compile(r"umgebung|in der nähe|(?:freizeit|ausflugs|sport)(?:angebot|möglichkeit|tipp|aktivität|einrichtung|anlage|ziel)\w*|sehenswürdig|dintorni|vicinanze|surrounding|nearby|in the area|things to do")          # Ueberschrift, unter der aufgezaehlt wird, was es im Ort gibt
+UMFELD = re.compile(r"in (?:der|unserer|nächster|unmittelbarer|direkter) (?:\w+ )?umgebung|in der nähe|(?:freizeit|ausflugs)(?:angebot|möglichkeit|tipp|aktivität|einrichtung|anlage|ziel)\w*|sportmöglichkeit\w*|sehenswürdig|dintorni|vicinanze|surroundings|nearby|in the area|things to do")          # Ueberschrift, unter der aufgezaehlt wird, was es im Ort gibt
 HAUS = re.compile(r"ausstattung|unser|im haus|wohnung|appart|zimmer|residence|inklusiv|wellness|\bspa\b|dotazion|amenit|facilit|servic|serviz|leistung")
 FREIZEIT = re.compile(r"tennis|minigolf|kegel|reit(?:en|stall|hof|sport|schule)|eislauf|bowling|\bgolf|museum|museen|biblioth|\bkino\b|squash|rodel|langlauf|skilift|seilbahn|kletter|paragleit|apotheke|supermarkt|bushaltestelle|theater")
 UNSICHER = 1 << 15                                                    # Die Seite spricht von Wellness, nennt aber keine Sauna: Dann wissen wir es nicht, statt "nein" zu sagen
@@ -66,20 +66,30 @@ def text(h):
     return re.sub(r"\s+", " ", re.sub(r"(?:\|\s*)+", "| ", html.unescape(t + " | " + " | ".join(dazu)))).lower()[:500_000]
 
 
+MIT = re.compile(r"mit (?:\w+ und )?(?:pool|hallenbad|sauna|whirlpool|eigener|privater|finnischer)")          # "Ferienwohnungen mit Pool und Sauna"
+ANLAGE = re.compile(r"(?:bad|bäder|therme|zentrum|welt|anlage|hotel) mit")
+DRIN = re.compile(r"ausstattung|inklusiv|unser|im haus|wohnung|appart|zimmer|dotazion|amenit")
+
+
 def anderswo(t, a, b, satz, art):
-    """Ist hier das Bad im Ort gemeint und nicht das eigene? Lieber einmal zu viel: Hat das Haus wirklich eine Sauna, steht sie auf seiner Website mehr als einmal."""
-    if FREMDES.search(satz) or re.search(r"therme\b|\bthermen\b|\bterme\b", satz) and not STARK.search(satz): return True
-    if EIGEN.search(satz): return False
-    if BAD.search(t[max(0, a - 420):b + 60]): return True
-    if WEIT.search(satz) or THERME.search(t[max(0, a - 170):b + 90]) or art in KUECHE_NUR and len(set(FREIZEIT.findall(satz))) > 1: return True
-    vor = t[max(0, a - 200):a]; m = None
-    for m in UMFELD.finditer(vor): pass
-    return bool(m) and not HAUS.search(vor[m.end():])
+    """Ist hier das Bad im Ort gemeint? 0 = nein, das eigene Haus. 1 = ja. 2 = unklar: Dann sagt die Seite spaeter "nicht sicher" statt "nein"."""
+    if FREMDES.search(satz): return 1
+    if STARK.search(satz): return 0
+    if re.search(r"therme\b|\bthermen\b|\bterme\b", satz) or BAD.search(re.split(r"[.!?]\s|\|", t[max(0, a - 260):a])[-1] + re.split(r"[.!?]\s|\|", t[a:b + 260])[0]): return 1          # der ganze Satz, auch wenn er lang ist
+    if MIT.search(satz) and not ANLAGE.search(satz): return 0
+    def davor(r, n, haus):                                             # Steht kurz davor das Bad im Ort, ohne dass danach wieder vom Haus die Rede ist?
+        vor = t[max(0, a - n):a]; m = None
+        for m in r.finditer(vor): pass
+        return bool(m) and not haus.search(vor[m.end():])
+    if davor(BAD, 420, DRIN) or BAD.search(t[b:b + 170]): return 2
+    if EIGEN.search(satz): return 0
+    if WEIT.search(satz) or art in KUECHE_NUR and len(set(FREIZEIT.findall(satz))) > 1: return 1
+    return 2 if davor(THERME, 170, DRIN) or THERME.search(t[b:b + 90]) or len(satz) < 60 and davor(UMFELD, 200, HAUS) else 0
 
 
 def merkmale(t, art=0, belege=None):
     """Bits aus dem Text einer Website. In belege landet zu jedem Merkmal die Stelle, an der es stand."""
-    o = 0
+    o = unklar = 0
     for bit, r in MERKMALE.items():
         if bit == 3 and art not in KUECHE_NUR: continue
         for m in r.finditer(t):
@@ -88,9 +98,9 @@ def merkmale(t, art=0, belege=None):
                 if NICHT_TIER.search(satz): continue
             elif KEIN.search(re.split(r"[.!?|]", davor)[-1]): continue
             weg = bit in (0, 9, 12) and anderswo(t, a, b, satz, art); belege is not None and belege.setdefault(-bit if weg else bit, (davor[-60:] + t[a:b + 60]).strip())
-            if weg: continue
+            if weg: unklar |= weg == 2 and bit == 12; continue
             o |= 1 << bit; break
-    return o if o & 4096 or not WOHL.search(t) else o | UNSICHER
+    return o if o & 4096 or not unklar and not WOHL.search(t) else o | UNSICHER
 
 
 # ================================================================ Eine Website lesen
