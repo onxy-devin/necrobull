@@ -129,8 +129,9 @@ jobs:
         run: |
           # Nur Laeufe der letzten 20 Minuten zaehlen, ohne diesen hier. Vorher zaehlte ein Lauf mit, der bei GitHub seit dem 7.12.2026
           # auf "wartet" haengt, darum riss die Kette ab und die Seite wurde nur noch etwa alle 40 Minuten gerechnet.
+          # Und nur Laeufe, die nach diesem hier gestartet sind: Sonst warten zwei gleichzeitige Laeufe aufeinander und keiner startet den naechsten (so am 27.12.2026).
           seit=$(date -u -d "20 minutes ago" +%Y-%m-%dT%H:%M:%SZ)
-          andere=$(gh run list -R "$REPO" --workflow=dashboard.yml --limit 20 --json databaseId,status,createdAt --jq "[.[] | select(.databaseId != $GITHUB_RUN_ID and .status != \"completed\" and .createdAt > \"$seit\")] | length")
+          andere=$(gh run list -R "$REPO" --workflow=dashboard.yml --limit 20 --json databaseId,status,createdAt --jq "[.[] | select(.databaseId > $GITHUB_RUN_ID and .status != \"completed\" and .createdAt > \"$seit\")] | length")
           echo "Andere Laeufe: $andere"
           if [ "$andere" -lt 1 ]; then
             gh workflow run dashboard.yml -R "$REPO"
