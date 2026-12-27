@@ -290,7 +290,7 @@ def zuordnen(S, O, H, V):
 
 # ================================================================ Lesen, was dran ist
 def lesen(S, O, H, V, jetzt, ende):
-    """Zuerst Suedtirol: erst Ferienwohnungen, Hoefe und Villen, dann Hotels. Danach die anderen Berge, danach der Rest der Welt nach Beliebtheit."""
+    """Zuerst Suedtirol: erst Ferienwohnungen, Hoefe und Villen, dann Hotels. Danach die anderen Berge, danach der Rest der Welt nach Beliebtheit. Was mit alten Regeln gelesen wurde, zaehlt dabei wie neu."""
     Z, E = S.setdefault("z", {}), S.setdefault("e", {}); a, je = [], {}
     for k, z in Z.items():
         if z[0]: h = urllib.parse.urlsplit(z[0]).hostname; je[h] = je.get(h, 0) + 1
@@ -301,7 +301,7 @@ def lesen(S, O, H, V, jetzt, ende):
             if not z or not z[0] or je.get(urllib.parse.urlsplit(z[0]).hostname, 0) > 4: continue                 # dieselbe Website bei vielen Haeusern: eine Agentur, dort stehen auch fremde Haeuser
             if e and e[3] == FASSUNG and e[4] == z[0]:
                 if e[0] is not None and jetzt - e[1] < ALT_SEITE or e[0] is None and (e[2] >= 3 or jetzt - e[1] < 9 * TAG * e[2]): continue
-            a.append(((bool(e), not s, not o.get("berg"), hotel if s else 0, n, i), k, z[0], art, name))
+            a.append(((bool(e) and e[3] == FASSUNG, not s, not o.get("berg"), hotel if s else 0, n, i), k, z[0], art, name))
     a.sort(); offen = len(a); da, liste = set(), []
     for q in a:
         h = urllib.parse.urlsplit(q[2]).hostname

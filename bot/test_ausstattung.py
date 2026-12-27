@@ -85,6 +85,14 @@ def test_zuordnen():
     assert A.Fertig({"z": {"5": ["", 4097, 1]}}).hat(5) == (4097, "") and A.Fertig({"z": {"5": ["http://a.it/x\"y", 0, 1]}}).hat(5)[1] == ""
 
 
+def test_alte_regeln():
+    """Sind die Regeln neu, kommen die Haeuser in Suedtirol zuerst wieder dran, nicht erst nach dem Rest der Welt."""
+    O = {"orte": [{"id": "rom", "r": "Italien", "p": [41.9, 12.5], "km": 8}, {"id": "meran", "r": "Südtirol", "p": [46.67, 11.16], "km": 8, "berg": 1}]}; H = {"rom": [[1, 1, "Roma", "", 4.5, 90, 41.9, 12.5, "", 0, 0]], "meran": [[2, 1, "Alpenhof", "", 4.5, 90, 46.67, 11.16, "", 0, 0]]}
+    ST = {"z": {"1": ["http://roma.it/", 0, 5], "2": ["http://alpenhof.it/", 0, 5]}, "e": {"2": [1, 900, 0, A.FASSUNG - 1, "http://alpenhof.it/"]}}; echt, je, dran = A.lies, A.JE_LAUF, []; A.lies = lambda u, art, s, name: dran.append(u) or {"b": 4096, "u": u, "n": 1}; A.JE_LAUF = 1
+    try: A.lesen(ST, O, H, {}, 1000, time.monotonic() + 30); assert dran == ["http://alpenhof.it/"] and ST["e"]["2"][0] == 4096; A.lesen(ST, O, H, {}, 1001, time.monotonic() + 30); assert dran[1:] == ["http://roma.it/"]
+    finally: A.lies, A.JE_LAUF = echt, je
+
+
 def test_quellen():
     a = A.aus_odh({"Items": [{"Shortname": "Hof  X", "Latitude": 46.1, "Longitude": 11.2, "AccoDetail.de.Website": "http://hof-x.it"}, {"Shortname": "Ohne", "Latitude": 46.1, "Longitude": 11.2, "AccoDetail.de.Website": None}, {"Shortname": "Kaputt"}]}); assert a == [[46.1, 11.2, "Hof X", "http://hof-x.it/", 0]], a
     b = A.aus_osm({"elements": [{"type": "node", "lat": 47, "lon": 11, "tags": {"name": "H", "website": "https://h.at", "sauna": "yes", "swimming_pool": "indoor", "dog": "no"}}, {"type": "way", "center": {"lat": 47, "lon": 11}, "tags": {"name": "S", "sauna": "yes"}}, {"type": "node", "lat": 47, "lon": 11, "tags": {"name": "leer"}}]}); assert b == [[47, 11, "H", "https://h.at/", 4097], [47, 11, "S", "", 4096]], b
