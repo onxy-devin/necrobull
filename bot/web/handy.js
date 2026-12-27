@@ -2,14 +2,14 @@
    Laeuft vor den anderen Programmen, damit mitgebrachte Listen schon da sind, wenn die Seite sie liest. */
 (function () {
   "use strict";
-  var D_ = document, W = window, ua = navigator.userAgent, web = /^https?:$/.test(location.protocol), basis = location.pathname.replace(/[^\/]*$/, ""), LISTEN = ["nb_hell", "nb_aktien", "nb_reisen", "nb_kasse", "nb_wahl"], ruf = null;
+  var D_ = document, W = window, ua = navigator.userAgent, web = /^https?:$/.test(location.protocol), basis = location.pathname.replace(/[^\/]*$/, ""), LISTEN = ["nb_hell", "nb_aktien", "nb_reisen", "nb_kasse"], ruf = null;
   var app = navigator.standalone === true || !!(W.matchMedia && (matchMedia("(display-mode:standalone)").matches || matchMedia("(display-mode:fullscreen)").matches)), ipad = /iPad/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1, ios = /iPhone|iPod/.test(ua) || ipad, android = /Android/.test(ua), mac = /Macintosh/.test(ua) && !ipad, chrom = /Chrome|CriOS|Edg/.test(ua), firefox = /Firefox|FxiOS/.test(ua), drin = android && (/; wv\)|FBA[NV]|FB_IAB|Instagram|Snapchat|TikTok|musical_ly|Line\//.test(ua));          // drin: im eingebauten Browser einer anderen App, dort kann man nichts installieren
   var SEITE = /aktien\.html/.test(location.pathname) || D_.body && D_.body.classList.contains("firma") && !D_.body.classList.contains("reise") ? "aktien" : D_.body && D_.body.classList.contains("reise") ? "reisen" : "btc", NAME = { btc: "NecroBull", aktien: "NB Aktien", reisen: "NB Reisen" }[SEITE];
 
   if (app) { D_.documentElement.classList.add("alsapp"); auspacken(); }
 
   // ------------------------------------------------------------ Hell und Dunkel: Die Wahl gilt fuer alle Seiten. Ohne Wahl bleibt es dunkel, "auto" richtet sich nach dem Geraet.
-  var MODI = [["dunkel", "Dunkel"], ["hell", "Hell"], ["auto", "Automatisch"]], modus = "dunkel", geraet = W.matchMedia && matchMedia("(prefers-color-scheme:light)"); try { modus = localStorage.getItem("nb_hell") || "dunkel"; } catch (e) { }
+  var MODI = [["dunkel", "Dunkel"], ["hell", "Hell"], ["auto", "Automatisch"]], modus = "dunkel", geraet = W.matchMedia && matchMedia("(prefers-color-scheme:light)"); try { modus = localStorage.getItem("nb_hell") || W.NB_MODUS || "dunkel"; } catch (e) { }
   W.NB_HELL = modus === "hell" || modus === "auto" && !!geraet && geraet.matches;
   if (W.NB_HELL) { D_.documentElement.classList.add("hell"); var tc = D_.querySelector("meta[name=theme-color]"); if (tc) tc.content = "#dfe9f8"; }
   // Wechselt das Geraet, laedt die Seite neu. Erst nach kurzer Pause und nur im Vordergrund: Das iPhone probiert beim Schliessen beide Farben kurz aus.

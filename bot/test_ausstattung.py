@@ -1,0 +1,84 @@
+"""Prueft das Lesen der Haus-Websites mit nachgestellten Seiten, ohne Internet. python3 test_ausstattung.py"""
+import http.server, json, sys, threading, time, urllib.parse
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import aktien_quellen as AQ
+AQ.ATEM = 0
+import ausstattung as A
+
+N = ["Pool", "Klima", "WLAN", "Küche", "Wasch", "Park", "Strand", "Balkon", "Tiere", "Whirl", "Meer", "Arbeit", "Sauna", "Kamin", "Lade"]
+def bits(t, art=0): x = A.merkmale(A.text("<html><body>" + t + "</body></html>"), art); return {n for i, n in enumerate(N) if x & 1 << i}
+
+
+def test_woerter():
+    for t, soll in (("Unser Wellnessbereich mit finnischer Sauna, Biosauna und Infrarotkabine", "Sauna"), ("Leider haben wir keine Sauna.", ""), ("Entspannen Sie in der Sauna. Keine Haustiere.", "Sauna"), ("Die Therme Meran mit Saunalandschaft ist 5 Minuten zu Fuß entfernt", ""),
+        ("Öffentliches Hallenbad mit Sauna in der Nähe", ""), ("Panorama-Hallenbad und Saunawelt", "Pool Sauna"), ("Hallenbad im Dorf, 2 km entfernt", ""), ("Eigener Pool im Garten, kostenloser Parkplatz und WLAN", "Pool Park WLAN"), ("Hunde sind bei uns willkommen", "Tiere"), ("Haustiere sind nicht erlaubt", ""), ("Leider sind keine Hunde erlaubt", ""),
+        ("Unsere Küche verwöhnt Sie mit Spezialitäten", ""), ("E-Bike Ladestation im Haus", ""), ("Ladestation für Elektroautos (Wallbox)", "Lade"), ("Romantischer Kamin in der Stube", "Kamin"), ("Whirlpool auf der Dachterrasse mit Bergblick", "Balkon Whirl"), ("Area benessere con sauna finlandese e piscina coperta. Parcheggio gratuito. Animali ammessi.", "Pool Park Tiere Sauna"),
+        ("Animali non ammessi", ""), ("Free wifi, sauna and hot tub. Pets allowed.", "WLAN Tiere Whirl Sauna"), ("No pets allowed. No sauna.", ""), ('<img src=x alt="Sauna mit Blick auf die Berge">', "Sauna"), ("<script>var a='sauna pool'</script>", ""), ("Zimmer ohne Balkon", ""), ("Nicht nur zum Wandern: In unserer Sauna wird es warm", "Sauna"),
+        ("Direkt neben dem öffentlichen Schwimmbad", ""), ("<li>Sauna</li><li>kein Aufzug</li>", "Sauna"), ("<li>kein Aufzug</li><li>Sauna</li>", "Sauna"), ("Freie Benutzung von Sauna und Whirlpool, nur wenige Minuten vom Zentrum entfernt.", "Whirl Sauna"), ("Sauna im Nachbarhotel gegen Gebühr", ""), ("Hallenbad, 3 km", "")):
+        assert bits(t) == set(soll.split()), (t, bits(t), soll)
+    assert bits("Voll ausgestattete Küche mit Geschirrspüler", 3) == {"Küche"} and not bits("Voll ausgestattete Küche mit Geschirrspüler", 0)
+
+
+def test_adressen():
+    for u, soll in (("www.hotel-alpin.it", "http://www.hotel-alpin.it/"), ("https://www.müller-hof.it/de", "https://www.xn--mller-hof-q9a.it/de"), ("https://www.booking.com/hotel/x", ""), ("http://127.0.0.1/x", ""), ("javascript:alert(1)", ""), ("http://a:b@x.it", ""), ("https://hotel.it:8080/", ""), ("http://localhost", ""), ("https://de-de.facebook.com/h", ""), ("http://169.254.169.254/", ""), ("hotel", ""), ("https://www.suedtirol.info/x", ""), ("http://x.it/a; http://y.it", "http://x.it/a"), (None, "")):
+        assert A.adresse(u).lower() == soll.lower(), (u, A.adresse(u), soll)
+
+
+SEITEN = {
+    "/": '<html lang="de"><body><p>%s</p><a href="/de/wellness">Wellness</a><a href="/ausstattung.html">Ausstattung</a><a href="/impressum">Impressum</a><a href="https://anders.example/spa">Spa</a><a href="/prospekt-sauna.pdf">Prospekt</a></body></html>' % ("Willkommen im Haus Sonnblick. " * 12),
+    "/de/wellness": "<html><body>Unsere finnische Sauna und der Whirlpool</body></html>", "/ausstattung.html": "<html><body><li>Parkplatz</li><li>Waschmaschine</li></body></html>", "/zu": "<html><body>Sauna</body></html>", "/js": "<html><body><div id=app></div><script src=x></script></body></html>" + " " * 4100,
+}
+class S(http.server.BaseHTTPRequestHandler):
+    robots, gesehen = "User-agent: *\nDisallow: /zu\n", []
+    def log_message(s, *a): pass
+    def do_GET(s):
+        p = urllib.parse.urlsplit(s.path).path; S.gesehen.append((p, s.headers["User-Agent"]))
+        if p == "/robots.txt": c, t, a = (200, S.robots, "text/plain") if S.robots is not None else (404, "", "text/plain")
+        elif p == "/weg": s.send_response(302); s.send_header("Location", "https://www.booking.com/x"); s.end_headers(); return
+        elif p == "/bild": c, t, a = 200, "sauna", "image/png"
+        else: c, t, a = (200, SEITEN[p], "text/html; charset=utf-8") if p in SEITEN else (404, "weg", "text/html")
+        b = t.encode("utf-8"); s.send_response(c); s.send_header("Content-Type", a); s.send_header("Content-Length", str(len(b))); s.end_headers(); s.wfile.write(b)
+
+
+def test_lesen():
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), S); threading.Thread(target=srv.serve_forever, daemon=True).start(); u = "http://127.0.0.1:%d" % srv.server_port; echt = A.adresse
+    A.adresse = lambda x: x if str(x).startswith(u) else echt(x)          # nur fuer den Test: der eigene Rechner ist sonst gesperrt
+    try:
+        r = A.lies(u + "/", 3); w = {n for i, n in enumerate(N) if r["b"] & 1 << i}; assert w == {"Sauna", "Whirl", "Park", "Wasch"} and r["n"] == 3, (r, w)
+        p = [x for x, _ in S.gesehen]; assert p == ["/robots.txt", "/", "/de/wellness", "/ausstattung.html"], p; assert all("NecroBull" in x for _, x in S.gesehen)
+        for pfad, was in (("/zu", PermissionError), ("/js", ValueError), ("/weg", Exception), ("/bild", ValueError), ("/fehlt", Exception)):
+            try: A.lies(u + pfad); raise AssertionError(pfad + " haette nicht gehen duerfen")
+            except was as e: assert not isinstance(e, AssertionError), e
+        assert not any("booking" in x for x, _ in S.gesehen); S.robots = None; assert A.lies(u + "/zu" if False else u + "/", 0)["n"] == 3; S.robots = "User-agent: NecroBull\nDisallow: /\n"
+        try: A.lies(u + "/"); raise AssertionError("robots.txt missachtet")
+        except PermissionError: pass
+    finally: A.adresse = echt; srv.shutdown()
+
+
+def test_zuordnen():
+    L = [[46.67, 11.16, "Hotel Alpenhof", "http://alpenhof.it/", 0], [46.6705, 11.1605, "Residence Alpenblick", "http://blick.it/", 0], [46.69, 11.16, "Alpenhof", "http://weit.it/", 0]]; L = [q + [A.namen(q[2])] for q in L]
+    assert A.finde(46.6701, 11.1601, "Alpenhof", L)[3] == "http://alpenhof.it/" and A.finde(46.6705, 11.1604, "Alpenblick Residence", L)[3] == "http://blick.it/" and A.finde(46.6702, 11.1602, "Hotel Sonne", L) is None and A.finde(46.71, 11.2, "Alpenhof", L) is None
+    assert A.finde(46.6725, 11.16, "Villa Alpenhof", L) is None and A.finde(46.6745, 11.16, "Alpenhof", L)[3] == "http://alpenhof.it/"; assert A.namen("B&B Haus am See") == ({"see"}, {"p", "v"}) and A.namen("Residence") == ({"residence"}, {"r"})
+    O = {"orte": [{"id": "meran", "r": "Südtirol", "p": [46.67, 11.16], "km": 8, "berg": 1}]}; H = {"meran": [[111, 1, "Alpenhof", "", 4.5, 90, 46.6701, 11.1601, "", 0, 0], [222, 1, "Haus Fremd", "", 4.5, 90, 46.67, 11.16, "", 0, 3]]}; V = {"meran": [["Villa Alpenblick", 0, 3, "Meran", 300, 46.6705, 11.1605]]}
+    ST = {"adr": {"meran": {"t": 5, "l": [q[:5] for q in L]}}}; assert A.zuordnen(ST, O, H, V) == 2 and ST["z"]["111"][0] == "http://alpenhof.it/" and ST["z"]["222"][0] == "" and ST["z"][A.schluessel_v(V["meran"][0])][0] == "http://blick.it/"; assert A.zuordnen(ST, O, H, V) == 0
+    echt = A.lies; A.lies = lambda u, art, s: {"b": 4096 if "alpenhof" in u else 1, "u": u, "n": 1}
+    try: A.lesen(ST, O, H, V, 1000, time.monotonic() + 30)
+    finally: A.lies = echt
+    F = A.Fertig(ST); assert F.hat(111) == (4096, "alpenhof.it") and F.hat(222) == (None, "") and F.hat(A.schluessel_v(V["meran"][0])) == (1, "blick.it") and F.hat(999) == (None, "")
+    A.lies = lambda *a: 1 / 0
+    try: A.lesen(ST, O, H, V, 2000, time.monotonic() + 30); assert ST["e"]["111"][0] == 4096          # frisch gelesen: kein zweiter Besuch
+    finally: A.lies = echt
+    assert A.Fertig({"z": {"5": ["", 4097, 1]}}).hat(5) == (4097, "") and A.Fertig({"z": {"5": ["http://a.it/x\"y", 0, 1]}}).hat(5)[1] == ""
+
+
+def test_quellen():
+    a = A.aus_odh({"Items": [{"Shortname": "Hof  X", "Latitude": 46.1, "Longitude": 11.2, "AccoDetail.de.Website": "http://hof-x.it"}, {"Shortname": "Ohne", "Latitude": 46.1, "Longitude": 11.2, "AccoDetail.de.Website": None}, {"Shortname": "Kaputt"}]}); assert a == [[46.1, 11.2, "Hof X", "http://hof-x.it/", 0]], a
+    b = A.aus_osm({"elements": [{"type": "node", "lat": 47, "lon": 11, "tags": {"name": "H", "website": "https://h.at", "sauna": "yes", "swimming_pool": "indoor", "dog": "no"}}, {"type": "way", "center": {"lat": 47, "lon": 11}, "tags": {"name": "S", "sauna": "yes"}}, {"type": "node", "lat": 47, "lon": 11, "tags": {"name": "leer"}}]}); assert b == [[47, 11, "H", "https://h.at/", 4097], [47, 11, "S", "", 4096]], b
+
+
+if __name__ == "__main__":
+    n = 0
+    for k, f in list(globals().items()):
+        if k.startswith("test_"): f(); n += 1; print("ok", k)
+    print("%d Tests bestanden" % n)

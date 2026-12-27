@@ -8,12 +8,17 @@
   "ai": { "binding": "AI" },
   // Speicher fuer die fertigen Pruefungen der KI. Cloudflare legt ihn beim ersten Mal selbst an (kostenloser Tarif).
   "kv_namespaces": [{ "binding": "SPEICHER" }],
+  // Speicher fuer Konten und Familien-Abstimmungen (konto.js). Auch den legt Cloudflare beim ersten Hochladen selbst an, im kostenlosen Tarif.
+  "durable_objects": { "bindings": [{ "name": "KONTEN", "class_name": "Konten" }, { "name": "WAHLEN", "class_name": "Wahl" }] },
+  "migrations": [{ "tag": "konten-1", "new_sqlite_classes": ["Konten", "Wahl"] }],
   // Nachtschicht: Montag bis Freitag nach dem US-Boersenschluss prueft die KI die vordersten Aktien, je Aufruf hoechstens drei.
   "triggers": { "crons": ["5,14,23,32,41,50,59 22 * * MON-FRI"] },
   "ratelimits": [
     { "name": "BREMSE", "namespace_id": "4711", "simple": { "limit": 8, "period": 60 } },
     { "name": "BREMSE_AUFTRAG", "namespace_id": "4713", "simple": { "limit": 12, "period": 60 } },
     { "name": "BREMSE_PREISE", "namespace_id": "4714", "simple": { "limit": 30, "period": 60 } },
+    { "name": "BREMSE_KONTO", "namespace_id": "4715", "simple": { "limit": 20, "period": 60 } },
+    { "name": "BREMSE_WAHL", "namespace_id": "4716", "simple": { "limit": 240, "period": 60 } },
     { "name": "GESAMT", "namespace_id": "4712", "simple": { "limit": 40, "period": 60 } }
   ],
   "observability": { "enabled": false }

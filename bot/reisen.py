@@ -27,7 +27,7 @@ ERDTEIL = {"n": ("g4",), "s": ("g4",), "i": ("g4",), "o": ("g4",), "a": ("g21", 
 # Uebliche Saison, bis die eigene Messung da ist (1 = Durchschnitt des Jahres)
 SAISON = {"mittelmeer": [.68, .68, .72, .82, .90, 1.08, 1.32, 1.38, 1.10, .88, .72, .72], "ruhig": [1.10, 1.08, 1.04, 1.0, .92, .92, 1.0, 1.0, .92, .96, .98, 1.08], "winter": [1.18, 1.18, 1.10, 1.0, .82, .72, .70, .74, .82, 1.0, 1.12, 1.32], "nord": [.76, .76, .80, .90, 1.0, 1.10, 1.36, 1.36, 1.05, .92, .76, .92], "berg": [1.14, 1.20, 1.06, .84, .78, .92, 1.14, 1.20, 1.0, .86, .74, 1.18]}
 WINTERSONNE = {"AE", "OM", "TH", "MV", "LK", "IN", "DO", "MX", "JM", "CU", "US", "KE"}
-DATEIEN = ("reisen.html", "seite.css", "aktien.css", "reisen.css", "hell.css", "handy.js", "haus.js", "terminal.js", "reisen_kern.js", "karte.js", "reisen_plan.js", "berge.js", "kasse.js", "wahl.js", "reisen_ki.js", "reisen.js", "ki.js")
+DATEIEN = ("reisen.html", "seite.css", "aktien.css", "reisen.css", "wahl.css", "hell.css", "konto.css", "handy.js", "konto.js", "haus.js", "terminal.js", "reisen_kern.js", "karte.js", "reisen_plan.js", "berge.js", "kasse.js", "wahl.js", "reisen_ki.js", "reisen.js", "ki.js")
 
 
 KARTE = FEST / "karte.json"
@@ -441,7 +441,7 @@ def geldkurse(S, netz, jetzt):
     except Exception as x: fehler("Wechselkurse", x)
 
 
-BNB_FASSUNG = "+gross"                                       # hochzaehlen, wenn alle Listen noch einmal gelesen werden sollen
+BNB_FASSUNG = "+sauna"                                       # hochzaehlen, wenn alle Listen noch einmal gelesen werden sollen
 BNB_GELD = {"TR": "TRY", "TH": "THB", "ZA": "ZAR", "BR": "BRL", "MX": "MXN", "US": "USD", "GB": "GBP", "DK": "DKK", "NO": "NOK", "SE": "SEK", "CZ": "CZK", "HU": "HUF", "CH": "CHF", "JP": "JPY", "HK": "HKD", "SG": "SGD", "CA": "CAD", "AU": "AUD"}
 
 
@@ -519,7 +519,7 @@ def sammle(S, O, netz, jetzt, zeit):
 
 
 # ================================================================ Ergebnis
-SP_H = ("z", "d", "g", "n", "u", "r", "c", "la", "lo", "b", "f", "a", "s", "m", "t", "sa", "sn", "p", "pm", "pn")
+SP_H = ("z", "d", "g", "n", "u", "r", "c", "la", "lo", "b", "f", "a", "s", "m", "t", "sa", "sn", "p", "pm", "pn", "e", "web")
 SP_B = ("z", "d", "n", "a", "pe", "sz", "be", "p", "mn", "r", "c", "la", "lo", "b", "e", "sh", "m", "t")
 
 
@@ -528,6 +528,10 @@ def spalten(sp, zeilen): return {"sp": sp, "w": [list(x) for x in zip(*zeilen)] 
 
 def werte_aus(S, O, H, jetzt):
     M, P, ST = S.get("m") or {}, S.get("p") or {}, S.get("s") or {}; hz, bz, orte, namen = [], [], [], []
+    try:
+        import ausstattung as AU
+        hat = AU.Fertig().hat                                                            # Sauna, Pool und Co. laut eigener Website des Hauses
+    except Exception as x: fehler("Ausstattung", x); hat = lambda k: (None, "")
     B = S.get("b") or {}; A = S.get("a") or {}
     for n, o in enumerate(O["orte"]):
         i = o["id"]; f, gemessen = saison((S.get("k") or {}).get(i), o); mitte = []
@@ -538,7 +542,7 @@ def werte_aus(S, O, H, jetzt):
             if p and p[0]: k = f[p[1] - 1] or 1; basis, pm, pn = round(p[0] / k), p[1], p[3]; mitte.append(basis)
             elif p: basis = 0          # schon gefragt, aber keine Buchungsseite hatte ein Angebot
             if m[3] and m[3] not in namen: namen.append(m[3])
-            hz.append([n, h[0], g, h[2], u, h[4], h[5], h[6], h[7], h[8], h[9], h[10], ST.get(str(h[0]), 0), m[0], m[1], m[2], namen.index(m[3]) if m[3] else -1, basis, pm, pn])
+            hz.append([n, h[0], g, h[2], u, h[4], h[5], h[6], h[7], h[8], h[9], h[10], ST.get(str(h[0]), 0), m[0], m[1], m[2], namen.index(m[3]) if m[3] else -1, basis, pm, pn, *hat(h[0])])
         for b in B.get("l", {}).get(i, []):
             m = M.get("b" + str(b[0])) or [None, None]; bz.append([n, b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7], b[8], b[9], b[10], b[11], b[12], b[13], b[14], m[0], m[1]])
         w = (S.get("w") or {}).get(i, {}); q = {k: o[k] for k in ("id", "n", "l", "r", "p", "km", "f", "art", "i", "g", "d", "auto", "wo", "al", "hoch", "zeit") if k in o}; q.update({k: 1 for k in ("stadt", "binnen", "insel", "mi", "berg") if o.get(k)})
@@ -557,7 +561,7 @@ def werte_aus(S, O, H, jetzt):
     import seite as SE, ki as KI
     try: ki = KI.adresse()
     except Exception: ki = None
-    mit = sum(1 for h in hz if h[17]); stand = {"hotels": len(hz), "preis": mit, "sterne": sum(1 for h in hz if h[12]), "saison": sum(1 for q in orte if q["sg"]), "wetter": sum(1 for q in orte if "w" in q), "bnb": len(bz), "karte": sum(1 for v in (S.get("osm") or {}).values() if v.get("t")), "fluege": sum(len(x) for x in ab.values()), "hinweise": A.get("t", 0)}
+    mit = sum(1 for h in hz if h[17]); stand = {"hotels": len(hz), "preis": mit, "sterne": sum(1 for h in hz if h[12]), "saison": sum(1 for q in orte if q["sg"]), "wetter": sum(1 for q in orte if "w" in q), "bnb": len(bz), "karte": sum(1 for v in (S.get("osm") or {}).values() if v.get("t")), "fluege": sum(len(x) for x in ab.values()), "hinweise": A.get("t", 0), "sauna": sum(1 for h in hz if (h[20] or 0) & 4096) + sum(1 for b in bz if b[14] & 4096), "web": sum(1 for h in hz if h[20] is not None)}
     w0 = next((w for w in (S.get("w") or {}).values() if w.get("von")), {})
     return {"D": {"bau": bau(), "ts": jetzt, "ki": ki, "laender": laender, "gruppen": O.get("gruppen") or {}, "start": [s[:4] for s in O.get("start") or []], "ab": O["ab"], "flughafen": O["flughafen"], "orte": orte, "ferien": (S.get("f") or {}).get("l") or {}, "flug": sorted(ab), "wj": [w0.get("von"), w0.get("bis")], "stand": stand},
             "hotels": {"ts": jetzt, "strand": namen, **spalten(SP_H, hz)}, "bnb": {"ts": jetzt, **spalten(SP_B, bz)}, "fluege": ab, "auto": {"ts": jetzt, "z": {o["id"]: [a["k"], a["m"]] for o in O["orte"] for a in [(S.get("au") or {}).get(o["id"])] if a}}, "verlauf": {"ts": jetzt, "w": {d: verlauf_kurz(e) for d, e in (S.get("vl") or {}).items() if e["l"]}}}
@@ -572,8 +576,9 @@ def bau():
 def html_seite(kennung):
     import seite as SE
     lies = lambda n: (WEB / n).read_text(encoding="utf-8")
-    css = "\n".join(lies(n) for n in ("seite.css", "aktien.css", "reisen.css", "hell.css")).replace("__SCHRIFT_TAFEL__", SE._b64("tafel.woff2")).replace("__SCHRIFT_TEXT__", SE._b64("text.woff2")); s = lies("reisen.html").replace("__BAU__", kennung).replace("/*CSS*/", css)
-    for a, b in (("/*HANDY*/", "handy.js"), ("/*THREE*/", "three.min.js"), ("/*HAUS*/", "haus.js"), ("/*TERMINAL*/", "terminal.js"), ("/*KERN*/", "reisen_kern.js"), ("/*KARTE*/", "karte.js"), ("/*PLAN*/", "reisen_plan.js"), ("/*BERGE*/", "berge.js"), ("/*KASSE*/", "kasse.js"), ("/*WAHL*/", "wahl.js"), ("/*FRAGEN*/", "reisen_ki.js"), ("/*APP*/", "reisen.js"), ("/*KI*/", "ki.js")): s = s.replace(a, lies(b))
+    css = "\n".join(lies(n) for n in ("seite.css", "aktien.css", "reisen.css", "wahl.css", "hell.css", "konto.css")).replace("__SCHRIFT_TAFEL__", SE._b64("tafel.woff2")).replace("__SCHRIFT_TEXT__", SE._b64("text.woff2")); s = lies("reisen.html").replace("__BAU__", kennung).replace("/*CSS*/", css)
+    s = s.replace("/*HANDY*/", SE.handy())
+    for a, b in (("/*THREE*/", "three.min.js"), ("/*HAUS*/", "haus.js"), ("/*TERMINAL*/", "terminal.js"), ("/*KERN*/", "reisen_kern.js"), ("/*KARTE*/", "karte.js"), ("/*PLAN*/", "reisen_plan.js"), ("/*BERGE*/", "berge.js"), ("/*KASSE*/", "kasse.js"), ("/*WAHL*/", "wahl.js"), ("/*FRAGEN*/", "reisen_ki.js"), ("/*APP*/", "reisen.js"), ("/*KI*/", "ki.js")): s = s.replace(a, lies(b))
     return s
 
 
@@ -595,7 +600,7 @@ def lauf(ordner, jetzt=None, zeit=100, netz=None, merken=True, neu=False):
     H = sammle(S, O, netz, jetzt, zeit) if zeit else hotels(S, O); S.pop("_berge", None)
     E = werte_aus(S, O, H, jetzt); schreibe(ordner, E)
     if merken: sichere(S)
-    s = E["D"]["stand"]; print("Reisen: %d Ziele, %d Hotels (%d mit Preis, %d mit Sternen), Saison gemessen %d, Wetter %d, Karte %d, Airbnbs %d, Fluege %s" % (len(O["orte"]), s["hotels"], s["preis"], s["sterne"], s["saison"], s["wetter"], s["karte"], s["bnb"], s["fluege"] or "aus"))
+    s = E["D"]["stand"]; print("Reisen: %d Ziele, %d Hotels (%d mit Preis, %d mit Sternen), Saison gemessen %d, Wetter %d, Karte %d, Airbnbs %d, Fluege %s, mit Sauna %d" % (len(O["orte"]), s["hotels"], s["preis"], s["sterne"], s["saison"], s["wetter"], s["karte"], s["bnb"], s["fluege"] or "aus", s["sauna"]))
     return E, S
 
 

@@ -9,7 +9,11 @@
 // GET  /hotelpreise?h=g1-d2,..&von=&bis=&p=&z=  Reisen: Preise der Buchungsseiten fuer genau diese Tage (offene Schnittstelle von Xotelo)
 // GET  /hoteltage?h=g1-d2&bis=               Reisen: billige, normale und teure Tage eines Hotels
 // Nachts (cron) prueft der Dienst die vordersten Aktien aus ki_plan.json, solange das kostenlose Tageskontingent reicht.
-// Gespeichert werden nur diese Pruefungen (oeffentliche Zahlen zu Aktien), nichts ueber Besucher.
+// POST /konto, POST /wahl                    Registrieren, Einloggen und Familien-Abstimmung, steht in konto.js
+// Von der KI werden nur diese Pruefungen gespeichert (oeffentliche Zahlen zu Aktien), nichts ueber Besucher und keine Fragen.
+import { konto, kontoGeht } from "./konto.js";
+export { Konten, Wahl } from "./konto.js";
+
 const SEITE = "https://onxy-devin.github.io", ORDNER = SEITE + "/necrobull/";
 const WISSEN = { btc: "ki.json", aktien: "ki_aktien.json", reisen: "ki_reisen.json" };
 const MAX_FRAGE = 400, MAX_VERLAUF = 6, MAX_TEXT = 900, MAX_KOERPER = 18000, MAX_ANGEBOTE = 5600, MAX_AKTIEN = 3, KUERZEL = /^[A-Z0-9][A-Z0-9.-]{0,17}$/;
@@ -72,6 +76,7 @@ export default {
     if (req.method === "GET") return lies(req, env);
     if (req.method !== "POST") return json(405, { fehler: "methode" });
     if (req.headers.get("Origin") !== SEITE) return json(403, { fehler: "herkunft" });
+    const pfad = new URL(req.url).pathname; if (pfad === "/konto" || pfad === "/wahl") return konto(req, env, pfad, json);
 
     let anfrage;
     try {
@@ -174,7 +179,7 @@ async function lies(req, env) {
     const p = await gemerkt(env, "p:" + s + ":" + w); return json(200, p || { leer: 1 });
   }
   if (u.pathname === "/hotelpreise" || u.pathname === "/hoteltage") return hotels(req, env, u);
-  return json(200, { dienst: "necrobull-ki", ok: true, fassung: 4, kann: [...Object.keys(WISSEN), "tief", "preise"], speicher: !!speicher(env) });
+  return json(200, { dienst: "necrobull-ki", ok: true, fassung: 5, kann: [...Object.keys(WISSEN), "tief", "preise", ...((await kontoGeht(env)) ? ["konto", "wahl"] : [])], speicher: !!speicher(env) });
 }
 
 // ---------------------------------------------------------------- Reisen: Hotelpreise. Die Schnittstelle von Xotelo ist offen, erlaubt aber keine Abfrage direkt aus dem Browser, darum geht sie hier durch.

@@ -30,7 +30,7 @@
 .hell .firma #kopf::before{background:linear-gradient(rgba(223,233,248,.94) 52%,rgba(223,233,248,0))}
 .hell #auftrag{background:linear-gradient(rgba(223,233,248,0),rgba(241,245,252,.97) 18px)}.hell #auftrag .wahl{background:rgba(60,82,160,.16)}
 .hell .urteil.mittel{color:#414c78}.hell .schritte li{color:#65709a}.hell .schritte li.an{color:#131a38}.hell .firma #wegweiser .n{color:#131a38}
-.hell .wie li::before,.hell .wschritte li::before{background:#17204a;color:#fff}.hell .punkte svg{stroke:#fff}.hell .tafelchen tr.an td{background:rgba(60,82,160,.12)}
+.hell .wie li::before{background:#17204a;color:#fff}.hell .punkte svg{stroke:#fff}.hell .tafelchen tr.an td{background:rgba(60,82,160,.12)}
 .hell .noten .b,.hell .band,.hell .kiwage i,.hell .kasten,.hell .vsnoten .b>span,.hell .wage i{background-color:rgba(60,82,160,.17)}.hell .noten .b i{background:#5a68a0}.hell .band .null{border-left-color:rgba(19,26,56,.6)}.hell .band .mitte{background:#17204a}
 .hell .kistand .puls{background:#d18a00}.hell .kischritte i{border-color:#8a97c4}
 .hell .sucher input,.hell .sucher textarea,.hell .eingaben input,.hell .kform input{border-color:#a9b6d8;background:#fff;color:#131a38}.hell .sucher input:focus,.hell .sucher textarea:focus,.hell .eingaben input:focus,.hell .kform input:focus{border-color:#17204a}.hell .sucher input::placeholder,.hell .sucher textarea::placeholder,.hell .kform input::placeholder{color:#65709a}
@@ -50,7 +50,7 @@
 .hell .tagesplan p span,.hell .ideen p span{color:#414c78}.hell .vbild .vl{stroke:#0f7fb3}.hell .vbild circle{fill:#0f7fb3;stroke:#fff}.hell .vbild .vk{stroke:#17204a}
 .hell .bergknopf{background:#dcebcf}.hell .bergknopf:hover{background:#cfe3bd}.hell .bergknopf svg{fill:#3f6a24}.hell .bergknopf svg:last-child{fill:none;stroke:#3f6a24}.hell .bergknopf span span{color:#3c5430}
 .hell .bwetter .rg{color:#1d5fa8}.hell .bwetter .best{background:#d9f5e5}
-.hell .kimp,.hell .wzeile{background:#fff1c9}.hell .wzeile>svg:first-child{fill:#c98a00}.hell .wsterne .an svg{fill:#f0ab00;stroke:#c98a00}.hell .wrang i{background:linear-gradient(90deg,#e0a100 calc(var(--x)*100%),rgba(60,82,160,.18) 0)}
+.hell .kimp,.hell .wzeile{background:#fff1c9}.hell .wzeile>svg:first-child{fill:#c98a00}
 .hell .ohne3d.firma #auftrag,.hell .ohne3d.reise #links{background:#fff}
 /* Diagramme: die Programme schreiben helle Farben in die Bilder, hier werden sie dunkel */
 .hell svg:not(.grat) :is([fill="#eef2ff"],[fill="#ffffff"],[fill="#fff"],[fill="#c4cff5"]){fill:#17204a}.hell svg:not(.grat) :is([stroke="#eef2ff"],[stroke="#ffffff"],[stroke="#fff"],[stroke="#c4cff5"]){stroke:#17204a}.hell svg:not(.grat) :is([fill="#adb8de"],[fill="#a9b6e4"],[fill="#a3aed6"]){fill:#525d86}.hell svg:not(.grat) :is([stroke="#adb8de"],[stroke="#a9b6e4"],[stroke="#a3aed6"],[stroke="#8d99c4"]){stroke:#6b78a8}

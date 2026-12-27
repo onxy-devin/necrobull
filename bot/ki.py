@@ -4,7 +4,7 @@ Schreibt aus den fertigen Zahlen der Seite einen kurzen deutschen Text. Der klei
 diese Datei bei jeder Frage und gibt sie der KI mit. So kennt sie immer den neuesten Stand und muss keine Zahlen raten.
 Hier stehen nur Dinge, die auch auf der oeffentlichen Seite zu sehen sind. Keine Zugangsdaten, keine Namen.
 Nur Paper Trading, keine Anlageberatung."""
-import json, math
+import json, math, os, time, urllib.request
 from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
@@ -320,7 +320,7 @@ def lage(D, tz):
     if A: a("\n# Archiv im Keller\n%d alte Regeln auf 15-Minuten-Kerzen mit vielen kleinen Trades, zusammen %s von %s, %d davon im Plus. Beste: %s mit %s. Schlechteste: %s mit %s." % (len(A), usd(sum(x[1] for x in A)), usd(1000 * len(A)), sum(x[1] > 1000 for x in A), A[0][0], usd(A[0][1]), A[-1][0], usd(A[-1][1])))
     if sum(x[2] for x in A): a("Zusammen haben sie %s Trades gemacht, %s %% davon mit Gewinn. Bei so vielen kleinen Trades fressen die Gebühren viel vom Gewinn." % (zahl(sum(x[2] for x in A)), zahl(100 * sum(x[3] for x in A) / sum(x[2] for x in A))))
 
-    a("\n# Die Seite\n" + STOCKWERKE)
+    a("\n# Die Seite\n" + STOCKWERKE + "\n" + KONTO)
     a("Der Kurs oben kommt live von der Börse OKX. Gebühren, Funding und ein kleiner Aufschlag für schlechte Ausführung sind in allen Ergebnissen abgezogen.")
     a("Wörter: Long verdient, wenn BTC steigt. Short verdient, wenn BTC fällt. Der Stop beendet einen Trade automatisch, damit der Verlust klein bleibt. Funding ist eine Zahlung alle 8 Stunden: Liegt der Kurs am Terminmarkt über dem normalen BTC-Kurs, zahlen die Longs an die Shorts, sonst umgekehrt. Ein Grid kauft und verkauft in festen Stufen.")
     a("Der Knopf KI fragen schafft gut 100 Fragen am Tag für alle Besucher zusammen. Sind sie verbraucht, geht es in der nächsten Nacht weiter.")
@@ -407,6 +407,28 @@ def adresse():
     try: a = (WEB / "ki_adresse.txt").read_text(encoding="utf-8").strip()
     except OSError: return None
     return a if a.startswith("https://") and " " not in a and len(a) < 200 else None
+
+
+MERK = Path.home() / ".cache" / "necrobull" / "dienst.json"
+# Fuer die KI auf allen drei Seiten
+KONTO = "Konto: Beim ersten Öffnen registriert man sich mit Benutzername, E-Mail und Passwort, danach loggt man sich mit Benutzername oder E-Mail ein und bleibt auf dem Gerät eingeloggt. Unter dem Konto-Knopf ändert man das Passwort, loggt sich aus oder löscht das Konto. Passwort vergessen: nur mit dem Notfall-Code, den es beim Registrieren gab, Mails verschickt die Seite nie. Der Dienst speichert E-Mail und Passwort nur als Fingerabdruck."
+
+
+def dienst():
+    """Was die Seiten ueber den Dienst wissen muessen: {"u": Adresse, "konto": 1, wenn man sich dort schon einloggen kann}.
+    Gefragt wird der Dienst selbst, aber nur bei GitHub und hoechstens alle anderthalb Minuten. Antwortet er nicht, gilt seine letzte Antwort."""
+    u = adresse()
+    if not u: return {}
+    jetzt, alt = time.time(), {}
+    try: alt = json.loads(MERK.read_text(encoding="utf-8")); alt = alt if alt.get("u") == u else {}
+    except Exception: pass
+    if os.environ.get("GITHUB_ACTIONS") == "true" and jetzt - alt.get("t", 0) > 90:
+        try:
+            with urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "NecroBull (GitHub Actions)"}), timeout=8) as r: k = json.loads(r.read(4000)).get("kann") or []
+            alt = {"u": u, "t": jetzt, "konto": int("konto" in k and "wahl" in k)}
+            MERK.parent.mkdir(parents=True, exist_ok=True); n = MERK.with_name("dienst.%d.neu" % os.getpid()); n.write_text(json.dumps(alt), encoding="utf-8"); os.replace(n, MERK)
+        except Exception as e: print("Dienst: keine Auskunft (%s)" % type(e).__name__)
+    return {"u": u, "konto": alt.get("konto", 0)}
 
 
 def schreibe(D, ordner, tz):

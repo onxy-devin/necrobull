@@ -19,10 +19,9 @@
     var o = [["aktien.html#liste", r.length > 1 ? "Deine Watchlist: " + r[0].n + " " + pz(r[0].r) : "Deine Watchlist: " + r[0].n, r.length > 1 ? "Am stärksten in den letzten fünf Handelstagen. Am schwächsten war " + r[r.length - 1].n + " mit " + pz(r[r.length - 1].r) + "." : pz(r[0].r) + " in den letzten fünf Handelstagen.", 1]], j = Date.now() / 1000, z = r.filter(function (x) { return x.nz > j && x.nz < j + 14 * 86400; }).sort(function (a, b) { return a.nz - b.nz; })[0];
     if (z) { var d = new Date(z.nz * 1000); o.push(["aktien.html#termine", "Bald neue Zahlen: " + z.n, TAG[d.getDay()] + ", " + d.getDate() + ". " + MON[d.getMonth()] + ". Rund um den Termin schwankt der Kurs oft stark.", 1]); } return o;
   }
-  function abstimmung() {
-    var g = lies("nb_wahl"), w = g && Array.isArray(g.l) && g.l[g.an | 0]; if (!w || !Array.isArray(w.h) || !w.h.length) return null; var st = (w.s || []).filter(function (s) { return Object.keys(s.p || {}).length; }), b = null;
-    w.h.forEach(function (x) { var l = st.map(function (s) { return s.p[x.t + x.i] || 0; }).filter(Boolean), m = l.length ? l.reduce(function (a, c) { return a + c; }, 0) / l.length : 0; if (m && (!b || m > b.m || m === b.m && l.length > b.z)) b = { n: x.n, m: m, z: l.length }; });
-    return ["reisen.html#merkliste/abstimmung", b ? "Vorn liegt " + b.n : "Abstimmung: " + w.n, b ? zahl(b.m, 1) + " von 5 Sternen, " + (st.length === 1 ? "eine Person hat" : st.length + " Personen haben") + " abgestimmt." : (w.h.length === 1 ? "Ein Haus wartet" : w.h.length + " Häuser warten") + " auf eure Sterne.", 1];
+  function abstimmung() {                                                                 // den Stand merkt sich wahl.js bei jedem Besuch, hier nur die laufende
+    var g = lies("nb_abst"), w = g && Array.isArray(g.l) && g.l.filter(function (x) { return x && x.c === g.an; })[0]; if (!w || !w.h) return null;
+    return ["reisen.html#merkliste/abstimmung", w.vorn ? "Vorn liegt " + w.vorn : "Abstimmung: " + w.n, w.vorn ? zahl(w.m, 1) + " von 5 Sternen, " + (w.s === 1 ? "eine Person hat" : w.s + " Personen haben") + " abgestimmt." : (w.h === 1 ? "Ein Haus wartet" : w.h + " Häuser warten") + " auf eure Sterne.", 1];
   }
   function kasse() {
     var g = lies("nb_kasse"), k = g && Array.isArray(g.l) && g.l[g.an | 0]; if (!k || !Array.isArray(k.posten) || !k.posten.length) return null; var s = k.posten.reduce(function (a, p) { return a + (p.c || 0); }, 0) / 100; return ["reisen.html#kasse", "Reisekasse: " + k.n, zahl(s, s % 1 ? 2 : 0) + NB + "€ ausgegeben, " + k.leute.length + " Leute dabei.", 1];

@@ -379,12 +379,27 @@ def billig(l): l = sorted(l); return l[len(l) // 4] if len(l) > 3 else None     
 
 def werte_aus(S, O, jetzt):
     P, orte, teile = S.get("p") or {}, [], {}
+    try:
+        import ausstattung as AU
+        hat = AU.Fertig().hat                                        # (Bits oder None, Website): was das Haus laut eigener Website hat
+    except Exception as x: fehler("Ausstattung", x); hat = lambda k: (None, ""); AU = None
     for o in O["orte"]:
         i = o["id"]; T = (S.get("t", {}).get(i) or {}).get("l") or []; H = beste(list((S.get("h", {}).get(i) or {}).values())); V = S.get("v", {}).get(i) or {}; B = (S.get("b", {}).get("l") or {}).get(i) or []
-        U = [[h[0], h[1], h[2], h[3], h[4], h[5], h[6], h[7], h[8], h[9], h[10], (P.get(str(h[0])) or [None])[0]] for h in H]; ho, ha = [u[11] for u in U if u[10] not in WOHNEN and u[11]], [u[11] for u in U if u[10] in WOHNEN and u[11]]
-        q = {k: o[k] for k in ("id", "n", "l", "r", "p", "h", "o", "m", "i", "g", "d", "t")}; q["kt_"] = o["kt"]; q.update(nt=len(T), nu=len(U), nh=sum(1 for u in U if u[10] in WOHNEN), nv=len(V.get("l") or []), nb=len(B), ph=mitte(ho) if len(ho) > 3 else None, pw=mitte(ha) if len(ha) > 3 else None, hq=billig(ho), wq=billig(ha), nk=sum(1 for t in T if t["k"]))
-        orte.append(q); teile[i] = {"ts": jetzt, "t": T, "u": U, "v": V.get("l") or [], "vn": V.get("n") or 0, "b": B, "bs": (S.get("b", {}).get("d") or {}).get("italy/trentino-alto-adige-südtirol/trentino") if B else None}
-    v, b = woche(jetzt); return {"ts": jetzt, "laender": O["laender"], "woche": [v.isoformat(), b.isoformat()], "orte": orte}, teile
+        U = [[h[0], h[1], h[2], h[3], h[4], h[5], h[6], h[7], h[8], h[9], h[10], (P.get(str(h[0])) or [None])[0], *hat(h[0])] for h in H]; W = [[*x[:7], *(hat(AU.schluessel_v(x)) if AU else (None, ""))] for x in V.get("l") or []]; ho, ha = [u[11] for u in U if u[10] not in WOHNEN and u[11]], [u[11] for u in U if u[10] in WOHNEN and u[11]]
+        q = {k: o[k] for k in ("id", "n", "l", "r", "p", "h", "o", "m", "i", "g", "d", "t")}; q["kt_"] = o["kt"]; q.update(nt=len(T), nu=len(U), nh=sum(1 for u in U if u[10] in WOHNEN), nv=len(V.get("l") or []), nb=len(B), ph=mitte(ho) if len(ho) > 3 else None, pw=mitte(ha) if len(ha) > 3 else None, hq=billig(ho), wq=billig(ha), nk=sum(1 for t in T if t["k"]), sa=sum(1 for u in U + [[None] * 5 + x for x in W] if (u[12] or 0) & 4096))
+        orte.append(q); teile[i] = {"ts": jetzt, "t": T, "u": U, "v": W, "vn": V.get("n") or 0, "b": B, "bs": (S.get("b", {}).get("d") or {}).get("italy/trentino-alto-adige-südtirol/trentino") if B else None}
+    v, b = woche(jetzt); return {"ts": jetzt, "laender": O["laender"], "woche": [v.isoformat(), b.isoformat()], "orte": orte, "vz": kurzliste(teile)}, teile
+
+
+def kurzliste(teile):
+    """Haeuser aus dem amtlichen Verzeichnis, bei denen wir wissen, was dabei ist: [Name, Gemeinde, Gegend, Website, Bits, 0 Haus oder 1 Hof]. Damit kann die KI sagen, welche eine Sauna haben"""
+    da, l = set(), []
+    for i, t in teile.items():
+        for x in t["v"]:
+            k = {x[8] or x[0].lower(), (x[0].lower(), x[3])}
+            if not x[7] or k & da: continue
+            da |= k; l.append([x[0], x[3], i, x[8], x[7], x[1]])
+    l.sort(key=lambda x: (not x[4] & 4096, x[5], -bin(x[4]).count("1"), x[0])); return l[:260]
 
 
 def schreibe(ordner, D, teile):

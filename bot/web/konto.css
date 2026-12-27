@@ -1,0 +1,50 @@
+
+/* ================================================================ Konto (konto.js): Tuer vor der Seite, Kontofenster, runder Knopf oben. Steht fuer sich, damit es auf allen Seiten gleich aussieht */
+#nkonto{--nkg:#0a0f28;--nkt:#eef2ff;--nkl:#adb8de;--nkr:#4a5690;--nkf:#0f1638;--nks:rgba(120,140,220,.2);position:fixed;inset:0;z-index:60;color:var(--nkt);font:450 17px/1.5 Text,system-ui,sans-serif;text-align:left;pointer-events:auto}
+.hell #nkonto{--nkg:#f4f7fd;--nkt:#131a38;--nkl:#525d86;--nkr:#a9b6d8;--nkf:#fff;--nks:rgba(60,82,160,.13)}
+.nk-auf{overflow:hidden}.nk-auf body{overflow:hidden}
+#nkonto .nk-rolle{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+#nkonto h2{font:800 34px/1.05 Tafel,sans-serif;outline:0;margin:0 40px 0 0;overflow-wrap:anywhere}
+#nkonto button{font:inherit;cursor:pointer}#nkonto :focus-visible{outline:3px solid #6fa3ff;outline-offset:3px;border-radius:8px}
+/* Tuer: links die drei Haeuser, in die man hineinkommt, rechts das Formular. Auf dem Handy liegen sie als Streifen darueber */
+.nk-tor .nk-rolle{display:grid;grid-template-columns:minmax(0,1fr) minmax(420px,520px);background:var(--nkg)}
+.nk-schau{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;position:sticky;top:0;height:100vh;height:100svh}
+.nk-schau i{position:relative;background:#141c44 center/cover no-repeat}.nk-schau b{position:absolute;left:0;bottom:0;padding:9px 20px 10px 18px;border-radius:0 16px 0 0;background:var(--nkg);font:800 30px/1 Tafel,sans-serif;font-style:normal}
+.nk-tor .nk-karte{align-self:center;padding:40px clamp(28px,4vw,60px) calc(40px + env(safe-area-inset-bottom))}
+.nk-marke{font:800 clamp(52px,5vw,68px)/.9 Tafel,sans-serif;letter-spacing:-.01em;margin:0 0 26px -2px}
+.nk-fenster{background:rgba(4,7,22,.66)}.hell .nk-fenster{background:rgba(20,30,70,.5)}
+.nk-fenster .nk-rolle{display:grid;place-items:center;padding:20px 16px calc(20px + env(safe-area-inset-bottom))}
+.nk-fenster .nk-karte{position:relative;width:100%;max-width:440px;padding:26px 26px 28px;border-radius:20px;background:var(--nkg);box-shadow:0 24px 70px rgba(0,2,14,.55)}
+.nk-zu{position:absolute;z-index:1;top:16px;right:16px;width:42px;height:42px;display:grid;place-items:center;border:0;border-radius:50%;background:var(--nks);color:inherit;padding:0}.nk-zu svg{width:14px;height:14px;stroke:currentColor;stroke-width:3;stroke-linecap:round;fill:none}
+.nk-reiter{display:grid;grid-template-columns:1fr 1fr;padding:3px;border-radius:12px;background:var(--nks);margin-bottom:20px}.nk-fenster .nk-reiter{margin-right:50px}
+.nk-reiter button{border:0;background:none;color:var(--nkl);border-radius:9px;min-height:44px;font-weight:680!important}.nk-reiter button[aria-pressed=true]{background:#fff;color:#0a1028}.hell .nk-reiter button[aria-pressed=true]{background:#17204a;color:#fff}
+.nk-vor{margin:12px 0 18px;color:var(--nkl)}.nk-vor b{color:var(--nkt);white-space:nowrap}
+.nk-form{display:grid;gap:15px}.nk-feld{position:relative;display:block}.nk-feld>span{display:block;font-weight:620;margin-bottom:5px}.nk-feld small{display:block;color:var(--nkl);font-size:15px;line-height:1.35;margin-top:6px}
+.nk-feld input{display:block;width:100%;height:52px;padding:0 14px;border:2px solid var(--nkr);border-radius:12px;background:var(--nkf);color:var(--nkt);font:600 17px Text,system-ui,sans-serif;outline:0;-webkit-appearance:none;appearance:none}.nk-feld input:focus{border-color:var(--nkt)}.nk-feld input[aria-invalid]{border-color:#ff7a7c}.hell .nk-feld input[aria-invalid]{border-color:#c0282d}
+.nk-feld input[type=password],.nk-zeig~input,.nk-feld:has(.nk-zeig) input{padding-right:104px}.nk-feld input[name=code]{letter-spacing:.06em;text-transform:uppercase}
+.nk-zeig{position:absolute;right:6px;top:36px;height:40px;padding:0 10px;border:0;border-radius:8px;background:none;color:var(--nkl);font-size:15px!important;font-weight:620!important}.nk-zeig:hover{color:var(--nkt)}
+.nk-fehler{margin:0;color:#ff9a9b;font-weight:600;line-height:1.4}.nk-fehler:empty{display:none}.hell .nk-fehler{color:#b3141b}
+.nk-los{min-height:54px;padding:0 24px;border:0;border-radius:999px;background:#ffc531;color:#1a1200;font-weight:750!important;font-size:18px!important}.nk-los:hover{background:#ffd765}.nk-form[data-form=weg] .nk-los{background:#c42f3d;color:#fff}.nk-form[data-form=weg] .nk-los:hover{background:#d63e4c}.nk-los:disabled{opacity:.7;cursor:default}
+.nk-leer{min-height:46px;padding:0 18px;border:2px solid var(--nkr);border-radius:999px;background:none;color:inherit;font-weight:650!important}.nk-leer:hover{border-color:currentColor}.nk-breit{width:100%;margin-top:14px}
+.nk-link{border:0;background:none;color:inherit;padding:10px 0;margin-top:8px;text-decoration:underline;text-underline-offset:4px}
+.nk-mehr{margin-top:18px;color:var(--nkl);font-size:15.5px;line-height:1.45}.nk-mehr summary{cursor:pointer;color:var(--nkt);font-weight:600;padding:6px 0}.nk-mehr p{margin:6px 0 8px}
+.nk-code{margin:4px 0 22px;padding:20px 10px;border-radius:14px;background:var(--nks);font:750 clamp(23px,6.6vw,31px)/1.1 Tafel,sans-serif;letter-spacing:.05em;text-align:center;white-space:nowrap;-webkit-user-select:all;user-select:all}
+.nk-zwei{display:grid;grid-template-columns:auto 1fr;gap:10px}.nk-zwei .nk-leer{min-height:54px}
+.nk-liste{list-style:none;margin:18px 0 0;padding:0}.nk-liste li{border-top:1px solid var(--nks)}.nk-liste li:last-child{border-bottom:1px solid var(--nks)}.nk-liste a,.nk-liste button{display:block;width:100%;padding:13px 0;border:0;background:none;color:inherit;text-align:left;text-decoration:none;font-weight:620!important}.nk-liste a:hover,.nk-liste button:hover{text-decoration:underline;text-underline-offset:4px}.nk-liste .rot{color:#ff9a9b}.hell .nk-liste .rot{color:#b3141b}
+#nkzettel{position:fixed;z-index:70;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));max-width:min(520px,calc(100vw - 32px));margin:0;padding:12px 20px;border-radius:14px;background:#fff;color:#0a1028;font:600 17px/1.35 Text,system-ui,sans-serif;text-align:center;opacity:0;transform:translate(-50%,16px);transition:opacity .2s,transform .2s;pointer-events:none}#nkzettel.da{opacity:1;transform:translate(-50%,0)}.hell #nkzettel{background:#17204a;color:#fff}
+/* Knopf oben und Zeile unten */
+#nkknopf{display:grid;place-items:center;flex:none;width:38px;height:38px;padding:0;border:0;border-radius:50%;background:#ffc531;color:#1a1200;cursor:pointer}#nkknopf:hover{background:#ffd765}#nkknopf svg{width:21px;height:21px;fill:currentColor}#nkknopf b{font:800 21px/1 Tafel,sans-serif}
+.nk-zeile{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;padding:18px var(--rand) 0;max-width:720px;margin:0 auto;pointer-events:auto}.nk-zeile p{margin:0;overflow-wrap:anywhere}#inhalt .nk-zeile,#fuss .nk-zeile{padding-left:0;padding-right:0;margin-left:0}.nk-zeile .nk-leer{--nkr:var(--linie);font:inherit;cursor:pointer;border-width:2px}
+@media (max-width:999px){body:not(.tagesseite):not(.wahlseite) #nkknopf{display:none}}
+#kopf #modus+#nkknopf{margin-left:-6px}.mitki #kopf #modus:not(:last-child){margin-right:0}.mitki #kopf #nkknopf{margin-right:152px}
+@media (min-width:1000px) and (max-width:1239px){.mitki:not(.offen) #kiknopf{padding:0 16px 0 12px}.mitki:not(.offen) #kiknopf b{display:none}.mitki #kopf #nkknopf{margin-right:94px}}
+@media (min-width:1000px) and (max-width:1079px){.mitki #kopf #mehr{display:none}.mitki #kopf #mehr+#modus{margin-left:auto}#wichtig .unten{display:inline}.mitki.offen #wechsel .hz span{display:none}}
+@media (min-width:1000px){.offen #kopf #nkknopf,.offen #kopf #modus{display:none}}          /* bei offener Tafel ist der Platz oben fuer die vier Seiten und die KI */
+@media (max-width:899px){
+  .nk-tor .nk-rolle{display:block}.nk-schau{position:static;height:clamp(104px,24vh,196px);padding-top:env(safe-area-inset-top);box-sizing:content-box;background:var(--nkg)}.nk-schau b{font-size:21px;padding:6px 13px 5px 10px;border-radius:0 11px 0 0}
+  .nk-tor .nk-karte{max-width:520px;margin:0 auto;padding:22px clamp(18px,5vw,30px) calc(30px + env(safe-area-inset-bottom))}.nk-marke{font-size:46px;margin-bottom:16px}
+  .nk-fenster .nk-rolle{place-items:end center;padding:20px 0 0}.nk-fenster .nk-karte{max-width:560px;border-radius:22px 22px 0 0;padding:24px 20px calc(26px + env(safe-area-inset-bottom))}
+}
+@media (max-height:620px){.nk-schau{height:84px}.nk-marke{font-size:38px;margin-bottom:12px}}
+@media (min-width:900px) and (max-height:620px){.nk-schau{height:100vh}}
+@media print{#nkonto{display:none}}

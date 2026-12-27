@@ -268,7 +268,7 @@ def hole_bnb_liste(netz):
     return o
 
 
-EXTRA = (("pool", r"\bpool\b(?! table)"), ("klima", r"air conditioning|\bac\b|central air"), ("wlan", r"wifi|wi-fi"), ("kueche", r"\bkitchen\b|kitchenette"), ("wasch", r"\bwasher\b|washing machine"), ("park", r"free parking|free driveway|free street|parking on premises|free residential"), ("strand", r"beachfront|beach access|waterfront"), ("balkon", r"balcony|patio|terrace"), ("tiere", r"pets allowed"), ("whirl", r"hot tub"), ("blick", r"(sea|ocean|beach|bay) view"), ("arbeit", r"workspace"))
+EXTRA = (("pool", r"\bpool\b(?! table)"), ("klima", r"air conditioning|\bac\b|central air"), ("wlan", r"wifi|wi-fi"), ("kueche", r"\bkitchen\b|kitchenette"), ("wasch", r"\bwasher\b|washing machine"), ("park", r"free parking|free driveway|free street|parking on premises|free residential"), ("strand", r"beachfront|beach access|waterfront"), ("balkon", r"balcony|patio|terrace"), ("tiere", r"pets allowed"), ("whirl", r"hot tub"), ("blick", r"(sea|ocean|beach|bay) view"), ("arbeit", r"workspace"), ("sauna", r"\bsauna"), ("kamin", r"fireplace"), ("lade", r"\bev charger|electric vehicle"))          # Stelle = Bit, dieselbe Reihenfolge wie EX in reisen_kern.js. Neue Merkmale hinten anfuegen und BNB_FASSUNG in reisen.py aendern
 RAUM = {"Entire home/apt": 0, "Private room": 1, "Hotel room": 1}
 
 

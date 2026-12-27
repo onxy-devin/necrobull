@@ -445,7 +445,7 @@ def schreibe(ordner, S, firmen, X, br, se, branchen, sektoren, B, jetzt):
 
 
 # ================================================================ Die Seite selbst
-DATEIEN = ("aktien.html", "seite.css", "aktien.css", "hell.css", "handy.js", "haus.js", "firma.js", "aktien.js", "ki.js")
+DATEIEN = ("aktien.html", "seite.css", "aktien.css", "hell.css", "konto.css", "handy.js", "konto.js", "haus.js", "firma.js", "aktien.js", "ki.js")
 def bau():
     h = hashlib.sha1()
     for n in DATEIEN: h.update((WEB / n).read_bytes())
@@ -455,9 +455,10 @@ def bau():
 def html_seite(kennung):
     import seite as SE
     lies = lambda n: (WEB / n).read_text(encoding="utf-8")
-    css = (lies("seite.css") + "\n" + lies("aktien.css") + lies("hell.css")).replace("__SCHRIFT_TAFEL__", SE._b64("tafel.woff2")).replace("__SCHRIFT_TEXT__", SE._b64("text.woff2"))
+    css = (lies("seite.css") + "\n" + lies("aktien.css") + lies("hell.css") + lies("konto.css")).replace("__SCHRIFT_TAFEL__", SE._b64("tafel.woff2")).replace("__SCHRIFT_TEXT__", SE._b64("text.woff2"))
     s = lies("aktien.html").replace("__BAU__", kennung).replace("/*CSS*/", css)
-    for a, b in (("/*HANDY*/", "handy.js"), ("/*THREE*/", "three.min.js"), ("/*HAUS*/", "haus.js"), ("/*FIRMA*/", "firma.js"), ("/*APP*/", "aktien.js"), ("/*KI*/", "ki.js")): s = s.replace(a, lies(b))
+    s = s.replace("/*HANDY*/", SE.handy())
+    for a, b in (("/*THREE*/", "three.min.js"), ("/*HAUS*/", "haus.js"), ("/*FIRMA*/", "firma.js"), ("/*APP*/", "aktien.js"), ("/*KI*/", "ki.js")): s = s.replace(a, lies(b))
     return s
 
 
