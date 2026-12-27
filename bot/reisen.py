@@ -23,7 +23,7 @@ ALT_LISTE, ALT_PREIS, ALT_SAISON, ALT_KARTE = 14 * TAG, 30 * TAG, 45 * TAG, 90 *
 # Uebliche Saison, bis die eigene Messung da ist (1 = Durchschnitt des Jahres)
 SAISON = {"mittelmeer": [.68, .68, .72, .82, .90, 1.08, 1.32, 1.38, 1.10, .88, .72, .72], "ruhig": [1.10, 1.08, 1.04, 1.0, .92, .92, 1.0, 1.0, .92, .96, .98, 1.08], "winter": [1.18, 1.18, 1.10, 1.0, .82, .72, .70, .74, .82, 1.0, 1.12, 1.32]}
 WINTERSONNE = {"AE", "OM", "TH", "MV", "LK", "IN", "DO", "MX", "JM", "CU", "US", "KE"}
-DATEIEN = ("reisen.html", "seite.css", "aktien.css", "reisen.css", "handy.js", "haus.js", "terminal.js", "reisen_kern.js", "karte.js", "reisen_plan.js", "reisen_ki.js", "reisen.js", "ki.js")
+DATEIEN = ("reisen.html", "seite.css", "aktien.css", "reisen.css", "handy.js", "haus.js", "terminal.js", "reisen_kern.js", "karte.js", "reisen_plan.js", "berge.js", "kasse.js", "reisen_ki.js", "reisen.js", "ki.js")
 
 
 KARTE = FEST / "karte.json"
@@ -481,7 +481,7 @@ def html_seite(kennung):
     import seite as SE
     lies = lambda n: (WEB / n).read_text(encoding="utf-8")
     css = "\n".join(lies(n) for n in ("seite.css", "aktien.css", "reisen.css")).replace("__SCHRIFT_TAFEL__", SE._b64("tafel.woff2")).replace("__SCHRIFT_TEXT__", SE._b64("text.woff2")); s = lies("reisen.html").replace("__BAU__", kennung).replace("/*CSS*/", css)
-    for a, b in (("/*HANDY*/", "handy.js"), ("/*THREE*/", "three.min.js"), ("/*HAUS*/", "haus.js"), ("/*TERMINAL*/", "terminal.js"), ("/*KERN*/", "reisen_kern.js"), ("/*KARTE*/", "karte.js"), ("/*PLAN*/", "reisen_plan.js"), ("/*FRAGEN*/", "reisen_ki.js"), ("/*APP*/", "reisen.js"), ("/*KI*/", "ki.js")): s = s.replace(a, lies(b))
+    for a, b in (("/*HANDY*/", "handy.js"), ("/*THREE*/", "three.min.js"), ("/*HAUS*/", "haus.js"), ("/*TERMINAL*/", "terminal.js"), ("/*KERN*/", "reisen_kern.js"), ("/*KARTE*/", "karte.js"), ("/*PLAN*/", "reisen_plan.js"), ("/*BERGE*/", "berge.js"), ("/*KASSE*/", "kasse.js"), ("/*FRAGEN*/", "reisen_ki.js"), ("/*APP*/", "reisen.js"), ("/*KI*/", "ki.js")): s = s.replace(a, lies(b))
     return s
 
 

@@ -216,7 +216,7 @@ def test_karte():
 def test_ki():
     E = {"D": {"ts": JETZT, "orte": [{"id": "a", "l": "TR", "nb": 3}, {"id": "b", "l": "GR", "nb": 0}], "ab": {"FRA": 1}, "stand": {"hotels": 9604, "bnb": 4080, "sterne": 2954}, "flug": [], "wj": [2022, 2025]}}; k = KR.wissen(E)
     assert "9.604" in k["lage"] and "2 in 2 Ländern" in k["lage"] and "geschätzt" in k["lage"] and "26.12.2026" in k["lage"] and len(k["lage"]) < 7000 and len(k["anweisung"]) < 6000 and "%s" not in k["anweisung"]
-    e = {"hotels", "airbnb", "ziele", "wetter", "preise", "merkliste", "info", "keins"}; l = KR.antworten(KR.fakten(E)) + KR.WOERTER; assert all(len(x) == 3 and x[0] and len(x[1]) > 20 and x[2] in e and "\n" not in x[0] + x[1] for x in l) and set(KR.ORTE) <= e
+    e = {"hotels", "airbnb", "ziele", "wetter", "preise", "merkliste", "berge", "touren", "kasse", "info", "keins"}; l = KR.antworten(KR.fakten(E)) + KR.WOERTER; assert all(len(x) == 3 and x[0] and len(x[1]) > 20 and x[2] in e and "\n" not in x[0] + x[1] for x in l) and set(KR.ORTE) <= e
     assert re.findall(r"Frage: (.+)\nAntwort: (.+)\n\[([a-z]+)\]", k["lage"]) and len(re.findall(r"Frage: (.+)\nAntwort: (.+)\n\[([a-z]+)\]", k["lage"])) == len(KR.antworten(KR.fakten(E))); E["D"]["flug"] = ["FRA"]; assert "Travelpayouts" in KR.wissen(E)["lage"]
 
 
