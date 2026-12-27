@@ -397,8 +397,8 @@ def kurzliste(teile):
     for i, t in teile.items():
         for x in t["v"]:
             k = {x[8] or x[0].lower(), (x[0].lower(), x[3])}
-            if not x[7] or k & da: continue
-            da |= k; l.append([x[0], x[3], i, x[8], x[7], x[1]])
+            if not (x[7] or 0) & 32767 or k & da: continue
+            da |= k; l.append([x[0], x[3], i, x[8], x[7] & 32767, x[1]])
     l.sort(key=lambda x: (not x[4] & 4096, x[5], -bin(x[4]).count("1"), x[0])); return l[:260]
 
 

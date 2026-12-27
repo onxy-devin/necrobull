@@ -7,14 +7,14 @@ var RZ = (function () {
   var EXH = [12, 0, 9, 5, 8, 1, 7, 14, 10], EXB = [12, 0, 9, 13, 3, 4, 5, 8, 1, 7, 14, 10, 11], WIRBT = 1 | 512 | 4096;          // Reihenfolge der Knoepfe bei Hotels und bei Haeusern. WIRBT: Pool, Whirlpool und Sauna nennt jedes Haus auf seiner Website, wenn es sie hat. Fehlt das Wort dort, gibt es sie nicht
   function hatE(q) { return (q.e || 0) | (q.haus && (q.a === 3 || q.a === 5 || q.a === 6) ? 8 : 0); }          // Ferienwohnung, Hof und Villa haben immer eine Kueche
   function hat(q, ex) {                                                                   // Hat die Unterkunft das alles? 1 = ja, 0 = nein, null = wissen wir nicht. Bei Airbnb steht es in der Anzeige, bei Hotels und Haeusern auf ihrer eigenen Website
-    var f = ex & ~hatE(q); if (!f) return 1; if (q.art === "b") return 0; return q.e === null || q.e === undefined || !(f & WIRBT) ? null : 0;
+    var f = ex & ~hatE(q); if (!f) return 1; if (q.art === "b") return 0; return q.e === null || q.e === undefined || !(f & WIRBT) || q.e & 32768 ? null : 0;          // 32768: Die Website spricht von Wellness, nennt aber keine Sauna. Dann wissen wir es nicht
   }
   function exNamen(ex) { return EXB.concat([6, 2]).filter(function (i) { return ex & 1 << i; }).map(function (i) { return EX[i]; }); }
   var MITART = { 0: "einen Pool", 1: "eine Klimaanlage", 2: "WLAN", 3: "eine Küche", 4: "eine Waschmaschine", 5: "einen Parkplatz", 6: "den Strand direkt vor der Tür", 7: "einen Balkon oder eine Terrasse", 9: "einen Whirlpool", 10: "Meerblick", 11: "einen Arbeitsplatz", 12: "eine Sauna", 13: "einen Kamin", 14: "eine Ladestation fürs Auto" };
   function undListe(l) { return l.length < 2 ? l.join("") : l.slice(0, -1).join(", ") + " und " + l[l.length - 1]; }
   function dinge(ex) { return [12, 0, 9, 5, 13, 3, 4, 1, 7, 14, 10, 11, 6, 2].filter(function (i) { return ex & 1 << i; }).map(function (i) { return MITART[i]; }); }          // "eine Sauna", "einen Pool"
   function obDabei(ex) { var l = dinge(ex); return "ob " + (l.length ? "es dort " + undListe(l) + " gibt" : "") + (ex & 256 ? (l.length ? " und " : "") + "Haustiere erlaubt sind" : ""); }          // "ob es dort eine Sauna gibt"
-  function womoeglich(q) { return q.e === null || q.e === undefined ? /\bspa\b|wellness|therm|relax|vital|resort|alpin|alpen/i.test(q.n) || q.s >= 4 : false; }          // Haus ohne gelesene Website, bei dem eine Sauna wahrscheinlich ist
+  function womoeglich(q) { return q.e === null || q.e === undefined ? /\bspa\b|wellness|therm|relax|vital|resort|alpin|alpen/i.test(q.n) || q.s >= 4 : !!(q.e & 32768); }          // Haus ohne gelesene Website oder mit "Wellness" auf der Website, bei dem eine Sauna wahrscheinlich ist
   var ARTEN = { s: "Strand", k: "Kultur und Stadt", f: "Familie", p: "Party", r: "Ruhe", n: "Natur und Wandern", t: "Schnorcheln und Tauchen", w: "Surfen und Kiten", l: "Luxus" };
   var D = null, H = [], B = [], HO = [], HA = [], O = {}, L = [], FL = {}, LP = {}, FERIEN = {}, FREI = {}, STRAND = [], AU = {}, FAHRT = {}, BMIN = 100;          // HO Hotels, HA Haeuser und Ferienwohnungen, AU Fahrzeiten
 

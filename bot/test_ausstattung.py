@@ -20,6 +20,18 @@ def test_woerter():
     assert bits("Voll ausgestattete Küche mit Geschirrspüler", 3) == {"Küche"} and not bits("Voll ausgestattete Küche mit Geschirrspüler", 0)
 
 
+def test_wellness_ohne_sauna():
+    U = A.UNSICHER; m = lambda t: A.merkmale(A.text("<body>" + t + "</body>")); assert m("Entspannen Sie in unserem Wellnessbereich") & U and not m("Unser Wellnessbereich mit Sauna") & U and not m("Zimmer mit Balkon") & U
+    assert not bits("Die Therme Meran lädt ein. 25 Becken warten auf Sie. Die Pools bieten Attraktionen wie Whirlpools und Massagedüsen.") and bits("Die Therme Meran ist nah. Unser Pool im Garten ist beheizt.") == {"Pool"}
+
+
+def test_gehoert_zum_haus():
+    g = lambda n, u, titel, t="": A.gehoert(n, u, "<title>%s</title>" % titel, A.text("<body>" + t + "</body>"))
+    for n, u, titel, t, soll in (("Ferienhaus Rosi", "https://www.vinschgau.net/", "Offizielle Website für Urlaub in Schlanders Laas im Vinschgau", "Hotels und mehr", 0), ("Ferienhaus Rosi", "https://www.vinschgau.net/x", "Vinschgau", "Ferienhaus Rosi in Laas", 1), ("Residence Rösch", "https://www.residence-roesch.it/", "Home", "Willkommen in der Residence Rösch", 1),
+        ("Chalet Goyenhof – The View House", "https://www.chalet-goyenhof.com/", "", "", 1), ("Villa Anna", "https://www.hotel-laurin.it/", "Hotel Laurin", "Unser Hotel mit Pool", 0), ("Hotel Sonne", "https://www.hotel-sonne.it/", "Offizielle Website Hotel Sonne", "", 1), ("Haus am See", "https://www.x.it/", "Willkommen", "", 1), ("Gasthof Post", "https://www.tv-ort.it/", "Tourismusverein Ort", "Gasthof Post", 0)):
+        assert bool(g(n, u, titel, t)) == bool(soll), (n, u)
+
+
 def test_adressen():
     for u, soll in (("www.hotel-alpin.it", "http://www.hotel-alpin.it/"), ("https://www.müller-hof.it/de", "https://www.xn--mller-hof-q9a.it/de"), ("https://www.booking.com/hotel/x", ""), ("http://127.0.0.1/x", ""), ("javascript:alert(1)", ""), ("http://a:b@x.it", ""), ("https://hotel.it:8080/", ""), ("http://localhost", ""), ("https://de-de.facebook.com/h", ""), ("http://169.254.169.254/", ""), ("hotel", ""), ("https://www.suedtirol.info/x", ""), ("http://x.it/a; http://y.it", "http://x.it/a"), (None, "")):
         assert A.adresse(u).lower() == soll.lower(), (u, A.adresse(u), soll)
@@ -62,13 +74,14 @@ def test_zuordnen():
     assert A.finde(46.6725, 11.16, "Villa Alpenhof", L) is None and A.finde(46.6745, 11.16, "Alpenhof", L)[3] == "http://alpenhof.it/"; assert A.namen("B&B Haus am See") == ({"see"}, {"p", "v"}) and A.namen("Residence") == ({"residence"}, {"r"})
     O = {"orte": [{"id": "meran", "r": "Südtirol", "p": [46.67, 11.16], "km": 8, "berg": 1}]}; H = {"meran": [[111, 1, "Alpenhof", "", 4.5, 90, 46.6701, 11.1601, "", 0, 0], [222, 1, "Haus Fremd", "", 4.5, 90, 46.67, 11.16, "", 0, 3]]}; V = {"meran": [["Villa Alpenblick", 0, 3, "Meran", 300, 46.6705, 11.1605]]}
     ST = {"adr": {"meran": {"t": 5, "l": [q[:5] for q in L]}}}; assert A.zuordnen(ST, O, H, V) == 2 and ST["z"]["111"][0] == "http://alpenhof.it/" and ST["z"]["222"][0] == "" and ST["z"][A.schluessel_v(V["meran"][0])][0] == "http://blick.it/"; assert A.zuordnen(ST, O, H, V) == 0
-    echt = A.lies; A.lies = lambda u, art, s: {"b": 4096 if "alpenhof" in u else 1, "u": u, "n": 1}
+    echt = A.lies; A.lies = lambda u, art, s, name: {"b": 4096 if "alpenhof" in u else 1, "u": u, "n": 1}
     try: A.lesen(ST, O, H, V, 1000, time.monotonic() + 30)
     finally: A.lies = echt
     F = A.Fertig(ST); assert F.hat(111) == (4096, "alpenhof.it") and F.hat(222) == (None, "") and F.hat(A.schluessel_v(V["meran"][0])) == (1, "blick.it") and F.hat(999) == (None, "")
     A.lies = lambda *a: 1 / 0
     try: A.lesen(ST, O, H, V, 2000, time.monotonic() + 30); assert ST["e"]["111"][0] == 4096          # frisch gelesen: kein zweiter Besuch
     finally: A.lies = echt
+    assert A.Fertig({"z": {"5": ["http://tourismus.it/", 0, 1]}, "e": {"5": [None, 9, 9, 2, "http://tourismus.it/", 1]}}).hat(5) == (None, "")          # falsche Adresse wird auch nicht verlinkt
     assert A.Fertig({"z": {"5": ["", 4097, 1]}}).hat(5) == (4097, "") and A.Fertig({"z": {"5": ["http://a.it/x\"y", 0, 1]}}).hat(5)[1] == ""
 
 
