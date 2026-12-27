@@ -94,19 +94,20 @@ var RZ = (function () {
   function standard(heute) { var d = new Date(heute * 864e5), m = d.getUTCMonth(), j = d.getUTCFullYear(), a, b; if (m >= 10 || m <= 2) { if (m >= 10) j++; a = Date.UTC(j, 4, 1); b = Date.UTC(j, 5, 30); } else { a = Date.UTC(j, m + 2, 1); b = Date.UTC(j, m + 4, 0); } var s = JSON.parse(JSON.stringify(STD)); s.von = new Date(a).toISOString().slice(0, 10); s.bis = new Date(b).toISOString().slice(0, 10); return s; }
   function zimmer(M) { return Math.min(8, Math.max(1, Math.floor(M.pers / 2), M.sz || 0)); }                  // zu dritt nimmt man ein Zimmer mit Zustellbett. Wer mehr Zimmer will, stellt sie ein
   function nurHaus(q) { return q.a === 5 || q.a === 6; }
-  function einheiten(M) { return Math.max(1, Math.ceil(M.pers / 5)); }                     // Ferienwohnungen und Haeuser: im Schnitt fuenf Leute je Wohnung
-  function zListe(q, M) { var z = zimmer(M), e = einheiten(M); return !q.haus || M.wer !== "b" && !nurHaus(q) ? [z] : M.pers <= 5 && !(M.sz > 2) ? [e] : e === z ? [z] : [z, e]; }          // mit wie vielen Zimmern oder Wohnungen gefragt wird
-  function belegung(q, M) {                                                               // geschaetzt: Ein Doppelzimmer zaehlt 1. Allein ist es kaum billiger, nur bei All-inclusive deutlich. Eine groessere Wohnung kostet mehr, aber nicht das Doppelte
-    var p = M.pers, ai = q.f & 1, u; if (q.haus && (M.wer === "b" || nurHaus(q))) { u = einheiten(M); return p < 2 ? 1 : u * (1 + .17 * Math.max(0, p / u - 2)); } return p === 1 ? (ai ? .78 : .95) : Math.max(zimmer(M) * (p < 2 * zimmer(M) ? .92 : 1), Math.floor(p / 2) + (p % 2 ? (ai ? .45 : .35) : 0));
+  function einheiten(M) { return Math.max(1, Math.ceil(M.pers / 4)); }                     // Ferienwohnungen und Haeuser: hoechstens vier Leute je Wohnung. Bei fuenf achtet die Preisquelle nicht mehr auf Tage und Personen und nennt immer denselben Preis (gemessen 27.12.2026)
+  function zListe(q, M) { var z = zimmer(M), e = einheiten(M); return !q.haus || M.wer !== "b" && !nurHaus(q) ? [z] : M.pers <= 4 && !(M.sz > 2) ? [e] : e === z ? [z] : [z, e]; }          // mit wie vielen Zimmern oder Wohnungen gefragt wird
+  function belegung(q, M) {                                                               // geschaetzt: Ein Doppelzimmer zaehlt 1. Allein ist es kaum billiger, nur bei All-inclusive deutlich. Eine Wohnung fuer vier kostet im Schnitt das 1,6-Fache (gemessen an Haeusern in Suedtirol)
+    var p = M.pers, ai = q.f & 1, u; if (q.haus && (M.wer === "b" || nurHaus(q))) { u = einheiten(M); return p < 2 ? 1 : u * (1 + .3 * Math.max(0, p / u - 2)); } return p === 1 ? (ai ? .78 : .95) : Math.max(zimmer(M) * (p < 2 * zimmer(M) ? .92 : 1), Math.floor(p / 2) + (p % 2 ? (ai ? .45 : .35) : 0));
   }
   function lpKey(q, von, n, M, z) { return q.d + "|" + von + "|" + n + "|" + M.pers + "|" + z; }
   var GROSSE = /^(Booking|Expedia|Hotels|Agoda|Trip|Priceline|Hotel direkt)$/;
-  function glaubhaft(l) {                                                                 // der kleinste Preis, dem man trauen kann. Massstab sind die grossen Seiten: Liegt ein kleiner Anbieter weit darunter, fehlt meist die Verpflegung
-    if (!l || !l.length) return null; var g = l.filter(function (x) { return GROSSE.test(x[1]); }), viele = g.length > 1, m = (viele ? g : l), ab = m[m.length >> 1][0] * (viele ? .62 : l.length > 2 ? .75 : 0); for (var i = 0; i < l.length; i++) if (l[i][0] >= ab) return l[i]; return l[0];
+  function glaubhaft(l, z) {                                                              // der kleinste Preis, dem man trauen kann. Massstab sind die grossen Seiten: Liegt ein kleiner Anbieter weit darunter, fehlt meist die Verpflegung
+    if (!l || !l.length) return null; if (z > 1) { var gr = l.filter(function (x) { return GROSSE.test(x[1]) && x[1] !== "Hotel direkt"; }), ma = gr.length ? gr : l, un = gr.length || l.length > 1 ? ma[ma.length >> 1][0] * .8 : 0; for (var k = 0; k < l.length; k++) if (l[k][0] >= un) return l[k]; return l[l.length - 1]; }          // mehrere Zimmer: Einzelne Seiten melden den Preis fuer nur eins, darum strenger
+    var g = l.filter(function (x) { return GROSSE.test(x[1]); }), viele = g.length > 1, m = (viele ? g : l), ab = m[m.length >> 1][0] * (viele ? .62 : l.length > 2 ? .75 : 0); for (var i = 0; i < l.length; i++) if (l[i][0] >= ab) return l[i]; return l[0];
   }
   function preisNacht(q, von, n, M) {                                                     // {p: je Nacht fuer alle zusammen, live, l: Liste der Buchungsseiten} oder null
     if (q.art === "b") return q.p && q.pe >= M.pers ? { p: q.p, live: 0 } : null;
-    var zl = zListe(q, M), da = 0, best = null; zl.forEach(function (z) { var x = LP[lpKey(q, von, n, M, z)], g; if (!x) return; da++; g = glaubhaft(x.l); if (g && (!best || g[0] * z < best.p)) best = { p: g[0] * z, live: 1, l: x.l, wo: g[1], t: x.t, z: z }; }); if (best) return best; if (da === zl.length) return { p: null, voll: 1, live: 1, l: [] };
+    var zl = zListe(q, M), da = 0, best = null; zl.forEach(function (z) { var x = LP[lpKey(q, von, n, M, z)], g; if (!x) return; da++; g = glaubhaft(x.l, z); if (g && (!best || g[0] * z < best.p)) best = { p: g[0] * z, live: 1, l: x.l, wo: g[1], t: x.t, z: z }; }); if (best) return best; if (da === zl.length) return { p: null, voll: 1, live: 1, l: [] };
     if (!q.p) return null; var f = saison(q.z, von, n); return f === null ? null : { p: Math.round(q.p * f * belegung(q, M)), live: 0 };
   }
   function reise(q, von, n, M) {                                                          // alles zu einer Unterkunft fuer feste Tage
@@ -228,7 +229,8 @@ var RZ = (function () {
   function ortWert(o, von, bis, M) { var w = wetter(o, von, bis), f = ohne(M) ? { p: 0, aus: 1, echt: 1, s: strecke(o, M.ab) } : flug(o, M.ab, von, bis), s = saison(o, von, Math.max(1, bis - von)); return { o: o, w: w, f: f, h: weg(o, M), nacht: o.mp && s ? Math.round(o.mp * s) : null, wert: w ? 100 - wetterStrafe(w, o) - weg(o, M) * 1.5 - (o.stadt ? 8 : 0) - (selten(o) ? 14 : 0) : 0 }; }
 
   // ================================================================ Live-Preise eintragen
-  function live(d, von, n, M, l, t, z) { l = (l || []).map(function (x) { return [x[0], /^official/i.test(x[1]) ? "Hotel direkt" : x[1]]; }); LP[lpKey({ d: d }, von, n, M, z || zimmer(M))] = { l: l, t: t }; }
+  function live(d, von, n, M, l, t, z) { if ((z || 1) > 1) l = (l || []).filter(function (x) { return x[1] !== "StayForLong"; });          // teilt bei mehreren Zimmern den Preis fuer eins
+    l = (l || []).map(function (x) { return [x[0], /^official/i.test(x[1]) ? "Hotel direkt" : x[1]]; }); LP[lpKey({ d: d }, von, n, M, z || zimmer(M))] = { l: l, t: t }; }
   function hatLive(q, von, n, M, z) { return z ? !!LP[lpKey(q, von, n, M, z)] : zListe(q, M).every(function (y) { return !!LP[lpKey(q, von, n, M, y)]; }); }
 
   // ================================================================ Links zu anderen Seiten, Filter schon eingetragen
