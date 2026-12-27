@@ -25,6 +25,14 @@ def test_wellness_ohne_sauna():
     assert not bits("Die Therme Meran lädt ein. 25 Becken warten auf Sie. Die Pools bieten Attraktionen wie Whirlpools und Massagedüsen.") and bits("Die Therme Meran ist nah. Unser Pool im Garten ist beheizt.") == {"Pool"}
 
 
+def test_bad_im_ort():
+    """Das Hallenbad im Ort, die Therme nebenan und die Liste "Freizeit im Tal" gehoeren nicht zum Haus."""
+    f = lambda t, art=6: bits(t, art) & {"Pool", "Whirl", "Sauna"}
+    for t in ("Mit der Karte haben Sie EINTRITT in die Bäderlandschaft Cascade ACQUA in Sand in Taufers und den Eintritt in die Saunalandschaft Cascade zum ermäßigten Tarif.", "Tennis, Minigolf, Hallenbad und Sauna", "<h3>In der Umgebung</h3><ul><li>Sauna</li><li>Hallenbad</li></ul>", "Die Therme bietet 25 Pools und Saunen.", "Im Hotel nebenan können Sie die Sauna benutzen.", "Mar Dolomit: Hallenbad mit Sauna", "Freizeitangebote: Schwimmbad, Sauna"): assert not f(t), (t, f(t))
+    for t, soll in (("<h3>Umgebung</h3><h3>Ausstattung</h3><ul><li>Sauna</li></ul>", {"Sauna"}), ("Unsere Therme mit Sauna", {"Sauna"}), ("Eine geräumige Sauna mit SPA-Areal dient zur Entspannung.", {"Sauna"}), ("Unser Hof | Pool & Sauna | Ferienwohnungen", {"Pool", "Sauna"}), ("Romantisches Holzchalet mit finnischer Sauna", {"Sauna"}), ("In Ihrer privaten Sauna-Oase kommen Sie in den Genuss von einer finnischen Sauna", {"Sauna"}), ("Bio-piscina (lunghezza 20m) con area relax • Sauna finlandese", {"Pool", "Sauna"}), ("Umgebung | Wellness | Preise | Pool im Garten, Sauna im Keller", {"Pool", "Sauna"})): assert f(t) == soll, (t, f(t))
+    assert f("Hotel mit Tennis, Minigolf, Hallenbad und Sauna", 0) == {"Pool", "Sauna"}; x = {}; A.merkmale("romantisches chalet mit finnischer sauna im garten", 6, x); assert "finnischer sauna im garten" in x[12]
+
+
 def test_gehoert_zum_haus():
     g = lambda n, u, titel, t="": A.gehoert(n, u, "<title>%s</title>" % titel, A.text("<body>" + t + "</body>"))
     for n, u, titel, t, soll in (("Ferienhaus Rosi", "https://www.vinschgau.net/", "Offizielle Website für Urlaub in Schlanders Laas im Vinschgau", "Hotels und mehr", 0), ("Ferienhaus Rosi", "https://www.vinschgau.net/x", "Vinschgau", "Ferienhaus Rosi in Laas", 1), ("Residence Rösch", "https://www.residence-roesch.it/", "Home", "Willkommen in der Residence Rösch", 1),
