@@ -33,7 +33,7 @@ a{color:inherit}button{font:inherit;color:inherit}
 #preis .was{font-size:17px;color:var(--leise)}#preis .was:empty{display:none}
 /* Umschalter Bitcoin, Ethereum, Solana: drei Woerter mit der Veraenderung von heute, das gewaehlte ist unterstrichen */
 .muenzen{display:flex;flex-wrap:wrap;gap:0 24px;pointer-events:auto}.muenzen[hidden]{display:none}
-.muenzen button{border:0;background:none;padding:7px 0 9px;color:inherit;font:inherit;font-size:16.5px;line-height:1.25;text-align:left;cursor:pointer;position:relative;opacity:.66;transition:opacity .2s}
+.muenzen button{border:0;background:none;padding:7px 0 9px;color:inherit;font:inherit;font-size:16.5px;line-height:1.25;text-align:left;cursor:pointer;position:relative;opacity:.78;transition:opacity .2s}
 .muenzen button:hover,.muenzen button[aria-pressed=true]{opacity:1}.muenzen button b{font-weight:700;display:block}
 .muenzen button::after{content:"";position:absolute;left:0;right:0;bottom:2px;height:3px;border-radius:2px;background:currentColor;transform:scaleX(0);transform-origin:left;transition:transform .25s}
 .muenzen button[aria-pressed=true]::after{transform:none}.muenzen button:hover:not([aria-pressed=true])::after{transform:scaleX(.35)}
@@ -223,7 +223,7 @@ a.rang:hover .t b{text-decoration:underline;text-underline-offset:4px}
 #wechsel{position:absolute;z-index:6;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;padding:3px;border-radius:999px;background:rgba(8,12,34,.78);box-shadow:0 0 0 1px rgba(190,204,255,.26);transition:left .55s cubic-bezier(.2,.8,.2,1),opacity .4s}
 #wechsel a{display:grid;place-items:center;min-width:92px;height:36px;padding:0 16px;border-radius:999px;font-weight:700;font-size:16px;text-decoration:none;color:#dfe6ff}
 #wechsel a:hover{color:#fff}#wechsel a[aria-current]{background:#fff;color:#0a1028}
-.vorspann #wechsel{opacity:0;transition:none}
+#wechsel .hz{display:flex;align-items:center;gap:7px}#wechsel .hz svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2.200;stroke-linejoin:round}.vorspann #wechsel{opacity:0;transition:none}
 .abflug #haus{opacity:0;transform:translateY(46vh) scale(.72);transition:opacity .42s,transform .42s cubic-bezier(.5,0,.9,.4)}.abflug #start,.abflug #kopf,.abflug #kiknopf{opacity:0;transition:opacity .25s}
 
 /* ---------- KI fragen: gehoert zum Agenten auf dem Dach, seine Farbe ist Weiss */
@@ -310,8 +310,8 @@ button.kizu{border:0;background:none;padding:0;color:inherit;font:inherit;font-w
   .mitki #inhalt{padding-bottom:96px}
 }
 @media (max-width:699px){
-  #wechsel{top:calc(8px + env(safe-area-inset-top))}#wechsel a{min-width:0;height:32px;padding:0 13px;font-size:15px}#kiknopf b{display:none}#stand{white-space:nowrap}
-  .mitki #mehr{display:none}#wichtig .unten{display:inline}
+  #wechsel{top:calc(8px + env(safe-area-inset-top))}#wechsel a{min-width:0;height:32px;padding:0 11px;font-size:15px}#wechsel .hz span{display:none}#kiknopf b{display:none}#stand{white-space:nowrap}
+  #mehr{display:none}#wichtig .unten{display:inline}
   .mitki #kiknopf{top:calc(8px + env(safe-area-inset-top));height:38px;padding:0 15px 0 11px}.mitki.offen #kiknopf{top:auto;height:48px;padding:0 19px 0 14px}
   #preis{top:calc(57px + env(safe-area-inset-top))}
   #platz{top:calc(127px + env(safe-area-inset-top));height:calc(var(--hh) - 131px - env(safe-area-inset-top))}
@@ -320,7 +320,7 @@ button.kizu{border:0;background:none;padding:0;color:inherit;font:inherit;font-w
 @media (max-width:999px) and (min-width:700px){#preis{top:calc(62px + env(safe-area-inset-top))}#preis .kurs{font-size:64px}#platz{top:calc(156px + env(safe-area-inset-top));height:calc(var(--hh) - 168px - env(safe-area-inset-top))}.mehrere #platz{top:calc(194px + env(safe-area-inset-top));height:calc(var(--hh) - 206px - env(safe-area-inset-top))}}
 @supports (height:100svh){@media (max-width:999px){:root{--hh:calc(100svh - 46px)}}}
 @media (max-width:379px){#preis .kurz{display:none}}
-@media (max-width:359px){#preis dl{display:none}#kopf #stand{font-size:0}#wechsel a{padding:0 10px}.mitki #kiknopf{padding:0 11px}.mitki:not(.offen) #kiknopf svg{display:none}}
+@media (max-width:359px){#preis dl{display:none}#kopf #stand{font-size:0}#wechsel a{padding:0 8px;font-size:14px}.mitki #kiknopf{padding:0 11px}.mitki:not(.offen) #kiknopf svg{display:none}}
 @media (max-width:480px){
   .zeile{grid-template-columns:1fr auto}.zeile .ri{grid-column:1/-1}
   .rang{grid-template-columns:24px minmax(0,1fr) auto}.rang svg.funke{display:none}
@@ -387,17 +387,21 @@ button.kizu{border:0;background:none;padding:0;color:inherit;font:inherit;font-w
 
 /* ---------- Als App: Hinweis auf dem Handy und Anleitung */
 .alsapp body::before{content:"";position:fixed;z-index:30;top:0;left:0;right:0;height:env(safe-area-inset-top);background:linear-gradient(var(--nacht) 40%,transparent);pointer-events:none}
-#appchip{position:relative;display:grid;grid-template-columns:48px 1fr auto auto;align-items:center;gap:0 12px;margin:0 auto;padding:18px var(--rand) calc(30px + env(safe-area-inset-bottom));max-width:720px;background:var(--erde)}
+#appchip{position:relative;cursor:pointer;display:grid;grid-template-columns:48px 1fr auto auto;align-items:center;gap:0 12px;margin:0 auto;padding:18px var(--rand) calc(30px + env(safe-area-inset-bottom));max-width:720px;background:var(--erde)}
 #appchip img{border-radius:11px;display:block}#appchip p{min-width:0;line-height:1.3}#appchip b{display:block;font-weight:700}#appchip span{color:var(--leise);font-size:15px}
-#appchip button{border:2px solid var(--linie);background:none;border-radius:10px;padding:8px 14px;font-weight:650;cursor:pointer}#appchip .zumachen{border:0;padding:0;width:36px;height:36px;display:grid;place-items:center;color:var(--leise);margin-right:-8px}
+#appchip button{border:0;background:#ffc531;color:#1a1303;border-radius:10px;padding:8px 14px;font-weight:650;cursor:pointer}#appchip .zumachen{background:none;padding:0;width:36px;height:36px;display:grid;place-items:center;color:var(--leise);margin-right:-8px}
 #appchip .zumachen svg,#apphilfe .zumachen svg{width:14px;height:14px;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;fill:none}
-#apphilfe{position:fixed;z-index:40;inset:0;display:flex;align-items:flex-end;justify-content:center;background:rgba(3,5,16,.72);animation:apprein .2s}
-#apphilfe .karte{position:relative;width:min(520px,100%);max-height:100%;overflow:auto;padding:28px 24px calc(26px + env(safe-area-inset-bottom));border-radius:26px 26px 0 0;background:#fff;color:#0a1028}
-#apphilfe img{border-radius:17px;display:block;box-shadow:0 6px 20px rgba(10,16,40,.28)}#apphilfe h2{margin-top:16px;font:800 34px/1.05 Tafel,sans-serif;outline:0}#apphilfe p{margin-top:8px;color:#3d4668}#apphilfe .klein{margin-top:16px;font-size:14.5px;line-height:1.4}
-#apphilfe ol{margin-top:20px;display:grid;gap:14px}#apphilfe li{display:grid;grid-template-columns:46px 1fr;gap:14px;align-items:center;line-height:1.35}#apphilfe li i{width:46px;height:46px;display:grid;place-items:center;border-radius:13px;background:#e6ecff;color:#1c4fd8}#apphilfe li svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}#apphilfe li svg.voll{fill:currentColor;stroke:none}
+#apphilfe{position:fixed;z-index:40;inset:0;display:flex;align-items:flex-end;justify-content:center;background:rgba(3,5,16,.8);animation:apprein .2s}
+#apphilfe .karte{position:relative;width:min(520px,100%);max-height:100%;overflow:auto;padding:24px 22px calc(22px + env(safe-area-inset-bottom));border-radius:26px 26px 0 0;background:#fff;color:#0a1028}
+#apphilfe header{display:grid;grid-template-columns:60px 1fr;gap:15px;align-items:start;padding-right:44px}#apphilfe img{border-radius:14px;display:block;box-shadow:0 5px 16px rgba(10,16,40,.26)}#apphilfe h2{font:800 30px/1.05 Tafel,sans-serif;outline:0}#apphilfe p{margin-top:4px;color:#3d4668;line-height:1.38}#apphilfe .klein{margin-top:9px;font-size:14px;line-height:1.3}
+#apphilfe ol{margin-top:15px;counter-reset:s;display:grid;gap:10px}#apphilfe li{counter-increment:s;display:grid;grid-template-columns:32px 1fr;gap:13px;align-items:start;line-height:1.36;font-size:17.5px}#apphilfe li::before{content:counter(s);display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#1c4fd8;color:#fff;font:800 19px/1 Tafel,sans-serif;margin-top:-3px}#apphilfe li svg{display:inline-block;width:20px;height:20px;vertical-align:-3.500px;fill:none;stroke:#1c4fd8;stroke-width:2.200;stroke-linecap:round;stroke-linejoin:round}#apphilfe li svg.voll{fill:#1c4fd8;stroke:none}#apphilfe li small{display:block;font-size:14.5px;color:#55608a;margin-top:2px}
+#apphilfe .sonst{display:flex;flex-wrap:wrap;gap:8px 10px;margin-top:13px;padding-top:11px;border-top:1px solid #dde4f5}#apphilfe .sonst p{flex:1 0 100%;margin:0;font-size:15px}#apphilfe .sonst a,#apphilfe .sonst button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border:0;border-radius:12px;background:#e6ecff;color:#1c3fae;font:650 16px/1.1 Text,sans-serif;text-decoration:none;cursor:pointer}#apphilfe .sonst .gross{background:#1c4fd8;color:#fff}
+#apphilfe.mitpfeil.unten,#apphilfe.mitpfeil.untenrechts{align-items:flex-start;padding:calc(8px + env(safe-area-inset-top)) 8px 122px}#apphilfe.mitpfeil.obenrechts{align-items:flex-start;padding:calc(118px + env(safe-area-inset-top)) 8px 8px}#apphilfe.mitpfeil .karte{border-radius:24px;padding:20px 20px 16px}
+#apphilfe .zeiger{position:absolute;left:50%;bottom:calc(8px + env(safe-area-inset-bottom));transform:translateX(-50%);display:grid;justify-items:center;gap:7px;color:#fff;pointer-events:none}#apphilfe .zeiger span{background:#ffc531;color:#1a1303;font-weight:750;font-size:17px;padding:7px 15px 8px;border-radius:999px;white-space:nowrap}#apphilfe .zeiger svg{width:38px;height:54px;fill:none;stroke:#ffc531;stroke-width:7;stroke-linecap:round;stroke-linejoin:round;animation:zeig 1s cubic-bezier(.4,0,.4,1) infinite alternate}@keyframes zeig{to{transform:translateY(9px)}}
+#apphilfe.untenrechts .zeiger{left:auto;right:14px;transform:none;justify-items:end}#apphilfe.obenrechts .zeiger{left:auto;right:18px;bottom:auto;top:calc(8px + env(safe-area-inset-top));transform:none;justify-items:end}#apphilfe.obenrechts .zeiger svg{order:-1;transform:rotate(180deg);animation-name:zeigauf}@keyframes zeigauf{from{transform:rotate(180deg)}to{transform:rotate(180deg) translateY(9px)}}#apphilfe .zeiger.hops span{animation:hops .5s 2}@keyframes hops{50%{transform:scale(1.14)}}
 #apphilfe .zumachen{position:absolute;top:16px;right:16px;width:42px;height:42px;display:grid;place-items:center;border:0;border-radius:50%;background:#eef1fa;color:#0a1028;cursor:pointer}#apphilfe :focus-visible{outline-color:#1c4fd8}
 @keyframes apprein{from{opacity:0}}
-@media (min-width:700px){#apphilfe{align-items:center}#apphilfe .karte{border-radius:26px}}
+@media (min-width:700px){#apphilfe:not(.mitpfeil){align-items:center}#apphilfe .karte{border-radius:26px}}
 @media (min-width:1000px){#appchip{display:none}}
 
 /* ---------- Chat: Mikrofon und Vorlesen */
@@ -409,7 +413,7 @@ button.kizu{border:0;background:none;padding:0;color:inherit;font:inherit;font-w
 #kiform p.wach{color:var(--text)}
 .kiantwort .kilesen{display:inline-flex;align-items:center;gap:7px;margin-top:12px;padding:0;border:0;background:none;color:var(--leise);font-size:15px;font-weight:600;cursor:pointer}.kilesen:hover,.kilesen.an{color:var(--text)}
 .kilesen svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.kilesen svg path{fill:none}.kilesen svg.voll{fill:currentColor;stroke:none}
-@media (prefers-reduced-motion:reduce){#kimikro.an::after{animation:none}#apphilfe{animation:none}}
+@media (prefers-reduced-motion:reduce){#kimikro.an::after{animation:none}#apphilfe,#apphilfe .zeiger svg,#apphilfe .zeiger span{animation:none!important}}
 
 /* ---------- Bot-Rennen */
 #rennen canvas{display:block;width:100%;margin-top:14px}

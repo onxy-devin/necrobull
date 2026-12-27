@@ -8,7 +8,7 @@
   var $ = function (s, r) { return (r || document).querySelector(s); }, breit = function () { return innerWidth >= 1000; }, finger = window.matchMedia && matchMedia("(pointer:coarse)").matches;
   // K.quelle(s) = der Text ueber die Aktie, aus dem die KI ihre Zahlen nehmen darf
   var knopf = $("#kiknopf"), fenster = $("#ki"), liste = $("#kiliste"), feld = $("#kifeld"), form = $("#kiform"), neu = $("#kineu"), laut = $("#kilaut");
-  var SEITE = K.seite || "https://onxy-devin.github.io/necrobull/#ki", MERK = K.merk || "nb_ki", MAX = 400, WARTEN = 75000, offen = false, laeuft = null;
+  var SEITE = K.seite || "https://onxy-devin.github.io/necrobull/krypto.html#ki", MERK = K.merk || "nb_ki", MAX = 400, WARTEN = 75000, offen = false, laeuft = null;
   var G = [];                                                                          // Gespraech: {r: "f" Frage oder "a" Antwort, t: Text, x: Fehler, an: schreibt noch}
   var LAEUFER = '<svg class="laeufer" viewBox="0 0 24 36" aria-hidden="true"><g class="bein"><rect x="8" y="22" width="3.6" height="12" rx="1.8"/></g><g class="bein zwei"><rect x="12.4" y="22" width="3.6" height="12" rx="1.8"/></g><rect x="6" y="11.5" width="12" height="14" rx="5" fill="#fff"/><circle cx="12" cy="6.4" r="5" fill="#f3c9a5"/><path d="M7 6a5 5 0 0 1 10-.4c-2.6.2-4.6-.5-6-2C10.400 5 9 5.900 7 6z" fill="#5a3820"/></svg>';
 
@@ -114,7 +114,15 @@
   function mische(a, b) { for (var k in b) a[k] = b[k]; return a; }
   function zusatz(f) { try { return K.mit ? K.mit(f, G.slice(0, -2)) : {}; } catch (e) { if (window.console) console.error(e); return {}; } }
   // Kleinigkeiten (Hallo, Danke, „Was ist ein Stop?“) stehen schon fertig auf der Seite. Dafuer wird keine KI verbraucht, und die Antwort ist sofort da.
+  // Fragen zur Seite selbst (als App ablegen, hell und dunkel) sind auf allen drei Seiten gleich und brauchen keine KI
+  function zurSeite(f) {
+    var s = roh(f), app = /(als|eine|die|zur) app .*(iphone|ipad|handy|telefon|home|install|ablegen|legen|laden|lade|runterlad|herunterlad|bekomm|krieg|hol|mach|speicher)|(iphone|ipad|handy|telefon|home|seite|necrobull|install\w*|ablegen|laden|lade) .*(als app|eine app|die app|zur app)|home (bildschirm|screen)|homescreen|startbildschirm/;
+    if (app.test(s) && !/(trade republic|scalable|broker|aktie)/.test(s)) return { t: window.NBAPP && NBAPP.app ? "Du nutzt die Seite gerade schon als App." : "So legst du die Seite auf diesem Gerät als App ab:\n" + (window.NBAPP ? NBAPP.text() : "") + "\nAuf der Startseite „Heute“ zeigt dir „NecroBull als App ablegen“ den Weg mit einem Pfeil.", e: "" };
+    if (/(helle[nrsm]?|dunkle[nrsm]?|hell|dunkel) (modus|design|ansicht|hintergrund|farben)|dark ?mode|light ?mode|(nacht|tag|dunkel|hell)modus|(seite|hintergrund|alles|app) .*(heller|hell|dunkler|dunkel|weiss|weiß) /.test(s) && !/(aktie|chart|kerze|hotel|zimmer|bot )/.test(s)) return { t: "Das stellst du bei „Aussehen“ ein: Dunkel, Hell oder Automatisch. Am Handy steht es ganz unten auf jeder Startseite, am Computer ist es das Zeichen oben rechts. Die Wahl gilt für alle Seiten auf diesem Gerät.", e: "" };
+    return null;
+  }
   function sofort(f) {
+    var zs = zurSeite(f); if (zs) return Promise.resolve(zs);
     if (NB.Z.b && /\b(er|ihn|ihm|der|dieser|hier)\b/i.test(f)) return Promise.resolve(null);
     return holeWissen(MZ ? muenze(f) : null).then(function (j) { var r = roh(f), t = null; (j.woerter || []).forEach(function (x) { x[0].split(/[?!]/).forEach(function (q) { q = roh(q); if (!t && q.length > 4 && r.indexOf(q) >= 0 && r.length <= q.length + 9) t = { t: x[1], e: x[2] || "" }; }); }); return t; }).catch(function () { return null; });
   }

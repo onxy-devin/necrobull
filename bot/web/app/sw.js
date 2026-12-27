@@ -1,6 +1,6 @@
 /* NecroBull als App: merkt sich den letzten Stand, damit die Seite auch ohne Internet aufgeht.
    Mit Internet kommt immer alles frisch, das Gemerkte ist nur die Reserve. Fremde Adressen (Bilder, Kurse, KI) gehen hier nicht durch. */
-var FACH = "necrobull-2", MAX = 120, WARTEN = 3500, NOTFALL = 20000, HIER = new URL("./", self.location).pathname, zuletzt = {};
+var FACH = "necrobull-3", MAX = 120, WARTEN = 3500, NOTFALL = 20000, HIER = new URL("./", self.location).pathname, zuletzt = {};
 self.addEventListener("install", function () { self.skipWaiting(); });
 self.addEventListener("activate", function (e) {
   e.waitUntil(caches.keys().then(function (k) { return Promise.all(k.filter(function (x) { return x.indexOf("necrobull-") === 0 && x !== FACH; }).map(function (x) { return caches.delete(x); })); }).then(function () { return self.clients.claim(); }));

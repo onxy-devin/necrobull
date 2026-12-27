@@ -43,8 +43,8 @@
  ],
  "shortcuts": [
   {
-   "name": "Bitcoin",
-   "url": "./",
+   "name": "Krypto",
+   "url": "./krypto.html",
    "icons": [
     {
      "src": "app/btc-192.png",

@@ -1,0 +1,66 @@
+
+/* ================================================================ Heller Modus: gut lesbar draussen in der Sonne. handy.js setzt die Klasse "hell" an <html>, die 3D-Gebaeude malen sich dann bei Tag (haus.js, T_). */
+.hell{color-scheme:light;--nacht:#dfe9f8;--erde:#f1f5fc;--text:#131a38;--leise:#525d86;--linie:rgba(36,52,110,.2);--gut:#0a7a41;--schlecht:#c0282d;--grund:#fff}
+@supports (color:color-mix(in srgb,#fff 50%,#000)){.hell #tafel[style]{--grund:color-mix(in srgb,var(--f) 6%,#fff)!important}.hell [style*="--hell"]{--hell:color-mix(in srgb,var(--f) 58%,#0a1028)!important}}
+@supports not (color:color-mix(in srgb,#fff 50%,#000)){.hell #tafel[style]{--grund:#fff!important}.hell [style*="--hell"]{--hell:#17204a!important}}
+.hell body{background-image:linear-gradient(#b9d4fa 0%,#d5e6fc 52%,#ecf4fe 84%,#f8fbff 100%)}
+.hell body.firma{--nacht:#dfe9f8;--erde:#f1f5fc;background:var(--erde)}.hell body.reise{--erde:#f6f1ea}.hell .weltkarte.gross{color:#fff}.hell .weltkarte.gross .kkarte{color:var(--text)}.hell :focus-visible{outline-color:#1c4fd8}
+.hell #stand.warten i{background:#7784b4}.hell #stand.alt{color:#7a4d00}.hell #stand.alt i{background:#d18a00}
+.hell #heim,.hell #mehr{text-decoration-color:rgba(19,26,56,.4)}
+.hell #blatt{box-shadow:0 -14px 44px rgba(40,60,120,.22)}
+.hell .aufzug.flach,.hell .aufzug.steil,.hell .offen #heim{background:#fff}.hell .aufzug.flach{box-shadow:0 1px 0 var(--linie)}.hell .offen #heim:hover{background:#e6eefb}
+.hell .aufzug a{background:#fff}.hell .aufzug a[aria-current]{background:var(--f)}.hell .aufzug.steil a:not([aria-current]):hover{color:#131a38}
+.hell .wahl{background:rgba(60,82,160,.13)}.hell .wahl button[aria-pressed=true]{background:#17204a;color:#fff}
+.hell .spur .bahn,.hell .zeit{background:#cbd5ec}.hell .spur .m,.hell .legende i{background:#6b78a8}.hell .spur .m.st,.hell .legende i.st{background:var(--schlecht)}.hell .spur .m.zi,.hell .legende i.zi{background:var(--gut)}.hell .spur b{background:#17204a;box-shadow:0 0 0 2px #17204a}.hell .legende i.jz{background:#17204a}
+.hell .liste>li.ver,.hell .fazit p{background:rgba(60,82,160,.09)}.hell .wenn .b::before,.hell .balken .b::before{background:rgba(36,52,110,.4)}
+.hell .regeln em.an,.hell .kifehler,.hell .urteil.warte,.hell .fazit.warte b,.hell .achtung,.hell .seiten .komisch em{color:#8a5200}.hell .kistand{color:#7a4d00!important}
+.hell .tipp{background:#fff;box-shadow:0 6px 22px rgba(40,60,120,.24)}.hell .welt .strich{background:#7784b4}
+.hell #schild,.hell #zettel{background:#17204a;color:#fff}.hell #schild::after{border-top-color:#17204a}
+.hell #wechsel{background:rgba(255,255,255,.88);box-shadow:0 0 0 1px rgba(36,52,110,.2)}.hell #wechsel a{color:#2b3661}.hell #wechsel a:hover{color:#0a1028}.hell #wechsel a[aria-current]{background:#17204a;color:#fff}
+.hell #kiknopf{background:#17204a;color:#fff}.hell #kiknopf:hover{background:#26336e}.hell #kiknopf svg{fill:#fff}.hell #kiknopf .blase{fill:#6fa3ff}.hell .offen #kiknopf{box-shadow:0 8px 24px rgba(40,60,120,.38)}
+.hell #ki{background:#fff;box-shadow:0 0 0 1px rgba(36,52,110,.18),0 24px 60px rgba(40,60,120,.34)}.hell #kikopf{background:#17204a;color:#fff}.hell #kikopf p{color:#cdd7f7}.hell #kikopf .zumachen{color:#fff}.hell #kikopf .zumachen:hover{background:#2c3a78}
+.hell #kiliste{scrollbar-color:#b7c3e2 transparent}.hell .kifrage{background:#dfe8fb}.hell .kiantwort li::before,.hell .ruhige li::before{background:#6b78a8}.hell .kiantwort p a,.hell .kiantwort li a{text-decoration-color:rgba(19,26,56,.45)}
+.hell .kinach button,.hell .vsvor button{border-color:#a9b6d8}.hell .laeufer .bein rect{fill:#6b78a8}
+.hell #kiform{background:#f1f5fc}.hell #kifeld,.hell #kimikro{border-color:#a9b6d8;background:#fff;color:#131a38}.hell #kifeld::placeholder{color:#65709a}.hell #kifeld:focus,.hell #kimikro:hover{border-color:#17204a}.hell #kimikro.an{border-color:#c0282d;background:#c0282d;color:#fff}.hell #kisenden{background:#17204a;color:#fff}.hell #kisenden:disabled{background:#d5ddef;color:#6b78a8}.hell #kiform p{color:#525d86}
+.hell #apphilfe{background:rgba(20,30,70,.5)}.hell #startnot{background:#f1f5fc;color:#131a38}.hell #startnot .klein{color:#525d86}
+.hell .regler input::-webkit-slider-runnable-track{background:linear-gradient(90deg,#e0a100 calc(var(--k)/2 + var(--p)*(100% - var(--k))),rgba(60,82,160,.26) 0)}.hell .regler input::-moz-range-track{background:linear-gradient(90deg,#e0a100 calc(var(--k)/2 + var(--p)*(100% - var(--k))),rgba(60,82,160,.26) 0)}
+.hell .doppel::before{background:linear-gradient(90deg,rgba(60,82,160,.26) calc(var(--k)/2 + var(--a)*(100% - var(--k))),#e0a100 0,#e0a100 calc(var(--k)/2 + var(--b)*(100% - var(--k))),rgba(60,82,160,.26) 0)}
+.hell .regler input::-webkit-slider-thumb,.hell .doppel input::-webkit-slider-thumb,.hell .rennpult input::-webkit-slider-thumb{background:#17204a}.hell .regler input::-moz-range-thumb,.hell .doppel input::-moz-range-thumb,.hell .rennpult input::-moz-range-thumb{background:#17204a}
+.hell .haupt{box-shadow:0 5px 18px rgba(200,140,0,.28)}
+.hell .firma #kopf::before{background:linear-gradient(rgba(223,233,248,.94) 52%,rgba(223,233,248,0))}
+.hell #auftrag{background:linear-gradient(rgba(223,233,248,0),rgba(241,245,252,.97) 18px)}.hell #auftrag .wahl{background:rgba(60,82,160,.16)}
+.hell .urteil.mittel{color:#414c78}.hell .schritte li{color:#65709a}.hell .schritte li.an{color:#131a38}.hell .firma #wegweiser .n{color:#131a38}
+.hell .wie li::before,.hell .wschritte li::before{background:#17204a;color:#fff}.hell .punkte svg{stroke:#fff}.hell .tafelchen tr.an td{background:rgba(60,82,160,.12)}
+.hell .noten .b,.hell .band,.hell .kiwage i,.hell .kasten,.hell .vsnoten .b>span,.hell .wage i{background-color:rgba(60,82,160,.17)}.hell .noten .b i{background:#5a68a0}.hell .band .null{border-left-color:rgba(19,26,56,.6)}.hell .band .mitte{background:#17204a}
+.hell .kistand .puls{background:#d18a00}.hell .kischritte i{border-color:#8a97c4}
+.hell .sucher input,.hell .sucher textarea,.hell .eingaben input,.hell .kform input{border-color:#a9b6d8;background:#fff;color:#131a38}.hell .sucher input:focus,.hell .sucher textarea:focus,.hell .eingaben input:focus,.hell .kform input:focus{border-color:#17204a}.hell .sucher input::placeholder,.hell .sucher textarea::placeholder,.hell .kform input::placeholder{color:#65709a}
+.hell .weg:hover{background:rgba(60,82,160,.12)}.hell .vschips li{background:#fff;box-shadow:0 0 0 1px rgba(36,52,110,.2)}.hell .dwarn,.hell .gesehen.schlecht,.hell .kleute .offen{color:#a3380f!important}.hell .dgut,.hell .liveda{color:#0a7a41!important}
+.hell .wer button{border-color:rgba(36,52,110,.3);background:rgba(255,255,255,.75)}.hell .wer button:hover{border-color:#17204a}.hell .wer button[aria-pressed=true],.hell .marken button[aria-pressed=true],.hell .monate button[aria-pressed=true]{background:#17204a;border-color:#17204a;color:#fff}
+.hell .kal{background:rgba(60,82,160,.1)}.hell .kal header button:hover:not(:disabled),.hell .kal .netz button:hover:not(:disabled):not(.an):not(.aus)::before{background:rgba(60,82,160,.18)}.hell .kal label:focus-within,.hell .auswahl:focus-within{outline-color:#1c4fd8}.hell .kal .netz button:disabled{color:rgba(82,93,134,.5)}.hell .kal .netz .drin::before,.hell .kal .netz .an::after,.hell .kal .netz .aus::after{background:rgba(255,190,30,.38)}.hell .kal .netz .fe u,.hell .kal p u{background:#d1502a}
+.hell .auswahl,.hell .siebknopf,.hell .marken button,.hell .monate button,.hell .kgebiet button,.hell .aktiv button,.hell .seiten li>i,.hell .pkt.b{background:rgba(60,82,160,.13)}.hell .marken button{color:#2b3661}.hell .siebknopf:hover,.hell .marken button:hover:not([aria-pressed=true]),.hell .monate button:hover:not([aria-pressed=true]),.hell .kgebiet button:hover,.hell .aktiv button:hover{background:rgba(60,82,160,.24)}
+.hell .pkt.b.gut{background:#43e08b}.hell .pkt.b.mittel{background:#ffd166}.hell .pkt.b{color:#131a38}
+.hell #plan .hinweis,.hell .reise #inhalt .hinweis{background:rgba(255,190,30,.24);color:#5f3d00}
+.hell .treffen,.hell .reise .treffen{background:linear-gradient(rgba(246,240,232,0),rgba(246,240,232,.98) 14px)}.hell .sterne{color:#8f5b00}.hell .muenzen button{opacity:1}.hell #preis .muenzen button:not([aria-pressed=true]) b{color:var(--leise)}.hell .marken button:disabled{opacity:.86}.hell .marken small{color:#414c78}
+.hell .dauer2 button[aria-pressed=true]{border-color:#17204a;background:rgba(60,82,160,.12)}.hell .sucht::before{border-color:rgba(36,52,110,.25);border-top-color:#17204a}
+.hell .tagekal span{background:rgba(60,82,160,.12)}.hell .tagekal .b{background:#bfeed4;color:#05421f}.hell .tagekal .n{background:#ffe6a8;color:#533600}.hell .tagekal .t{background:#ffcfcf;color:#6d1013}.hell .tagekal .an,.hell .klima .an i{box-shadow:inset 0 0 0 2px #17204a}
+.hell .klima i{background:#a9b6d8}.hell .klima .w i{background:#e39a3c}.hell .klima .an{color:#131a38}.hell .klima .m{color:#0b6f7c}
+.hell .kikarten a{background:rgba(60,82,160,.1)}.hell .kikarten a:hover{background:rgba(60,82,160,.18)}
+.hell .reise #links{background:linear-gradient(#fbf2e4,var(--erde) 220px);box-shadow:0 -12px 30px rgba(60,60,110,.2)}
+.hell .kkarte{background:#fff;box-shadow:0 8px 30px rgba(40,60,120,.25)}.hell .kgebiet button[aria-pressed=true]{background:#17204a;color:#fff}.hell .weltkarte.gross .kgebiet button{color:#fff}
+.hell .tagesplan p span,.hell .ideen p span{color:#414c78}.hell .vbild .vl{stroke:#0f7fb3}.hell .vbild circle{fill:#0f7fb3;stroke:#fff}.hell .vbild .vk{stroke:#17204a}
+.hell .bergknopf{background:#dcebcf}.hell .bergknopf:hover{background:#cfe3bd}.hell .bergknopf svg{fill:#3f6a24}.hell .bergknopf svg:last-child{fill:none;stroke:#3f6a24}.hell .bergknopf span span{color:#3c5430}
+.hell .bwetter .rg{color:#1d5fa8}.hell .bwetter .best{background:#d9f5e5}
+.hell .kimp,.hell .wzeile{background:#fff1c9}.hell .wzeile>svg:first-child{fill:#c98a00}.hell .wsterne .an svg{fill:#f0ab00;stroke:#c98a00}.hell .wrang i{background:linear-gradient(90deg,#e0a100 calc(var(--x)*100%),rgba(60,82,160,.18) 0)}
+.hell .ohne3d.firma #auftrag,.hell .ohne3d.reise #links{background:#fff}
+/* Diagramme: die Programme schreiben helle Farben in die Bilder, hier werden sie dunkel */
+.hell svg:not(.grat) :is([fill="#eef2ff"],[fill="#ffffff"],[fill="#fff"],[fill="#c4cff5"]){fill:#17204a}.hell svg:not(.grat) :is([stroke="#eef2ff"],[stroke="#ffffff"],[stroke="#fff"],[stroke="#c4cff5"]){stroke:#17204a}.hell svg:not(.grat) :is([fill="#adb8de"],[fill="#a9b6e4"],[fill="#a3aed6"]){fill:#525d86}.hell svg:not(.grat) :is([stroke="#adb8de"],[stroke="#a9b6e4"],[stroke="#a3aed6"],[stroke="#8d99c4"]){stroke:#6b78a8}
+.hell svg:not(.grat) :is([fill="#43e08b"]){fill:#12965a}.hell svg:not(.grat) :is([stroke="#43e08b"]){stroke:#12965a}.hell svg:not(.grat) :is([fill="#ff7a7c"],[fill="#ff5f62"]){fill:#d2383d}.hell svg:not(.grat) :is([stroke="#ff7a7c"],[stroke="#ff5f62"]){stroke:#d2383d}.hell svg:not(.grat) :is([stroke="#ffc531"],[stroke="#ffd166"]){stroke:#c98a00}
+@media (min-width:1000px){.hell body::after{background:linear-gradient(90deg,rgba(236,243,254,.95) 0,rgba(236,243,254,.9) 24%,rgba(236,243,254,0) 33%,rgba(236,243,254,0) 64%,rgba(236,243,254,.86) 72%,rgba(236,243,254,.93) 100%)}.hell .firma #start::before{background:linear-gradient(90deg,rgba(236,242,251,.97) 0,rgba(236,242,251,.94) 48%,rgba(236,242,251,0))}.hell .reise #links{background:none;box-shadow:none}.hell .reise .treffen{background:linear-gradient(rgba(236,242,251,0),rgba(236,242,251,.98) 16px)}}
+
+.ktun a.haupt{display:inline-flex;align-items:center;text-decoration:none}
+/* Schalter fuer Hell und Dunkel (beide Modi) */
+#modus{display:grid;place-items:center;width:38px;height:38px;margin:-9px 0;border:0;border-radius:50%;background:none;color:var(--text);cursor:pointer;flex:none}#modus:hover{background:rgba(120,140,220,.22)}#modus svg,.moduswahl svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#kopf #mehr+#modus{margin-left:-8px}.mitki #kopf #modus{margin-right:152px}.mitki #kopf #mehr{margin-right:0}
+.moduswahl{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:18px var(--rand);max-width:720px;margin:0 auto;pointer-events:auto}.moduswahl>b{font-weight:650}.moduswahl .wahl{margin:0;flex-wrap:nowrap}.moduswahl .wahl button{padding:9px 14px;font-size:15.5px}#inhalt .moduswahl{padding:12px 0 0}.moduswahl button[aria-pressed=true]{--f:#fff;--tinte:#0a1028}
+.hell .moduswahl button[aria-pressed=true]{--tinte:#fff}
+@media (max-width:999px){#modus{display:none}}
