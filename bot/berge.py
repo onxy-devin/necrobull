@@ -46,7 +46,7 @@ STUFE = {"strolling": 1, "hiking": 1, "mountain_hiking": 2, "demanding_mountain_
 def overpass(netz, f, nr):
     """Die Server sind oft ausgelastet. Darum kleine Anfragen mit knapper Zeit, kurz warten und dann beim anderen Server fragen."""
     kopf, letzter = "[out:json][timeout:25][maxsize:100000000];", None
-    for v in range(4):
+    for v in range(2):
         wer = "Overpass Berge %d" % ((nr + v) % 2); netz.p.pop(wer, None)
         try:
             J = json.loads(netz.hole(wer, Q.OVERPASS[(nr + v) % 2] + "?data=" + urllib.parse.quote(kopf + f, safe=""), Q.KOPF, timeout=40).decode("utf-8"))
@@ -209,7 +209,7 @@ def rechne(x, h):
             "tipp": x["tipp"], "l": packe(schlank(x["l"])), "p": [int(round(v)) for v in g[::max(1, len(g) // 40)]]}
 
 
-def touren(S, O, netz, jetzt, bis, je=2):
+def touren(S, O, netz, jetzt, bis, je=1):          # was hier fehlt, holt die Seite im Browser des Besuchers
     T = S.setdefault("t", {}); a = []
     for n, o in enumerate(O["orte"]):
         e = T.get(o["id"], {})
@@ -229,7 +229,7 @@ def touren(S, O, netz, jetzt, bis, je=2):
     if any(not isinstance(l, list) for _, l in r): S["nr"] = (nr + 1) % 2
     for i, l in r:
         e = T.setdefault(i, {}); e["v"] = jetzt
-        if l is None: continue
+        if l is None: e["n"] = e.get("n", 0) + 1; continue
         if not isinstance(l, list): e["n"] = e.get("n", 0) + 1; fehler("Touren %s" % i, l); continue
         T[i] = {"t": jetzt, "v": jetzt, "f": FASSUNG, "l": l}; print("Berge: %s %d Touren" % (i, len(l)))
 
@@ -358,7 +358,7 @@ def werte_aus(S, O, jetzt):
     for o in O["orte"]:
         i = o["id"]; T = (S.get("t", {}).get(i) or {}).get("l") or []; H = beste(list((S.get("h", {}).get(i) or {}).values())); V = S.get("v", {}).get(i) or {}; B = (S.get("b", {}).get("l") or {}).get(i) or []
         U = [[h[0], h[1], h[2], h[3], h[4], h[5], h[6], h[7], h[8], h[9], h[10], (P.get(str(h[0])) or [None])[0]] for h in H]; ho, ha = [u[11] for u in U if u[10] not in WOHNEN and u[11]], [u[11] for u in U if u[10] in WOHNEN and u[11]]
-        q = {k: o[k] for k in ("id", "n", "l", "r", "p", "h", "o", "m", "i", "g", "d", "t")}; q.update(nt=len(T), nu=len(U), nh=sum(1 for u in U if u[10] in WOHNEN), nv=len(V.get("l") or []), nb=len(B), ph=mitte(ho) if len(ho) > 3 else None, pw=mitte(ha) if len(ha) > 3 else None, hq=billig(ho), wq=billig(ha), nk=sum(1 for t in T if t["k"]))
+        q = {k: o[k] for k in ("id", "n", "l", "r", "p", "h", "o", "m", "i", "g", "d", "t")}; q["kt_"] = o["kt"]; q.update(nt=len(T), nu=len(U), nh=sum(1 for u in U if u[10] in WOHNEN), nv=len(V.get("l") or []), nb=len(B), ph=mitte(ho) if len(ho) > 3 else None, pw=mitte(ha) if len(ha) > 3 else None, hq=billig(ho), wq=billig(ha), nk=sum(1 for t in T if t["k"]))
         orte.append(q); teile[i] = {"ts": jetzt, "t": T, "u": U, "v": V.get("l") or [], "vn": V.get("n") or 0, "b": B, "bs": (S.get("b", {}).get("d") or {}).get("italy/trentino-alto-adige-südtirol/trentino") if B else None}
     v, b = woche(jetzt); return {"ts": jetzt, "laender": O["laender"], "woche": [v.isoformat(), b.isoformat()], "orte": orte}, teile
 
