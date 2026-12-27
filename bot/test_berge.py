@@ -58,7 +58,7 @@ def test_namen():
 def test_haeuser():
     f = lambda n, t="BedBreakfast", a=True: B.haus({"Shortname": n, "AccoTypeId": t, "HasApartment": a, "Latitude": 46.6, "Longitude": 11.5, "AccoCategoryId": "3suns", "Altitude": 900, "LocationInfo.MunicipalityInfo.Name.de": "Eppan"})
     assert f("Villa Anna")[:5] == ["Villa Anna", 0, 3, "Eppan", 900] and f("Unterhof", "Farm")[1] == 1 and f("Hotel Villa Rosa") is None and f("Villa Post", "HotelPension") is None and f("Apartment 7") is None and f("Unterhof", "Farm", False) is None and B.haus({}) is None
-    x = {"key": "g187856-d123456", "name": "Villa Sole", "accommodation_type": "Condominium", "url": "", "review_summary": {"rating": 4.8, "count": 6}, "geo": {"latitude": 46.6, "longitude": 11.5}, "image": "", "merchandising_labels": []}; assert B.unterkunft(x)[10] == 6 and B.unterkunft({**x, "name": "Residence Sole"})[10] == 3 and B.unterkunft({**x, "accommodation_type": "Unbekannt"}) is None
+    x = {"key": "g187856-d123456", "name": "Villa Sole", "accommodation_type": "Condominium", "url": "", "review_summary": {"rating": 4.8, "count": 6}, "geo": {"latitude": 46.6, "longitude": 11.5}, "image": "", "merchandising_labels": []}; assert B.unterkunft(x)[10] == 6 and B.unterkunft({**x, "name": "Residence Sole"})[10] == 3 and B.unterkunft({**x, "name": "Garni Villa Betty"})[10] == 3 and B.unterkunft({**x, "name": "Hotel Garni Sole"})[10] == 0 and B.unterkunft({**x, "accommodation_type": "Unbekannt"}) is None
 
 
 def test_lauf_ohne_netz():

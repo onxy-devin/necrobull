@@ -21,6 +21,7 @@ CACHE = Path.home() / ".cache" / "necrobull" / "berge.json.gz"
 TAG, FASSUNG = 86400, 3                                              # FASSUNG hochzaehlen, wenn Touren neu gerechnet werden sollen
 JE_ORT, JE_HAUS, TOUREN = 90, 90, 24
 ART = {"Condominium": 3, "Villa": 6, "Farmhouse": 5, "Cottage": 6, "Cabin/Campground": 7, "Lodge": 4, "Specialty Lodging": 4, "Ranch": 5, "Specialty B&B": 4, "Specialty Inn": 4, "Limited Service Property": 0, "Apartment Hotel": 3, "Vacation Rental": 3, "Hostel": 7}
+WOHNEN = (3, 5, 6)                                                   # Ferienwohnung, Hof, Villa oder Haus. Alles andere zeigt die Seite bei den Hotels
 HAUS = re.compile(r"\bvill[ae]\b|chalet|ferienhaus|ferienhäus|landhaus|berghaus|holiday home|casa vacanze|cottage|almhütte|berghütte", re.I)
 KEIN = re.compile(r"ferrata|klettersteig|kletter|\bski|schnee|winter|loipe|rodel|via alpina|jakobsweg|fernwander|weitwander|\be ?\d\d?\b|etappe|stage|traversata|sentiero italia|trail run|mtb", re.I)
 
@@ -42,11 +43,44 @@ def fehler(was, e): print("Berge: %s ging nicht (%s: %s)" % (was, type(e).__name
 STUFE = {"strolling": 1, "hiking": 1, "mountain_hiking": 2, "demanding_mountain_hiking": 3, "alpine_hiking": 4, "demanding_alpine_hiking": 5, "difficult_alpine_hiking": 5}
 
 
-def hole_wege(netz, p, km, nr=0):
-    f = '[out:json][timeout:55];relation[route~"^(hiking|foot)$"][name][network!~"^(iwn|nwn)$"](around:%d,%.4f,%.4f)->.r;.r out geom;way(r.r)[~"^(sac_scale|via_ferrata_scale)$"~"."];out tags;' % (km * 1000, p[0], p[1])
-    J = json.loads(netz.hole("Overpass Berge %d" % (nr % 2), Q.OVERPASS[nr % 2] + "?data=" + urllib.parse.quote(f, safe=""), Q.KOPF, timeout=60).decode("utf-8"))
-    if not isinstance(J.get("elements"), list) or "rror" in str(J.get("remark") or ""): raise ValueError("Overpass: " + str(J.get("remark"))[:80])
-    return J["elements"]
+def overpass(netz, f, nr):
+    """Die Server sind oft ausgelastet. Darum kleine Anfragen mit knapper Zeit, kurz warten und dann beim anderen Server fragen."""
+    kopf, letzter = "[out:json][timeout:25][maxsize:100000000];", None
+    for v in range(4):
+        wer = "Overpass Berge %d" % ((nr + v) % 2); netz.p.pop(wer, None)
+        try:
+            J = json.loads(netz.hole(wer, Q.OVERPASS[(nr + v) % 2] + "?data=" + urllib.parse.quote(kopf + f, safe=""), Q.KOPF, timeout=40).decode("utf-8"))
+            if isinstance(J.get("elements"), list) and "rror" not in str(J.get("remark") or ""): return J["elements"]
+            letzter = ValueError("Overpass: " + str(J.get("remark"))[:80])
+        except AQ.Pause: raise
+        except Exception as e: letzter = e
+        time.sleep((3 + 4 * v) * AQ.ATEM)
+    raise letzter
+
+
+def hole_wege(netz, o, nr=0):
+    """Erst nur Namen und Lage, dann den Verlauf der Wege, die in Frage kommen."""
+    la, lo = o["p"]; a, b = o["kt"] / 111, o["kt"] / 111 / math.cos(math.radians(la)); k = "(%.3f,%.3f,%.3f,%.3f)" % (la - a, lo - b, la + a, lo + b)
+    l = vorwahl(overpass(netz, 'relation[route~"^(hiking|foot)$"][name]%s;out tags bb;' % k, nr), o)
+    if not l: return []
+    return overpass(netz, "relation(id:%s)->.r;.r out geom;way(r.r)[~\"^(sac_scale|via_ferrata_scale)$\"~\".\"];out tags;" % ",".join(map(str, l)), nr)
+
+
+def tippnr(t, o): return next((i for i, x in enumerate(o["t"]) if re.search(x[0], t.get("name", "") + " " + t.get("name:de", ""), re.I)), None)
+
+
+def vorwahl(E, o, n=46):
+    l = []
+    for e in E:
+        t, g = e.get("tags") or {}, e.get("bounds")
+        if e.get("type") != "relation" or not t.get("name") or t.get("network") in ("iwn", "nwn"): continue
+        tipp = tippnr(t, o)
+        if KEIN.search(t["name"] + " " + t.get("name:de", "")) and tipp is None: continue
+        d = Q.km(g["minlat"], g["minlon"], g["maxlat"], g["maxlon"]) if g else 3
+        if not .35 <= d <= (22 if tipp is not None else 15): continue
+        schoen = name_schoen(t); nah = Q.km((g["minlat"] + g["maxlat"]) / 2, (g["minlon"] + g["maxlon"]) / 2, *o["p"]) if g else 5
+        l.append(((12 if tipp is not None else 0) + 2.5 * (t.get("roundtrip") == "yes") - 2.5 * bool(re.match(r"Weg \d", schoen) or not re.search(r"[a-zäöü]{4}", schoen)) + (1.5 if 1 <= d <= 7 else 0) + (.8 if t.get("network") == "lwn" else 0) - .15 * nah, e["id"]))
+    return [i for _, i in sorted(l, reverse=True)[:n]]
 
 
 def meter(a, b): return Q.km(a[0], a[1], b[0], b[1]) * 1000
@@ -126,7 +160,7 @@ def waehle(E, o):
     for e in E:
         t = e.get("tags") or {}
         if e.get("type") != "relation" or not t.get("name"): continue
-        tipp = next((i for i, x in enumerate(o["t"]) if re.search(x[0], t["name"] + " " + t.get("name:de", ""), re.I)), None); voll = " ".join(t.get(k, "") for k in ("name", "name:de", "description"))
+        tipp = tippnr(t, o); voll = " ".join(t.get(k, "") for k in ("name", "name:de", "description"))
         if KEIN.search(voll) and tipp is None: continue
         M = [m for m in e.get("members") or [] if m.get("type") == "way" and m.get("geometry") and not re.search(r"altern|excurs|approach|connect|link|shortcut|variant|platform", m.get("role") or "")]
         seg = [[(p["lat"], p["lon"]) for p in m["geometry"] if p] for m in M]; seg = [s for s in seg if len(s) > 1]
@@ -179,13 +213,13 @@ def touren(S, O, netz, jetzt, bis, je=2):
     T = S.setdefault("t", {}); a = []
     for n, o in enumerate(O["orte"]):
         e = T.get(o["id"], {})
-        if jetzt - e.get("v", 0) < 2 * 3600 and not e.get("sofort") or e.get("f") == FASSUNG and e.get("l") and jetzt - e.get("t", 0) < 100 * TAG: continue
+        if jetzt - e.get("v", 0) < (1200 if e.get("n", 0) < 6 else 6 * 3600) or e.get("f") == FASSUNG and e.get("l") and jetzt - e.get("t", 0) < 100 * TAG: continue
         a.append((bool(e.get("l")), e.get("n", 0), n, o))
     nr = S.get("nr", 0)
     def eins(q):
         k, (_, _, _, o) = q
         try:
-            W = waehle(hole_wege(netz, o["p"], o["kt"], nr + k), o); P, wo = [], []
+            W = waehle(hole_wege(netz, o, nr + k), o); P, wo = [], []
             for x in W: m = max(12, min(80, int(x["km"] * 1000 / 140))); wo.append((len(P), m)); P += punkte(x["l"], m)
             h = hoehen(netz, P); return o["id"], [rechne(x, h[a:a + m]) for x, (a, m) in zip(W, wo)]
         except AQ.Pause: return o["id"], None
@@ -208,7 +242,9 @@ def unterkunft(x):
     h = Q.hotel(y)
     if not h: return None
     if a is not None: h[10] = a
-    if HAUS.search(h[2]) and h[10] in (3, 4, 0) and not re.search(r"hotel|resort", h[2], re.I): h[10] = 6
+    if HAUS.search(h[2]) and h[10] in (3, 4, 0) and not re.search(r"hotel|resort|garni|residence|residenz|pension|b&b|suites", h[2], re.I): h[10] = 6
+    if re.search(r"\bhotel\b", h[2], re.I) and h[10] in (3, 4): h[10] = 0
+    if h[10] in (0, 4) and re.search(r"residence|residenz|apart|appart|ferienwohnung|\bfewo\b", h[2], re.I) and not re.search(r"hotel|garni", h[2], re.I): h[10] = 3
     return h
 
 
@@ -242,7 +278,7 @@ def unterkuenfte(S, O, netz, jetzt, bis):
 
 def beste(l):
     """Hotels und Haeuser getrennt, sonst verdraengen die Hotels mit vielen Bewertungen alle Ferienwohnungen."""
-    ho = sorted((h for h in l if h[10] in (0, 1, 2) and h[5] >= 15), key=lambda h: -RE.beliebt(h))[:JE_ORT]; ha = sorted((h for h in l if h[10] not in (0, 1, 2) and h[5] >= 3), key=lambda h: -(RE.beliebt(h) + (.8 if h[10] == 6 else .3 if h[10] == 5 else 0)))[:JE_HAUS]; return ho + ha
+    ho = sorted((h for h in l if h[10] not in WOHNEN and h[5] >= 15), key=lambda h: -RE.beliebt(h))[:JE_ORT]; ha = sorted((h for h in l if h[10] in WOHNEN and h[5] >= 3), key=lambda h: -(RE.beliebt(h) + (.8 if h[10] == 6 else .3 if h[10] == 5 else 0)))[:JE_HAUS]; return ho + ha
 
 
 def woche(jetzt):
@@ -314,14 +350,15 @@ def airbnbs(S, O, netz, jetzt, sekunden):
 
 # ================================================================ Ergebnis
 def mitte(l): l = sorted(l); return l[len(l) // 2] if l else None
+def billig(l): l = sorted(l); return l[len(l) // 4] if len(l) > 3 else None          # ein Viertel ist billiger
 
 
 def werte_aus(S, O, jetzt):
     P, orte, teile = S.get("p") or {}, [], {}
     for o in O["orte"]:
         i = o["id"]; T = (S.get("t", {}).get(i) or {}).get("l") or []; H = beste(list((S.get("h", {}).get(i) or {}).values())); V = S.get("v", {}).get(i) or {}; B = (S.get("b", {}).get("l") or {}).get(i) or []
-        U = [[h[0], h[1], h[2], h[3], h[4], h[5], h[6], h[7], h[8], h[9], h[10], (P.get(str(h[0])) or [None])[0]] for h in H]; ho, ha = [u[11] for u in U if u[10] in (0, 1, 2) and u[11]], [u[11] for u in U if u[10] not in (0, 1, 2) and u[11]]
-        q = {k: o[k] for k in ("id", "n", "l", "r", "p", "h", "o", "m", "i", "g", "d", "t")}; q.update(nt=len(T), nu=len(U), nh=sum(1 for u in U if u[10] not in (0, 1, 2)), nv=len(V.get("l") or []), nb=len(B), ph=mitte(ho) if len(ho) > 3 else None, pw=mitte(ha) if len(ha) > 3 else None, nk=sum(1 for t in T if t["k"]))
+        U = [[h[0], h[1], h[2], h[3], h[4], h[5], h[6], h[7], h[8], h[9], h[10], (P.get(str(h[0])) or [None])[0]] for h in H]; ho, ha = [u[11] for u in U if u[10] not in WOHNEN and u[11]], [u[11] for u in U if u[10] in WOHNEN and u[11]]
+        q = {k: o[k] for k in ("id", "n", "l", "r", "p", "h", "o", "m", "i", "g", "d", "t")}; q.update(nt=len(T), nu=len(U), nh=sum(1 for u in U if u[10] in WOHNEN), nv=len(V.get("l") or []), nb=len(B), ph=mitte(ho) if len(ho) > 3 else None, pw=mitte(ha) if len(ha) > 3 else None, hq=billig(ho), wq=billig(ha), nk=sum(1 for t in T if t["k"]))
         orte.append(q); teile[i] = {"ts": jetzt, "t": T, "u": U, "v": V.get("l") or [], "vn": V.get("n") or 0, "b": B, "bs": (S.get("b", {}).get("d") or {}).get("italy/trentino-alto-adige-südtirol/trentino") if B else None}
     v, b = woche(jetzt); return {"ts": jetzt, "laender": O["laender"], "woche": [v.isoformat(), b.isoformat()], "orte": orte}, teile
 
