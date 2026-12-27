@@ -25,13 +25,16 @@ class Netz:
 
 
 def test_ziele():
-    assert len(O["orte"]) >= 100 and len(ORT) == len(O["orte"]) and len({o["l"] for o in O["orte"]}) >= 35 and len(O["ab"]) >= 20
+    assert len(O["orte"]) >= 400 and len(ORT) == len(O["orte"]) and len({o["l"] for o in O["orte"]}) >= 170 and len(O["ab"]) >= 20 and sum(1 for o in O["orte"] if o.get("insel")) >= 100 and sum(1 for o in O["orte"] if o.get("auto")) >= 120
     for o in O["orte"]:
-        assert o["l"] in O["laender"] and o["f"][0] in O["flughafen"] and all(re.fullmatch(r"g\d{3,9}", k) for k in o["k"]) and 10 <= o["km"] <= 500 and -60 < o["p"][0] < 60 and o["n"] and o["i"].endswith("."), o["id"]
-        assert len(o["g"]) >= 2 and len(o["d"]) >= 2 and all(re.fullmatch(r"[^@]+(@[h,\d-]+)?", t) for t in o["g"] + o["d"]) and set(o["art"]) <= set("skfprntwl") and (o["k"] or o.get("bnb")), o["id"]
-        assert Q.km(*o["p"], *O["flughafen"][o["f"][0]]["p"]) < 420, "Flughafen zu weit weg: " + o["id"]
+        assert o["l"] in O["laender"] and o["f"][0] in O["flughafen"] and all(re.fullmatch(r"g\d{3,9}", k) for k in o["k"]) and 5 <= o["km"] <= 700 and -56 < o["p"][0] < 72 and o["n"] and o["i"].endswith("."), o["id"]
+        assert len(o["g"]) >= 2 and len(o["d"]) >= 2 and all(re.fullmatch(r"[^@]+(@[h,\d-]+)?", t) for t in o["g"] + o["d"]) and set(o["art"]) <= set("skfprntwl") and (o["k"] or o.get("bnb") or o.get("berg") or o.get("lk") or o.get("neu")), o["id"]
+        assert Q.km(*o["p"], *O["flughafen"][o["f"][0]]["p"]) < 700, "Flughafen zu weit weg: " + o["id"]
+    assert sum(1 for o in O["orte"] if not (o["k"] or o.get("berg") or o.get("lk"))) <= 9                    # nur diese warten auf die Listen der Erdteile
     for l in O["laender"].values(): assert l["n"] and l["geld"] and "/" in l["zone"] and l["links"] in (0, 1)
-    K = Q.kueste_fest(R.FEST / "kueste.json.gz"); assert len(K) > 80 and all(i in ORT for i in K)
+    K = Q.kueste_fest(R.FEST / "kueste.json.gz"); assert len(K) > 200 and all(i in ORT for i in K)
+    I = json.loads((R.FEST / "ideen.json").read_text(encoding="utf-8")); assert set(I) == {o["id"] for o in O["orte"] if o.get("neu")} and all(re.fullmatch(r"[A-Z][a-z]*(@[\d,-]+)? [^|\n]+\|[^|\n]+", z) for t in I.values() for z in t.split("\n"))
+    assert len(O["start"]) >= 40 and len({s[0] for s in O["start"]}) == len(O["start"]) and all(45 < s[2] < 56 and 5 < s[3] < 17 for s in O["start"]) and set(l["g"] for l in O["laender"].values()) == set(O["gruppen"])
 
 
 def test_hotel():
@@ -168,14 +171,14 @@ def test_verlauf():
 
 def test_reihenfolge_und_schluessel():
     aus = io.StringIO(); S = {}
-    with contextlib.redirect_stdout(aus): R.listen(S, O, Netz(nachgestellt()), JETZT, time.monotonic() + 20)
+    with contextlib.redirect_stdout(aus): [R.listen(S, O, Netz(nachgestellt()), JETZT + i, time.monotonic() + 20) for i in range(3)]                  # hoechstens 260 Anfragen je Lauf, darum mehrere
     H = R.hotels(S, O); a = R.aufgaben(S, O, H, JETZT); erste = a[:18]                                                                                # zuerst je Ziel die sechs besten Hotels, dann erst die Saison
     assert {q[1] for q in erste} == {"side", "kreta", "hurghada"} and all(q[0][0] == 0 and q[3] == 0 for q in erste) and a[18][0][0] == 1 and a[18][3] == 1 and [q[0][0] for q in a] == sorted(q[0][0] for q in a) and max(q[0][0] for q in a) == 4
     n = Netz(nachgestellt()); R.listen(S, O, n, JETZT + 600, time.monotonic() + 20); assert not n.rufe                                                # frische Listen und leere Ziele werden nicht gleich noch einmal geholt
     S["h"]["side"]["k"] = "g1"; del S["h"]["kreta"]["k"]; S["h"]["sal"] = {"t": JETZT, "l": []}
     with contextlib.redirect_stdout(aus): R.listen(S, O, n, JETZT + 600, time.monotonic() + 20)
     k = {re.search(r"location_key=(g\d+)", r[1])[1] for r in n.rufe}; assert k == set(ORT["side"]["k"] + ORT["sal"]["k"]), k                          # neuer Schluessel: sofort neu holen. Alte Eintraege ohne Schluessel gelten als passend
-    assert all(o["k"] for o in O["orte"]) and all(r[2] is Q.KOPF for r in n.rufe) and "github.io" in Q.KOPF["User-Agent"]
+    assert all(o["k"] for o in O["orte"] if not o.get("neu")) and all(r[2] is Q.KOPF for r in n.rufe) and "github.io" in Q.KOPF["User-Agent"]
 
 
 def test_wetterpunkt():

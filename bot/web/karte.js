@@ -3,7 +3,7 @@
 var NBKarte = (function () {
   "use strict";
   var K = null, C, X, B = 0, H = 0, S = 1, LAND = null, laedt = null, O = {}, P = [], Z = { x: 10, y: -42, k: 6, da: false }, wahl = "", flug = null, dreckig = false, platz = null, gross = false, F = {}, start = null, merkY = 0;
-  var GEBIET = [["mm", "Mittelmeer", -10.5, 37.2, 30, 46.6], ["ka", "Kanaren", -18.6, -12.9, 27, 33.6], ["ro", "Rotes Meer und Golf", 31.5, 60.5, 15, 30.5], ["as", "Asien", 70, 118, -11, 18], ["af", "Afrika", -26, 60, -36, 18], ["am", "Amerika", -92, -36, -26, 28], ["we", "Ganze Welt", -100, 122, -40, 58]];
+  var GEBIET = [["mm", "Mittelmeer", -10.5, 37.2, 30, 46.6], ["au", "Mit dem Auto", 1.5, 19.5, 42.5, 55.8], ["eu", "Europa", -24.5, 41, 34, 69.5], ["ka", "Kanaren", -18.6, -12.9, 27, 33.6], ["ro", "Rotes Meer und Golf", 31.5, 60.5, 15, 30.5], ["as", "Asien", 66, 143, -11, 49], ["af", "Afrika", -26, 60, -36, 37], ["am", "Amerika", -128, -34, -53, 53], ["ka2", "Karibik", -90.5, -58.5, 9, 28], ["oz", "Australien und Südsee", 112, 179, -46, 9], ["we", "Ganze Welt", -172, 178, -54, 70]];
   var ruhig = window.matchMedia && matchMedia("(prefers-reduced-motion:reduce)").matches, D2R = Math.PI / 180, KMAX = 170, SCHRIFT = "Instrument Sans,system-ui,sans-serif";
   function my(la) { return -Math.log(Math.tan(Math.PI / 4 + la * D2R / 2)) / D2R; }          // Breite in die Kartenhoehe umrechnen (Mercator, nach unten wachsend)
   function klemm(v, a, b) { return Math.max(a, Math.min(b, v)); }
@@ -39,8 +39,8 @@ var NBKarte = (function () {
   function mass() { var w = C.parentNode.clientWidth, h = C.parentNode.clientHeight; if (!w || !h) return; S = Math.min(3, window.devicePixelRatio || 1); var anders = Math.abs(w - B) > 2 || Math.abs(h - H) > 2; B = w; H = h; C.width = Math.round(w * S); C.height = Math.round(h * S); if (anders && Z.g) hin(Z.g, true); else if (anders) rand(); neu(); }
 
   // ---------------------------------------------------------------- Ausschnitt
-  function kmin() { return Math.max(B / 340, H / 260); }
-  function rand() { Z.k = klemm(Z.k, kmin(), KMAX); Z.x = klemm(Z.x, -135, 160); Z.y = klemm(Z.y, my(66), my(-45)); }
+  function kmin() { return Math.max(B / 356, H / 300); }
+  function rand() { Z.k = klemm(Z.k, kmin(), KMAX); Z.x = klemm(Z.x, -176, 179); Z.y = klemm(Z.y, my(72), my(-56)); }
   function um(q, x, y) { var k = klemm(Z.k * q, kmin(), KMAX); Z.x += (x - B / 2) * (1 / Z.k - 1 / k); Z.y += (y - H / 2) * (1 / Z.k - 1 / k); Z.k = k; }                              // Punkt unter dem Finger bleibt stehen
   function fliege(x, y, k, sofort) { k = klemm(k, kmin(), KMAX); if (sofort || ruhig || !Z.da) { Z.x = x; Z.y = y; Z.k = k; Z.da = true; flug = null; rand(); return neu(); } flug = { a: [Z.x, Z.y, Math.log(Z.k)], b: [x, y, Math.log(k)], t: performance.now(), d: 520 }; neu(); }
   function zoom(q, x, y) { var a = flug ? { x: flug.b[0], y: flug.b[1], k: Math.exp(flug.b[2]) } : Z, k = klemm(a.k * q, kmin(), KMAX), ux = a.x, uy = a.y; if (x !== undefined) { ux += (x - B / 2) * (1 / a.k - 1 / k); uy += (y - H / 2) * (1 / a.k - 1 / k); } Z.g = ""; fliege(ux, uy, k); }
@@ -92,7 +92,7 @@ var NBKarte = (function () {
 
   return {
     zeige: function (wo, o) {                                                                // wo: leerer Platz in der Seite. o: orte [{id, n, la, lo, wert, farbe, rang}], laender {TR: "Türkei"}, karte(id), gruppe(liste)
-      if (!K) bauen(); O = Object.assign({ A: [] }, o); platz = wo; P = o.orte.map(function (p) { return Object.assign({ x: p.lo, y: my(p.la) }, p); }); if (wahl && !P.some(function (p) { return p.id === wahl; })) wahl = ""; if (!gross && K.parentNode !== wo) wo.appendChild(K); mass(); if (!Z.da) hin("mm", true); karte(); K.querySelector(".kwarte").hidden = !!LAND; lade().then(function () { K.querySelector(".kwarte").hidden = true; neu(); }, function () { }); neu();
+      if (!K) bauen(); O = Object.assign({ A: [] }, o); platz = wo; P = o.orte.map(function (p) { return Object.assign({ x: p.lo, y: my(p.la) }, p); }); if (wahl && !P.some(function (p) { return p.id === wahl; })) wahl = ""; if (!gross && K.parentNode !== wo) wo.appendChild(K); mass(); if (!Z.da) hin(o.gebiet || "mm", true); karte(); K.querySelector(".kwarte").hidden = !!LAND; lade().then(function () { K.querySelector(".kwarte").hidden = true; neu(); }, function () { }); neu();
     },
     klein: function () { if (gross) weit(false); }, gross: function () { return gross; }, zieht: function () { return Object.keys(F).length > 0; }, waehle: waehle, gebiet: gebiet,
     ort: function (id) { var a = (O.A || []).filter(function (a) { return a.g ? a.g.some(function (p) { return p.id === id; }) : a.p.id === id; })[0]; return a ? { x: a.sx, y: a.sy, g: a.g ? a.g.length : 0, da: a.da } : null; }, zustand: function () { return { x: Z.x, y: Z.y, k: Z.k, g: Z.g, wahl: wahl, flug: !!flug, land: LAND ? LAND.length : 0 }; }

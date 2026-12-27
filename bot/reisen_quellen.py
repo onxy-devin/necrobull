@@ -5,6 +5,7 @@ Overpass          OpenStreetMap: Sterne, Straende, Kuestenlinie (ODbL)
 Open-Meteo        Wetter der letzten Jahre und Meerestemperatur
 Auswaertiges Amt  Reise- und Sicherheitshinweise
 OpenHolidays      Schulferien
+FOSSGIS/OSRM      Fahrzeiten mit dem Auto, auf Grundlage von OpenStreetMap (ODbL), hoechstens eine Anfrage je Sekunde
 Inside Airbnb     offene Listen echter Airbnbs (CC BY 4.0)"""
 import csv, gzip, html, io, json, math, re, urllib.parse, urllib.request
 from datetime import datetime, timezone
@@ -13,6 +14,9 @@ XO = "https://data.xotelo.com/api/"
 KOPF = {"User-Agent": "NecroBull-Reisen/1.0 (+https://onxy-devin.github.io/necrobull/reisen.html)", "Accept": "application/json, text/html;q=0.9, */*;q=0.8", "Accept-Encoding": "gzip"}      # wer fragt, steht dabei. Der Kartendienst Overpass verlangt das
 TA_BILD = re.compile(r"^https://[a-z0-9.-]*tripadvisor\.com/media/(photo-[a-z]/[^?\"'<>\s]+)$")
 ART = {"Hotel": 0, "Resort": 1, "Resort (All-Inclusive)": 1, "Boutique Hotel": 2, "Small Hotel": 2, "Specialty Hotel": 0, "Aparthotel": 3, "Guest house": 4, "Bed and Breakfast": 4, "Inn": 4, "Lodge": 4, "Condo": 3, "Serviced apartment": 3, "Residence": 3, "Motel": 0, "Special Hotel": 0}
+# Haeuser zum Selbstversorgen: 3 Ferienwohnung, 5 Hof, 6 Villa oder Ferienhaus, 7 einfache Unterkunft (berge.py hat dieselbe Liste)
+ART_HAUS = {"Condominium": 3, "Villa": 6, "Farmhouse": 5, "Cottage": 6, "Cabin/Campground": 7, "Specialty Lodging": 4, "Ranch": 5, "Specialty B&B": 4, "Specialty Inn": 4, "Limited Service Property": 0, "Apartment Hotel": 3, "Vacation Rental": 3, "Hostel": 7}
+RE_HAUS = re.compile(r"\bvill[ae]\b|chalet|ferienhaus|ferienhäus|landhaus|berghaus|holiday home|casa vacanze|cottage|finca|trullo|masseria", re.I)
 AI, FR, ERW, FAM, SPA, STR = 1, 2, 4, 8, 16, 32                 # Merkmale eines Hotels als Bits
 RE_ERW, RE_KIND = re.compile(r"\badults?\b|adults?[ -]only|\+\s?1[2-8]\b|\b1[2-8]\s?\+", re.I), re.compile(r"child|kids?\b|famil", re.I)
 RE_FAM, RE_SPA, RE_STR = re.compile(r"\bfamil|\bkids?\b|aqua|water ?park|splash", re.I), re.compile(r"\bspa\b|thalasso|wellness|therm", re.I), re.compile(r"beach|strand|playa|platja|plage|spiaggia|seaside|sea side", re.I)
@@ -31,7 +35,18 @@ def km(a, b, c, d):
 def hole_hotels(netz, schluessel, ab=0, sorte="popularity"):
     J = _j(netz.hole("Xotelo", XO + "list?location_key=%s&limit=100&offset=%d&sort=%s" % (schluessel, ab, sorte), KOPF, timeout=20))
     if J.get("error") or not isinstance(J.get("result"), dict): raise ValueError("Xotelo: " + str(J.get("error"))[:80])
-    return int(J["result"].get("total_count") or 0), [h for h in map(hotel, J["result"].get("list") or []) if h]
+    return int(J["result"].get("total_count") or 0), [h for h in map(unterkunft, J["result"].get("list") or []) if h]
+
+
+def unterkunft(x):
+    """Wie hotel(), nur mit Ferienwohnungen, Hoefen und Villen. Ein Hotel, das nur "Villa" heisst, bleibt ein Hotel."""
+    art = str(x.get("accommodation_type") or "Hotel") if isinstance(x, dict) else ""; a = ART_HAUS.get(art)
+    h = hotel({**x, "accommodation_type": "Hotel"} if a is not None else x)
+    if not h or a == 7: return None
+    if a is not None: h[10] = a
+    if h[10] in (3, 4) and RE_HAUS.search(h[2]) and not re.search(r"hotel|resort|garni|residence|residenz|pension|b&b|suites|rooms|zimmer", h[2], re.I): h[10] = 6
+    if h[10] in (3, 4, 5) and re.search(r"\bhotel\b", h[2], re.I): h[10] = 0
+    return h
 
 
 def hotel(x):
@@ -74,6 +89,19 @@ def glaubhaft(l):
     if not l: return None
     p = [x[0] for x in l]; g = sorted(x[0] for x in l if x[1] in GROSSE); m = g if len(g) > 1 else sorted(p); ab = m[len(m) // 2] * (.62 if len(g) > 1 else .75 if len(p) > 2 else 0)
     return next((x for x in p if x >= ab), p[0])
+
+
+# ================================================================ Fahrzeiten mit dem Auto
+OSRM = "https://routing.openstreetmap.de/routed-car/table/v1/driving/"
+
+
+def hole_fahrten(netz, start, ziel):
+    """Von jedem Startort zu jedem Ziel: (Kilometer, Minuten) als Listen [Start][Ziel], None = kein Weg. Zusammen hoechstens 100 Punkte."""
+    p = ";".join("%.4f,%.4f" % (lo, la) for la, lo in list(start) + list(ziel)); n = len(start)
+    J = _j(netz.hole("Fahrzeiten", OSRM + p + "?annotations=duration,distance&sources=" + ";".join(map(str, range(n))) + "&destinations=" + ";".join(map(str, range(n, n + len(ziel)))), KOPF, timeout=60))
+    if J.get("code") != "Ok": raise ValueError("Fahrzeiten: " + str(J.get("code"))[:60])
+    um = lambda M, t: [[None if v is None else round(v / t) for v in r] for r in M]
+    return um(J["distances"], 1000), um(J["durations"], 60)
 
 
 # ================================================================ OpenStreetMap
@@ -275,10 +303,12 @@ def hole_bnbs(netz, url, orte, kurs, hoechstens=170, sekunden=70):
             if o[0] > 1: continue
             mit += q[6] is not None; wert = (q[8] - 4) * 3 + math.log10(q[9]) + (.4 if q[14] else 0) + (.5 if q[13] & 1 else 0) + (.6 if q[13] & 64 else 0)
             # je Ziel nach Preisgruppe und Zimmerart getrennt sammeln, sonst blieben nur teure Villen uebrig
-            je = q[6] / max(1, min(q[3], 4)) if q[6] else None; f = haufen[o[1]].setdefault((q[2], 9 if je is None else 0 if je < 25 else 1 if je < 45 else 2 if je < 80 else 3), []); platz = hoechstens // 6
+            je = q[6] / max(1, min(q[3], 4)) if q[6] else None; gross = q[3] >= 8 and not q[2]          # grosse Haeuser fuer Gruppen bekommen ihren eigenen Platz
+            f = haufen[o[1]].setdefault((q[2], 9 if je is None else 0 if je < 25 else 1 if je < 45 else 2 if je < 80 else 3, gross), []); platz = hoechstens // (9 if gross else 6)
             heapq.heappush(f, (wert, q[0], q)) if len(f) < platz else heapq.heappushpop(f, (wert, q[0], q))
     with netz.schloss: netz.gut["Inside Airbnb"] = netz.gut.get("Inside Airbnb", 0) + 1
-    return n, mit, {o: [q for _, _, q in sorted((x for f in g.values() for x in f), reverse=True)][:hoechstens] for o, g in haufen.items()}
+    beste = lambda g, gross, k: [q for _, _, q in sorted((x for s, f in g.items() if s[2] == gross for x in f), reverse=True)][:k]
+    return n, mit, {o: beste(g, False, hoechstens) + beste(g, True, hoechstens // 2) for o, g in haufen.items()}
 
 
 # ================================================================ Fluege (nur mit eigenem Token)

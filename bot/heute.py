@@ -1,14 +1,14 @@
 """NecroBull: Startseite "Heute". Laeuft bei GitHub als Letztes und fasst zusammen, was die anderen Programme gerade geschrieben haben.
 Aufruf: python bot/heute.py public
 Liest daten.json, muenzen.json, aktien.json, reisen.json, reisen/hotels.json und reisen/verlauf.json. Fehlt etwas, fehlt nur dieser Teil.
-Schreibt index.html (die Startseite, ohne 3D, darum schnell) und heute.json. Die Krypto-Seite liegt daneben als krypto.html."""
+Schreibt index.html (die Startseite, ohne 3D, darum schnell), app.html (als App aufs Handy holen) und heute.json. Die Krypto-Seite liegt daneben als krypto.html."""
 import hashlib, json, sys, time, traceback
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 WEB = Path(__file__).resolve().parent / "web"; BERLIN = ZoneInfo("Europe/Berlin")
-DATEIEN = ("heute.html", "seite.css", "heute.css", "hell.css", "handy.js", "heute.js")
+DATEIEN = ("heute.html", "seite.css", "heute.css", "hell.css", "handy.js", "heute.js", "app.html")
 MON = "Januar Februar März April Mai Juni Juli August September Oktober November Dezember".split()
 TAG = "Montag Dienstag Mittwoch Donnerstag Freitag Samstag Sonntag".split()
 
@@ -109,7 +109,14 @@ def html(o):
     return lies_("heute.html").replace("/*CSS*/", css).replace("/*HANDY*/", lies_("handy.js")).replace("/*APP*/", lies_("heute.js")).replace("__DATEN__", json.dumps(o, separators=(",", ":"), ensure_ascii=False).replace("</", "<\\/"))
 
 
+def html_app():
+    """app.html: NecroBull als App auf iPhone und Android holen. Gleiche Schrift und Farben wie die Startseite, keine Zahlen."""
+    import seite as SE
+    lies_ = lambda n: (WEB / n).read_text(encoding="utf-8"); css = "\n".join(lies_(n) for n in ("seite.css", "heute.css", "hell.css")).replace("__SCHRIFT_TAFEL__", SE._b64("tafel.woff2")).replace("__SCHRIFT_TEXT__", SE._b64("text.woff2"))
+    return lies_("app.html").replace("/*CSS*/", css).replace("/*HANDY*/", lies_("handy.js"))
+
+
 if __name__ == "__main__":
     p = Path(sys.argv[1] if len(sys.argv) > 1 else "public"); o = daten(p)
-    (p / "heute.json").write_text(json.dumps(o, separators=(",", ":"), ensure_ascii=False), encoding="utf-8"); s = html(o); (p / "index.html").write_text(s, encoding="utf-8")
+    (p / "heute.json").write_text(json.dumps(o, separators=(",", ":"), ensure_ascii=False), encoding="utf-8"); s = html(o); (p / "index.html").write_text(s, encoding="utf-8"); (p / "app.html").write_text(html_app(), encoding="utf-8")
     print("Heute: Startseite mit %d KB, %d Zeilen" % (len(s) // 1024, sum(len((o[k] or {}).get("z") or []) for k in ("krypto", "aktien", "reisen"))))

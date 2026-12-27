@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>NecroBull aufs Handy</title>
+<meta name="description" content="NecroBull als App auf iPhone, iPad und Android legen. Kostenlos, ohne App Store und ohne Play Store.">
+<meta name="theme-color" content="#0a0f28">
+<meta property="og:title" content="NecroBull aufs Handy">
+<meta property="og:description" content="Krypto, Aktien und Reisen als App für iPhone und Android. Kostenlos.">
+<meta property="og:image" content="https://onxy-devin.github.io/necrobull/app/btc-512.png">
+<link rel="icon" href="app/btc-192.png">
+<link rel="manifest" href="app.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="app/btc-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="NecroBull">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<style>/*CSS*/
+/* ================================================================ Seite "Aufs Handy" */
+#holen{max-width:1080px;margin:0 auto;padding:calc(84px + env(safe-area-inset-top)) var(--rand) 48px}
+#holen h1{font:800 clamp(46px,6.6vw,88px)/.94 Tafel,sans-serif;letter-spacing:-.01em;margin-left:-2px}
+#holen h2{font:800 clamp(30px,3.2vw,40px)/1.02 Tafel,sans-serif}
+#oben{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:20px 64px;align-items:center}
+#oben>div>p{font-size:clamp(18px,1.7vw,21px);line-height:1.45;max-width:31em;margin-top:14px}
+#geraet{position:relative;width:226px;height:432px;margin:0 auto;padding:62px 18px 0;border:9px solid #05070f;border-radius:44px;background:linear-gradient(#2b3c8f,#6f4d9c 48%,#f0916a 78%,#23356e 79%);box-shadow:0 0 0 2px #45518c,0 26px 60px rgba(0,0,0,.45)}
+#geraet::before{content:"";position:absolute;left:50%;top:13px;width:64px;height:18px;margin-left:-32px;border-radius:10px;background:#05070f}
+#geraet ul{display:grid;grid-template-columns:repeat(3,1fr);gap:16px 10px}#geraet li{display:grid;justify-items:center;gap:5px;color:#fff;font-size:11.5px;font-weight:600;line-height:1.1;text-align:center;white-space:nowrap;text-shadow:0 1px 3px rgba(0,0,0,.6)}#geraet img{display:block;width:50px;height:50px;border-radius:12px;box-shadow:0 3px 9px rgba(0,0,0,.35)}
+#jetzt{margin-top:26px;max-width:34em}#jetzt .haupt{min-height:58px;padding:0 30px;border:0;border-radius:14px;background:#ffc531;color:#1a1303;font:750 19px/1.2 Text,sans-serif;cursor:pointer}#jetzt .haupt:hover{background:#ffd566}#jetzt p{margin-top:12px;line-height:1.45;color:var(--leise)}#jetzt p.gut{color:var(--gut);font-weight:650}
+#qr{display:grid;grid-template-columns:168px minmax(0,1fr);gap:22px;align-items:center}#qr svg{display:block;width:168px;height:168px;padding:12px;box-sizing:border-box;border-radius:14px;background:#fff}#qr b{display:block;font:800 27px/1.05 Tafel,sans-serif;color:var(--text)}#jetzt #qr p{margin-top:6px}
+#beide{display:grid;grid-template-columns:1fr 1fr;gap:44px 56px;margin-top:58px}#beide section{border-top:1px solid var(--linie);padding-top:20px}#beide .erst{order:-1}
+#beide ol{counter-reset:s;display:grid;gap:13px;margin-top:16px}#beide li{counter-increment:s;display:grid;grid-template-columns:34px minmax(0,1fr);gap:13px;line-height:1.4}#beide li::before{content:counter(s);display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#ffc531;color:#1a1303;font:800 20px/1 Tafel,sans-serif;margin-top:-4px}#beide li small{display:block;color:var(--leise);font-size:15px;margin-top:2px}#beide .klein{margin-top:14px;color:var(--leise);font-size:15.5px;line-height:1.42}
+#holen .mehr{margin-top:52px;border-top:1px solid var(--linie);padding-top:20px}.reihe{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}.reihe a,.reihe button{display:inline-flex;align-items:center;gap:11px;min-height:50px;padding:0 18px;border:2px solid var(--linie);border-radius:12px;background:none;color:var(--text);font:650 16.5px/1.15 Text,sans-serif;text-decoration:none;cursor:pointer}.reihe a:hover,.reihe button:hover{border-color:var(--leise)}.reihe img{width:34px;height:34px;border-radius:9px;margin-left:-6px}
+#holen dl{display:grid;gap:14px;margin-top:16px;max-width:44em}#holen dt{font-weight:680}#holen dd{color:var(--leise);line-height:1.45;margin:2px 0 0}
+@media (max-width:799px){#holen{padding-top:calc(78px + env(safe-area-inset-top))}#oben{grid-template-columns:minmax(0,1fr)}#geraet{display:none}#jetzt{margin-top:22px}#jetzt .haupt{width:100%}#beide{grid-template-columns:minmax(0,1fr);gap:38px;margin-top:44px}#qr{grid-template-columns:132px minmax(0,1fr);gap:16px}#qr svg{width:132px;height:132px}}
+.hell #geraet{box-shadow:0 0 0 2px #b9c4e4,0 22px 50px rgba(40,60,120,.28)}
+</style>
+</head>
+<body class="tagesseite">
+<script>/*HANDY*/</script>
+<header id="kopf"><p id="stand"></p></header>
+<nav id="wechsel" aria-label="Seite wechseln"><a href="./" class="hz" aria-label="Heute"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.200 12 4.500l8 6.700V20h-5.500v-5h-5v5H4z"/></svg><span>Heute</span></a><a href="krypto.html">Krypto</a><a href="aktien.html">Aktien</a><a href="reisen.html">Reisen</a></nav>
+<main id="holen">
+  <div id="oben">
+    <div>
+      <h1>NecroBull aufs Handy</h1>
+      <p>Eine App für Krypto, Aktien und Reisen, für iPhone und Android. Sie kostet nichts, und du brauchst dafür weder App Store noch Play Store.</p>
+      <div id="jetzt" aria-live="polite"></div>
+    </div>
+    <div id="geraet" aria-hidden="true"><ul><li><img src="app/btc-192.png" alt="">NecroBull</li><li><img src="app/aktien-192.png" alt="">NB Aktien</li><li><img src="app/reisen-192.png" alt="">NB Reisen</li></ul></div>
+  </div>
+  <div id="beide">
+    <section id="iphone" aria-labelledby="t_i"><h2 id="t_i">iPhone und iPad</h2><ol>
+      <li><span>Öffne diese Seite in <b>Safari</b>.</span></li>
+      <li><span>Tippe auf <b>Teilen</b>, das Viereck mit dem Pfeil nach oben.<small>Nicht zu sehen? Tippe unten rechts auf die drei Punkte, oder halte den Finger auf die Adresse.</small></span></li>
+      <li><span>Tippe auf <b>Zum Home-Bildschirm</b>.<small>Steht es nicht da, tippe zuerst auf „Mehr anzeigen“.</small></span></li>
+      <li><span>Tippe oben auf <b>Hinzufügen</b>.</span></li>
+    </ol></section>
+    <section id="android" aria-labelledby="t_a"><h2 id="t_a">Android</h2><ol>
+      <li><span>Öffne diese Seite in <b>Chrome</b>.</span></li>
+      <li><span>Tippe hier oben auf <b>App installieren</b>.<small>Geht der Knopf nicht, tippe oben rechts auf die drei Punkte und dann auf „Zum Startbildschirm hinzufügen“.</small></span></li>
+      <li><span>Bestätige mit <b>Installieren</b>. Das Symbol liegt danach bei deinen anderen Apps.</span></li>
+    </ol><p class="klein">Mit dem Samsung-Browser: unten rechts auf die drei Striche, dann „Seite hinzufügen zu“ und „Startbildschirm“.</p></section>
+  </div>
+  <section class="mehr" aria-labelledby="t_l"><h2 id="t_l">An die Familie schicken</h2><p style="margin-top:8px">Wer den Link antippt, bekommt gleich die passende Anleitung für sein Handy.</p><div class="reihe" id="teilen"><a href="https://wa.me/?text=NecroBull%20als%20App%20f%C3%BCrs%20Handy%3A%20https%3A%2F%2Fonxy-devin.github.io%2Fnecrobull%2Fapp.html" target="_blank" rel="noopener noreferrer">Per WhatsApp schicken</a><button type="button" data-applink="https://onxy-devin.github.io/necrobull/app.html">Link kopieren</button></div></section>
+  <section class="mehr" aria-labelledby="t_e"><h2 id="t_e">Nur einen Teil als eigenes Symbol</h2><p style="margin-top:8px">In NecroBull ist alles drin. Wer nur Reisen oder nur Aktien braucht, kann das auch einzeln ablegen.</p><div class="reihe"><a href="reisen.html?app=1"><img src="app/reisen-192.png" alt="" width="34" height="34">Nur Reisen</a><a href="aktien.html?app=1"><img src="app/aktien-192.png" alt="" width="34" height="34">Nur Aktien</a></div></section>
+  <section class="mehr" aria-labelledby="t_g"><h2 id="t_g">Gut zu wissen</h2><dl>
+    <div><dt>Muss ich Updates laden?</dt><dd>Nein. Die App holt beim Öffnen immer den neuesten Stand.</dd></div>
+    <div><dt>Geht sie ohne Internet?</dt><dd>Sie öffnet sich und zeigt den letzten Stand. Neue Kurse und Preise brauchen Internet.</dd></div>
+    <div><dt>Wie werde ich sie wieder los?</dt><dd>Symbol gedrückt halten und löschen, wie bei jeder anderen App.</dd></div>
+  </dl></section>
+  <footer id="fuss"><p class="klein">Papierkonten, kein echtes Geld. Keine Anlageberatung. <a href="./">Zur Startseite</a></p></footer>
+</main>
+<noscript><p class="ohnejs">Diese Seite braucht JavaScript. Bitte im Browser einschalten.</p></noscript>
+<script>
+(function () {
+  "use strict";
+  var A = window.NBAPP, J = document.getElementById("jetzt"), QR = '<svg viewBox="0 0 33 33" role="img" aria-label="QR-Code zu dieser Seite"><path stroke="#000" d="M0 0.5h7m1 0h2m1 0h1m1 0h1m2 0h2m1 0h3m1 0h1m2 0h7m-33 1h1m5 0h1m1 0h4m1 0h1m2 0h1m1 0h1m3 0h3m1 0h1m5 0h1m-33 1h1m1 0h3m1 0h1m3 0h1m1 0h1m2 0h1m1 0h1m1 0h1m2 0h1m1 0h1m1 0h1m1 0h3m1 0h1m-33 1h1m1 0h3m1 0h1m1 0h1m1 0h2m2 0h1m1 0h1m2 0h2m1 0h2m2 0h1m1 0h3m1 0h1m-33 1h1m1 0h3m1 0h1m2 0h2m2 0h2m2 0h1m2 0h1m3 0h1m1 0h1m1 0h3m1 0h1m-33 1h1m5 0h1m2 0h3m2 0h1m3 0h3m5 0h1m5 0h1m-33 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-25 1h1m5 0h1m2 0h1m2 0h1m2 0h1m-24 1h1m1 0h2m1 0h3m1 0h2m3 0h1m1 0h4m1 0h1m1 0h1m2 0h1m2 0h1m1 0h2m-33 1h2m1 0h3m1 0h2m1 0h3m5 0h3m2 0h2m1 0h2m1 0h2m1 0h1m-27 1h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h2m4 0h4m1 0h3m1 0h2m-33 1h3m1 0h1m2 0h1m3 0h5m2 0h1m1 0h1m5 0h2m1 0h1m1 0h2m-33 1h1m1 0h3m1 0h2m4 0h1m5 0h1m3 0h4m1 0h3m-29 1h1m5 0h1m1 0h5m2 0h1m1 0h1m5 0h1m5 0h2m-32 1h1m2 0h4m2 0h5m1 0h2m9 0h1m1 0h3m-31 1h1m1 0h4m1 0h4m1 0h1m3 0h1m1 0h6m1 0h2m1 0h3m-29 1h1m1 0h1m1 0h1m2 0h2m1 0h1m1 0h2m2 0h5m1 0h3m1 0h3m-27 1h2m1 0h1m3 0h1m3 0h1m1 0h2m1 0h2m1 0h4m1 0h2m2 0h1m-31 1h3m1 0h7m1 0h4m3 0h2m1 0h1m2 0h2m1 0h2m-32 1h2m2 0h2m2 0h1m1 0h2m1 0h2m4 0h1m3 0h1m1 0h2m1 0h1m2 0h1m-29 1h2m1 0h4m3 0h3m2 0h1m1 0h1m1 0h2m5 0h3m-32 1h1m6 0h1m1 0h4m2 0h1m2 0h1m2 0h1m1 0h4m3 0h1m1 0h1m-30 1h4m4 0h3m2 0h3m2 0h3m1 0h1m3 0h4m-32 1h2m1 0h1m5 0h2m1 0h2m1 0h1m1 0h2m2 0h1m3 0h2m1 0h1m2 0h1m-33 1h1m1 0h2m1 0h3m1 0h1m1 0h1m3 0h1m1 0h1m4 0h1m1 0h6m1 0h2m-25 1h2m1 0h7m1 0h2m3 0h1m3 0h2m-30 1h7m1 0h1m2 0h2m1 0h1m1 0h1m2 0h1m2 0h3m1 0h1m1 0h1m-29 1h1m5 0h1m1 0h1m1 0h2m4 0h1m2 0h3m1 0h2m3 0h4m-32 1h1m1 0h3m1 0h1m2 0h2m1 0h2m1 0h1m1 0h1m1 0h2m2 0h6m1 0h3m-33 1h1m1 0h3m1 0h1m1 0h4m1 0h2m3 0h5m1 0h1m2 0h1m1 0h1m1 0h2m-33 1h1m1 0h3m1 0h1m1 0h1m1 0h1m6 0h3m1 0h1m1 0h1m2 0h2m1 0h2m-31 1h1m5 0h1m5 0h2m1 0h3m1 0h1m2 0h1m1 0h1m1 0h3m3 0h1m-33 1h7m1 0h3m1 0h2m1 0h3m3 0h1m1 0h1m1 0h1m2 0h1m1 0h1"/></svg>', hier = "https://onxy-devin.github.io/necrobull/app.html"; document.body.classList.add("bereit");
+  var erst = document.getElementById(A.geraet === "android" ? "android" : A.geraet === "ios" ? "iphone" : ""); if (erst) erst.classList.add("erst");
+  function male(fertig) {
+    if (A.app) J.innerHTML = '<p class="gut">Du hast NecroBull schon als App offen.</p><p>Schick den Link unten an die anderen.</p>';
+    else if (fertig) J.innerHTML = '<p class="gut">Fertig. Das Symbol liegt gleich bei deinen Apps.</p>';
+    else if (A.geraet === "android") J.innerHTML = '<button type="button" class="haupt" data-app="auf">App installieren</button><p>' + (A.eingebettet ? "Diese Seite ist gerade in einer anderen App offen. Tippe auf den Knopf, dann geht sie in Chrome auf." : A.kann() ? "Es öffnet sich ein Fenster, dort tippst du auf „Installieren“." : "Bei deinem ersten Besuch zeigt der Knopf den Weg über das Menü. Nach etwa einer halben Minute öffnet er das Fenster zum Installieren direkt.") + "</p>";
+    else if (A.geraet === "ios") J.innerHTML = '<button type="button" class="haupt" data-app="auf">Zeig mir, wo ich tippen muss</button><p>Apple erlaubt das nur über das Menü von Safari. Es sind drei oder vier Schritte.</p>';
+    else J.innerHTML = '<div id="qr">' + QR + '<div><b>Kamera vom Handy draufhalten</b><p>Dann öffnet sich diese Seite auf dem Handy. Das geht mit iPhone und Android.</p></div></div>' + (A.kann() || A.geraet === "mac" ? '<p><button type="button" class="alslink" data-app="auf">Auch hier am Computer als App ablegen</button></p>' : "");
+  }
+  male(); addEventListener("nbruf", function () { male(); }); addEventListener("appinstalled", function () { male(1); });
+  if (navigator.share && A.geraet !== "pc") { var t = document.createElement("button"); t.type = "button"; t.textContent = "Teilen"; t.addEventListener("click", function () { navigator.share({ title: "NecroBull aufs Handy", url: hier }).catch(function () { }); }); document.getElementById("teilen").insertBefore(t, document.getElementById("teilen").firstChild); }
+})();
+</script>
+</body>
+</html>

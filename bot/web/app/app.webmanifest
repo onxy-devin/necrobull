@@ -75,5 +75,28 @@
     }
    ]
   }
+ ],
+ "screenshots": [
+  {
+   "src": "app/laden-krypto.webp",
+   "sizes": "720x1280",
+   "type": "image/webp",
+   "form_factor": "narrow",
+   "label": "Krypto: Bots handeln mit Spielgeld"
+  },
+  {
+   "src": "app/laden-aktien.webp",
+   "sizes": "720x1280",
+   "type": "image/webp",
+   "form_factor": "narrow",
+   "label": "Aktien suchen und verstehen"
+  },
+  {
+   "src": "app/laden-reisen.webp",
+   "sizes": "720x1280",
+   "type": "image/webp",
+   "form_factor": "narrow",
+   "label": "Hotels, Airbnbs und Ferienhäuser finden"
+  }
  ]
 }

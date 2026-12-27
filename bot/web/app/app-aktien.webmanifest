@@ -64,5 +64,14 @@
     }
    ]
   }
+ ],
+ "screenshots": [
+  {
+   "src": "app/laden-aktien.webp",
+   "sizes": "720x1280",
+   "type": "image/webp",
+   "form_factor": "narrow",
+   "label": "Aktien suchen und verstehen"
+  }
  ]
 }
