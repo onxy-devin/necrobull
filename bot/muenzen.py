@@ -219,7 +219,9 @@ def mit_anderen(j, F, U):
     """Die Absaetze zu den anderen Muenzen kommen vor die Weltlage von Bitcoin."""
     i = j["lage"].find("\n# Weltlage"); namen = ["Bitcoin"] + [MUENZEN[k]["n"] for k in F]
     if not F or i < 0: return j
-    j["lage"] = j["lage"][:i] + "\n" + "\n\n".join([vergleich(U)] + [absatz(k, D) for k, D in F.items()]) + "\n" + j["lage"][i:]
+    alles = "\n" + "\n\n".join([vergleich(U)] + [absatz(k, D) for k, D in F.items()]) + "\n"
+    if j.get("lang"): n = j["lang"].find("\n# Weltlage"); j["lang"] = j["lang"][:n] + alles + j["lang"][n:]; alles = "\n" + vergleich(U) + "\n"          # die KI bekommt nur den Vergleich, den Rest schickt die Seite passend zur Frage mit
+    j["lage"] = j["lage"][:i] + alles + j["lage"][i:]
     liste = ", ".join(namen[:-1]) + " und " + namen[-1]; j["anweisung"] = j["anweisung"].replace("Bitcoin handeln.", liste + " handeln.", 1).replace("\nGRENZEN\n", REGEL % (liste, namen[1]) + "\nGRENZEN\n", 1); return j
 
 
@@ -232,7 +234,7 @@ def wissen(kz, D):
         ["Was ist %s? Was ist %s?" % (z["n"], z["k"]), _fest(z["was"]), "chart"],
         ["Was ist Staking?", "Beim Staking legt man seine Münzen für eine Weile fest und hilft so, das Netzwerk zu sichern. Dafür bekommt man eine kleine Belohnung in %s. Die Bots hier machen das nicht, sie kaufen und verkaufen nur." % z["k"], "chart"],
         ["Gibt es einen langen Test? Was ist ein Backtest? Was ist der lange Test?", _fest("Für %s gibt es hier noch keinen langen Test. Den 10-Jahre-Test der gleichen Regeln siehst du, wenn du oben auf Bitcoin umschaltest." % z["n"]), "bots"]]
-    j["lage"] = j["lage"].replace("Rangliste und 10-Jahre-Test", "Rangliste").replace("die 53 alten 15-Minuten-Regeln.", _fest("die 53 alten 15-Minuten-Regeln, die gibt es nur für Bitcoin.")).replace(" Kein langer Test.", "")
+    j["lage"] = j.pop("lang", j["lage"]); j["lage"] = j["lage"].replace("Rangliste und 10-Jahre-Test", "Rangliste").replace("die 53 alten 15-Minuten-Regeln.", _fest("die 53 alten 15-Minuten-Regeln, die gibt es nur für Bitcoin.")).replace(" Kein langer Test.", "")
     for k in ("anweisung", "modelle"): j.pop(k, None)          # die braucht nur der Dienst, und der liest ki.json
     return json.loads(_frei(json.dumps(j, ensure_ascii=False), z))
 

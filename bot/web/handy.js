@@ -12,6 +12,36 @@
   function auspacken() { LISTEN.forEach(function (k) { try { var m = new RegExp("(?:^|; )" + k + "=([^;]+)").exec(D_.cookie); if (m && !localStorage.getItem(k)) { var t = decodeURIComponent(m[1]); JSON.parse(t); localStorage.setItem(k, t); } if (m) weg(k); } catch (e) { } }); }
   if (app) { D_.documentElement.classList.add("alsapp"); auspacken(); }
 
+  // ------------------------------------------------------------ Start absichern: Das iPhone beendet Seiten, die zu viel Speicher brauchen, und zeigt dann nur eine leere Flaeche.
+  // Deshalb merkt sich die Seite jeden Start. Kommt sie zweimal nicht durch, oeffnet sie ohne das 3D-Gebaeude. Haengt etwas, erscheint ein Hinweis mit zwei Knoepfen statt einer leeren Seite.
+  var PROBE = "nb_start", FLACH = "nb_flach", pannen = [], daWar = false;
+  function lies(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function setz(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { } }
+  addEventListener("error", function (e) { if (e.message && pannen.length < 3) pannen.push(String(e.message).slice(0, 120) + (e.lineno ? " (" + e.lineno + ")" : "")); });
+  addEventListener("unhandledrejection", function (e) { if (pannen.length < 3) pannen.push(String(e.reason && e.reason.message || e.reason).slice(0, 120)); });
+  (function () {
+    var p = (lies(PROBE) || "").split(","), n = +p[0] || 0, t = +p[1] || 0; if (Date.now() - t > 180000) n = 0;
+    if (n >= 2) setz(FLACH, "auto"); if (lies(FLACH)) { W.NB_OHNE3D = true; D_.documentElement.classList.add("flach"); }
+    setz(PROBE, (n + 1) + "," + Date.now());
+    addEventListener("pagehide", function () { setz(PROBE, null); });
+  })();
+  function steht() { var k = D_.body && D_.body.classList; return !!k && (k.contains("bereit") || k.contains("ohne3d")); }
+  function frisch(flach) {                                                               // alles Gemerkte weg und neu laden, die Listen bleiben
+    if (flach) setz(FLACH, "hand"); setz(PROBE, null); var los = function () { location.replace(location.pathname + "?neu=" + Date.now() + location.hash); }, w = [];
+    try { if (W.caches) w.push(caches.keys().then(function (l) { return Promise.all(l.map(function (x) { return caches.delete(x); })); })); if (navigator.serviceWorker) w.push(navigator.serviceWorker.getRegistrations().then(function (l) { return Promise.all(l.map(function (x) { return x.unregister(); })); })); } catch (e) { }
+    setTimeout(los, 2500); Promise.all(w).then(los, los);
+  }
+  function hilfe() {
+    if (daWar || steht() || D_.hidden) return; daWar = true; var h = D_.createElement("div"); h.id = "startnot"; h.setAttribute("role", "alert");
+    h.innerHTML = "<div><h2>Die Seite hängt beim Öffnen</h2><p>Tippe zuerst auf „Neu laden“. Hilft das nicht, öffne sie ohne 3D-Gebäude.</p><button type='button' data-start='neu'>Neu laden</button><button type='button' data-start='flach'>Ohne 3D öffnen</button><p class='klein'></p></div>";
+    h.querySelector(".klein").textContent = (pannen.length ? "Fehler: " + pannen.join(" | ") + ". " : "") + (/OS (\d+[_\d]*)/.exec(ua) ? "iOS " + RegExp.$1.replace(/_/g, ".") : ""); (D_.body || D_.documentElement).appendChild(h);
+  }
+  D_.addEventListener("click", function (e) { var k = e.target.closest && e.target.closest("[data-start]"); if (!k) return; var a = k.getAttribute("data-start"); if (a === "3d") { setz(FLACH, null); setz(PROBE, null); location.reload(); } else frisch(a === "flach"); });
+  setTimeout(hilfe, 12000); D_.addEventListener("visibilitychange", function () { if (!D_.hidden) setTimeout(hilfe, 8000); });
+  var pruef = setInterval(function () { if (!steht()) return; clearInterval(pruef); setTimeout(function () { setz(PROBE, null); }, 6000); var h = D_.getElementById("startnot"); if (h) h.remove(); }, 400);
+  // Nimmt das iPhone der Seite die Grafik weg, waehrend die App im Hintergrund liegt, kommt sie meist wieder. Wenn nicht, einmal neu laden.
+  addEventListener("webglcontextlost", function (e) { e.preventDefault(); var c = e.target, weg = true; c.addEventListener("webglcontextrestored", function () { weg = false; }, { once: true }); var warte = function () { if (!weg) return; if (D_.hidden) { setTimeout(warte, 1500); return; } var l = +lies("nb_grafik") || 0; setz("nb_grafik", String(Date.now())); if (Date.now() - l < 60000) setz(FLACH, "auto"); setz(PROBE, null); location.reload(); }; setTimeout(warte, 3500); }, true);
+
   if (web && "serviceWorker" in navigator && !W.NB_OHNE_SW) addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () { }); });
   addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); ruf = e; });
   addEventListener("appinstalled", function () { ruf = null; zu(); var c = D_.getElementById("appchip"); if (c) c.remove(); });
@@ -40,6 +70,9 @@
   addEventListener("DOMContentLoaded", function () {
     var ja = web && !app && (ios || android) && D_.getElementById("start"), w = null; try { w = localStorage.getItem("nb_app"); } catch (e) { } if (!ja || w === "weg") return;
     var c = D_.createElement("div"); c.id = "appchip"; c.innerHTML = '<img src="app/' + SEITE + '-180.png" width="48" height="48" alt="" loading="lazy"><p><b>' + NAME + " als App</b><span>Mit eigenem Symbol auf dem Homescreen</span></p><button type='button' data-app='auf'>Zeigen</button><button type='button' class='zumachen' data-app='weg' aria-label='Hinweis ausblenden'>" + KREUZ + "</button>"; D_.getElementById("start").appendChild(c);
+  });
+  addEventListener("DOMContentLoaded", function () {
+    if (!W.NB_OHNE3D) return; var s = D_.getElementById("start"); if (!s) return; var p = D_.createElement("p"); p.id = "flachhinweis"; p.innerHTML = (lies(FLACH) === "auto" ? "Das 3D-Gebäude ist aus, weil dein Gerät es zuletzt nicht laden konnte." : "Das 3D-Gebäude ist aus.") + " <button type='button' class='alslink' data-start='3d'>Wieder einschalten</button>"; s.appendChild(p);
   });
   W.NBAPP = { auf: auf, zu: zu, app: app, info: function () { return app || !web ? "" : "<section><h3>Als App</h3><p style='margin-top:8px'>Du kannst die Seite wie eine App auf den Homescreen oder ins Dock legen. Sie öffnet sich dann ohne Browserleiste und zeigt den letzten Stand auch ohne Internet.</p><button type='button' class='mehrzeigen' data-app='auf'>So geht es</button></section>"; } };
 })();

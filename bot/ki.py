@@ -33,11 +33,11 @@ STIL
 - Erkläre Fachwörter wie Long, Short, Stop oder Funding mit ein paar Worten, aber jedes nur einmal im Gespräch.
 
 FAKTEN
-- Zahlen, Kurse, Daten und alles, was die Bots gemacht haben, nimmst du nur aus den DATEN unten. Zu jedem Bot gibt es dort einen eigenen Absatz unter "# Bots". Lies ihn, bevor du über den Bot schreibst. Passt ein Name auf mehrere Bots (zum Beispiel Turtle oder Grid), nimm alle davon und sag, was sie unterscheidet.
+- Zahlen, Kurse, Daten und alles, was die Bots gemacht haben, nimmst du nur aus den DATEN unten. Zu jedem Bot steht dort eine Zeile unter "# Bots". Lies sie, bevor du über den Bot schreibst. Passt ein Name auf mehrere Bots (zum Beispiel Turtle oder Grid), nimm alle davon und sag, was sie unterscheidet.
 - Schreib Zahlen genau so ab, wie sie dort stehen. Rechne nur ganz einfache Dinge selbst aus und sag dann "ungefähr".
 - Steht etwas nicht in den DATEN, sag ehrlich, dass du es nicht weißt. Sag nie, dass es etwas nicht gibt, nur weil du es nicht findest.
 - Fragt jemand, warum etwas passiert ist, nenne nur Gründe, die in den DATEN stehen, und erkläre, wie sie zusammenhängen. Eine Vermutung nennst du Vermutung.
-- Unten stehen unter "# Fertige Antworten" geprüfte Antworten auf häufige Fragen. Will jemand genau das wissen, nimm Inhalt und Zahlen von dort, sag es in natürlichen Worten und dichte nichts dazu.
+- Fängt im Verlauf eine Frage mit „Auskunft der Seite“ an, ist die Antwort darunter eine geprüfte Auskunft der Seite zur nächsten Frage. Sie gehört zu den DATEN, der Besucher sieht sie nicht. Passt sie, nimm Inhalt und Zahlen von dort, sag es in natürlichen Worten und dichte nichts dazu.
 - Nur wenn du Prozentzahlen aus dem Test nennst, sagst du auch, dass der Test keine Garantie für die Zukunft ist.
 - Nachrichten gibst du so wieder, wie es im Titel steht. Lass nichts Wichtiges weg und dichte nichts dazu.
 - Allgemeine Fragen zu Bitcoin, Börse und Fachwörtern darfst du aus deinem Wissen beantworten, aber ohne aktuelle Zahlen, die nicht in den DATEN stehen.
@@ -323,7 +323,7 @@ def lage(D, tz):
     a("\n# Die Seite\n" + STOCKWERKE)
     a("Der Kurs oben kommt live von der Börse OKX. Gebühren, Funding und ein kleiner Aufschlag für schlechte Ausführung sind in allen Ergebnissen abgezogen.")
     a("Wörter: Long verdient, wenn BTC steigt. Short verdient, wenn BTC fällt. Der Stop beendet einen Trade automatisch, damit der Verlust klein bleibt. Funding ist eine Zahlung alle 8 Stunden: Liegt der Kurs am Terminmarkt über dem normalen BTC-Kurs, zahlen die Longs an die Shorts, sonst umgekehrt. Ein Grid kauft und verkauft in festen Stufen.")
-    a("Der Knopf KI fragen schafft etwa 100 Fragen am Tag für alle Besucher zusammen. Sind sie verbraucht, geht es in der nächsten Nacht weiter.")
+    a("Der Knopf KI fragen schafft gut 100 Fragen am Tag für alle Besucher zusammen. Sind sie verbraucht, geht es in der nächsten Nacht weiter.")
 
     # Die Absaetze zu den Bots stehen zuletzt, also am naechsten an der Frage: So findet die KI sie am sichersten.
     a("\n# Bots (zu jedem Bot alles in einem Absatz)\n" + ("Test heißt: Ergebnis der gleichen Regeln mit echten Kursen von 2017 bis Anfang Dezember 2026. " if any(b.get("lz") for b in bots) else "") + "Wo kein Risiko dabeisteht, gilt: höchstens 2 % vom Konto pro Trade.")
@@ -386,9 +386,20 @@ def woerter(D):
     u = D["px"] < D["s200"]; return [[f, t + (" Gerade steht BTC bei %s, die Linie liegt bei %s. BTC ist also %s." % (usd(D["px"]), usd(D["s200"]), "darunter" if u else "darüber") if "200-Tage-Linie?" in f else ""), e] for f, t, e in WOERTER]
 
 
+def kurz(t, D):
+    """Der Text fuer die KI. Jede Frage kostet so viel vom Tageskontingent, wie hier steht. Darum bekommt sie je Bot nur eine Zeile. Was genau zur Frage passt
+    (Absatz des Bots, fertige Antwort), sucht die Seite im langen Text heraus und schickt es als Auskunft mit."""
+    i, j, k = t.index("\n# Bots (zu jedem"), t.index("\n# Fertige Antworten"), t.index("\n# Denk daran"); O = {id(g["b"]): g for g in offene(D)}; Z = []
+    for b in D["bots"]:
+        z, g = b.get("lz"), O.get(id(b))
+        Z.append("- %s: %s, %s. %s%s" % (b["n"], pz(b["pc"]), "%d fertige%s Trade%s, davon %d mit Gewinn" % (b["nt"], "r" if b["nt"] == 1 else "", "" if b["nt"] == 1 else "s", b["w"]) if b["nt"] else "noch kein fertiger Trade", "Offen: %s, Stop %s. " % (_ri(g["d"]), usd(g["s"])) if g and g["d"] and g["s"] else "Offen: Kauf und Short zugleich. " if g else "Gerade nichts offen. ", b["kurz"].replace("Kontrollgruppe: ", "")) + (" Im Test %s im Jahr, größter Rückgang %s %%." % (pz(z["pa"]), zahl(z["dd"])) if z else ""))
+    return t[:i] + "\n# Bots in Kurzform (mehr zum gefragten Bot steht im Gespräch unter „Auskunft der Seite“)\n" + "\n".join(Z) + "\n" + t[k:].replace("lies zuerst seinen Absatz", "lies zuerst seine Zeile und die Auskunft der Seite im Gespräch")
+
+
 def daten(D, tz):
-    """Inhalt der Datei ki.json: Anweisung, Wissen und Modelle."""
-    return {"v": 1, "ts": D["ts"], "px": D["px"], "stand": D["stand"], "modelle": [IM_GESPRAECH] + MODELLE, "orte": ORTE, "bots": {b["id"]: b["n"] for b in D["bots"]}, "anweisung": ANWEISUNG, "lage": lage(D, tz), "woerter": woerter(D)}
+    """Inhalt der Datei ki.json: Anweisung, Wissen und Modelle. "lage" liest die KI, "lang" (alles) nur die Seite selbst."""
+    voll = lage(D, tz)
+    return {"v": 1, "ts": D["ts"], "px": D["px"], "stand": D["stand"], "modelle": [IM_GESPRAECH] + MODELLE, "orte": ORTE, "bots": {b["id"]: b["n"] for b in D["bots"]}, "anweisung": ANWEISUNG, "lage": kurz(voll, D), "lang": voll, "woerter": woerter(D)}
 
 
 def adresse():

@@ -544,7 +544,7 @@
   }
   function hausDaten() { if (!haus) { if (A && T) maleWegweiser(); return; } { var d = stand3d(); d.ki = document.body.classList.contains("mitki"); Firma.daten(d); } }
   function baueHaus() {
-    var c = $("#haus"); try { var test = document.createElement("canvas"); if (!(window.WebGL2RenderingContext && test.getContext("webgl2"))) throw 0; } catch (e) { return ohne(); }
+    var c = $("#haus"); try { if (!window.WebGL2RenderingContext || window.NB_OHNE3D) throw 0; } catch (e) { return ohne(); }
     try { var w = worte(); if (!Firma.start({ canvas: c, ruhig: ruhig, plan: raumplan(), module: MOD.map(function (e) { return { id: e.id, nr: e.nr, name: e.name, wert: (w[e.id] || [""])[0], farbe: e.farbe, tinte: e.tinte }; }), daten: stand3d() })) return ohne(); } catch (e) { if (window.console) console.error(e); return ohne(); }
     haus = true; if (mitVorspann && !Z.e && !document.hidden) { vorspann = true; var f = flaeche(); Firma.geheZu(null, { x: f.x + f.w * .29, y: f.y + f.h * .3, w: f.w * .42, h: f.h * .42 }, true); setTimeout(function () { vorspann = false; mitVorspann = false; document.body.classList.remove("vorspann"); Firma.geheZu(ET[Z.e] ? Z.e : null, flaeche(), false, 1500); }, 250); } else { document.body.classList.remove("vorspann"); kamera(true); }
     Firma.einzel(.02, 1); document.body.classList.add("bereit"); maleWegweiser(); hausDaten(); if (ruhig) Firma.pause(true); Firma.lauf();

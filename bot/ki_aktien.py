@@ -140,9 +140,9 @@ def reihe(n, ohne): return [{"id": GEMMA, "opt": _DENKT(n)}, {"id": GEMMA, "opt"
 # Der Dienst waehlt die Klasse nach der eingestellten Haltedauer und merkt sich das Ergebnis je Aktie und Klasse.
 KLASSEN = {"kurz": "1 bis 3 Wochen", "mittel": "1 bis 3 Monate", "lang": "4 bis 12 Monate"}
 # Die Neuronen sind das Tageskontingent bei Cloudflare (kostenlos 10.000). Eine gruendliche Pruefung braucht etwa 400 bis 600, eine Frage im Gespraech etwa 80.
-# "frei" = so viele Pruefungen auf Knopfdruck am Tag, damit fuer das Gespraech etwa die Haelfte bleibt. "tag" = so viele insgesamt mit der Nachtschicht, die nimmt nur, was abends uebrig ist.
+# "frei" = so viele Pruefungen auf Knopfdruck am Tag, damit fuer das Gespraech der groesste Teil bleibt. "tag" = so viele insgesamt mit der Nachtschicht, die nimmt nur, was abends uebrig ist.
 # "v" hochzaehlen, wenn sich Anweisungen oder Daten deutlich aendern: Dann zeigt die Seite aeltere Pruefungen nicht mehr und die KI prueft neu.
-TIEF = {"v": 2, "klassen": KLASSEN, "schritte": [[{**r, "modelle": reihe(3800 if r["id"] == "leitung" else 2800, 900 if r["id"] == "leitung" else 600)[1 if r["id"] == "meldungen" else 0:]} for r in g] for g in ROLLEN], "gilt": 40 * 3600, "tag": 18, "frei": 10,
+TIEF = {"v": 2, "klassen": KLASSEN, "schritte": [[{**r, "modelle": reihe(3800 if r["id"] == "leitung" else 2800, 900 if r["id"] == "leitung" else 600)[1 if r["id"] == "meldungen" else 0:]} for r in g] for g in ROLLEN], "gilt": 40 * 3600, "tag": 8, "frei": 6,
         "nochmal": "In deinem Ergebnis stehen Zahlen, die nicht in den DATEN vorkommen: {ZAHLEN}. Schreib das ganze Ergebnis im gleichen Format noch einmal, ohne diese Zahlen und nur mit Angaben, die wörtlich in den DATEN stehen."}
 
 

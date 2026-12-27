@@ -1,6 +1,6 @@
 /* NecroBull als App: merkt sich den letzten Stand, damit die Seite auch ohne Internet aufgeht.
    Mit Internet kommt immer alles frisch, das Gemerkte ist nur die Reserve. Fremde Adressen (Bilder, Kurse, KI) gehen hier nicht durch. */
-var FACH = "necrobull-1", MAX = 120, WARTEN = 7000, HIER = new URL("./", self.location).pathname, zuletzt = {};
+var FACH = "necrobull-2", MAX = 120, WARTEN = 3500, NOTFALL = 20000, HIER = new URL("./", self.location).pathname, zuletzt = {};
 self.addEventListener("install", function () { self.skipWaiting(); });
 self.addEventListener("activate", function (e) {
   e.waitUntil(caches.keys().then(function (k) { return Promise.all(k.filter(function (x) { return x.indexOf("necrobull-") === 0 && x !== FACH; }).map(function (x) { return caches.delete(x); })); }).then(function () { return self.clients.claim(); }));
@@ -15,9 +15,13 @@ self.addEventListener("fetch", function (e) {
   var k = schluessel(u), alt = function () { return caches.open(FACH).then(function (f) { return f.match(k); }); };
   var netz = fetch(r).then(function (a) { var m = merke(k, a); if (m && e.waitUntil) try { e.waitUntil(m); } catch (x) { } return a; });
   if (r.mode !== "navigate") { e.respondWith(netz.catch(function (f) { return alt().then(function (a) { if (a) return a; throw f; }); })); return; }
-  // Ganze Seite: Ist das Netz sehr langsam, kommt nach sieben Sekunden der gemerkte Stand. Die Zahlen holt sich die Seite danach selbst.
-  e.respondWith(new Promise(function (ja, nein) {
-    var fertig = false, uhr = setTimeout(function () { alt().then(function (a) { if (a && !fertig) { fertig = true; ja(a); } }); }, WARTEN);
-    netz.then(function (a) { clearTimeout(uhr); if (!fertig) { fertig = true; ja(a); } }, function (f) { clearTimeout(uhr); alt().then(function (a) { if (fertig) return; fertig = true; if (a) ja(a); else nein(f); }); });
+  // Ganze Seite: Ist das Netz langsam, kommt nach 3,5 Sekunden der gemerkte Stand. Die Zahlen holt sich die Seite danach selbst.
+  // Gibt es weder Netz noch einen gemerkten Stand, kommt eine kleine Seite mit einem Knopf, nie eine leere Flaeche.
+  e.respondWith(new Promise(function (ja) {
+    var fertig = false, gib = function (a) { if (fertig || !a) return false; fertig = true; clearTimeout(uhr); clearTimeout(ende); ja(sauber(a)); return true; }, still = function () { return alt().catch(function () { return null; }); };
+    var uhr = setTimeout(function () { still().then(gib); }, WARTEN), ende = setTimeout(function () { gib(leer()); }, NOTFALL);
+    netz.then(function (a) { if (a.status < 500) return gib(a); return still().then(function (b) { gib(b || a); }); }, function () { return still().then(function (a) { gib(a || leer()); }); });
   }));
 });
+function sauber(a) { return a.redirected ? new Response(a.body, { status: a.status, headers: a.headers }) : a; }   // Safari lehnt umgeleitete Antworten beim Start ab
+function leer() { return new Response('<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NecroBull</title><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#0a0f28;color:#eef2ff;font:17px/1.5 system-ui,sans-serif"><div style="padding:24px;max-width:380px"><h1 style="font-size:26px;margin:0 0 8px">Keine Verbindung</h1><p>Prüf, ob das iPhone Internet hat, und versuch es dann noch einmal.</p><button onclick="location.reload()" style="width:100%;height:52px;border:0;border-radius:14px;background:#ffc531;color:#1a1303;font-size:17px;font-weight:700">Noch einmal</button></div>', { status: 503, headers: { "Content-Type": "text/html; charset=utf-8" } }); }

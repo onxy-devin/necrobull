@@ -3,7 +3,7 @@
 (function (R) {
   "use strict";
   var NB = "\u00a0", MON = R.MON, euro = R.euro, grad = R.grad, zahl = R.zahl, weite = R.weite;
-  function schlicht(t) { return " " + String(t).toLowerCase().replace(/ı/g, "i").replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/€/g, " euro ").replace(/(\d)\.(\d{3})(?!\d)/g, "$1$2").replace(/[^a-z0-9.,\-+%*]+/g, " ").replace(/([a-z])[.,]+(?=\s|$)/g, "$1").replace(/[.,]+(?=\s|$)(?<!\d\.)/g, "").replace(/\s+/g, " ").trim() + " "; }
+  function schlicht(t) { return " " + String(t).toLowerCase().replace(/ı/g, "i").replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/€/g, " euro ").replace(/(\d)\.(\d{3})(?!\d)/g, "$1$2").replace(/[^a-z0-9.,\-+%*]+/g, " ").replace(/([a-z])[.,]+(?=\s|$)/g, "$1").replace(/(\d?)([.,]+)(?=\s|$)/g, function (m, z, p) { return z && p === "." ? m : z; }).replace(/\s+/g, " ").trim() + " "; }
   var ZW = { ein: 1, eine: 1, einen: 1, einem: 1, einer: 1, zwei: 2, drei: 3, vier: 4, fuenf: 5, sechs: 6, sieben: 7, acht: 8, neun: 9, zehn: 10, zwoelf: 12, vierzehn: 14, zwanzig: 20 };
   function num(x) { return ZW[x] !== undefined ? ZW[x] : parseFloat(String(x).replace(",", ".")); }
   var Z_ = "(\\d+(?:[.,]\\d+)?|" + Object.keys(ZW).join("|") + ")";

@@ -501,7 +501,7 @@
     return { werte: schilder(), podest: echte.slice(0, 3).map(function (b) { return b.n.replace(/ \(.*/, ""); }), chart: D.k4, ticker: news().slice(0, 3).map(function (n) { return n.ti; }).join("  +++  ") || "Gerade keine neuen Meldungen", kalender: kalender(), ki: !!D.ki, ampel: stimmen().ampel, zeiger: Math.min(1, r / (D.bots.length * D.regel.start * D.regel.risiko / 100)), bots: D.bots.map(function (b) { return { id: b.id, r: b.off.length ? b.off[0].d : null }; }) };
   }
   function baueHaus() {
-    var c = $("#haus"); try { var test = document.createElement("canvas"); if (!(window.WebGL2RenderingContext && test.getContext("webgl2"))) throw 0; } catch (e) { return ohne(); }
+    var c = $("#haus"); try { if (!window.WebGL2RenderingContext || window.NB_OHNE3D) throw 0; } catch (e) { return ohne(); }
     try { if (!Haus.start({ canvas: c, ruhig: ruhig, etagen: ETAGEN.map(function (e) { return { id: e.id, nr: e.nr, name: e.name, wert: schilder()[e.id], farbe: e.farbe }; }), daten: hausDaten(), nachBild: function () { if (!vorspann && mitVorspann && Haus.fahrt() > .8) textZeigen(); richteWegweiser(); setzeSchild(); } })) return ohne(); } catch (e) { if (window.console) console.error(e); return ohne(); }
     haus = true;
     if (mitVorspann && !Z.e && !document.hidden) {
