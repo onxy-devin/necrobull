@@ -28,9 +28,9 @@ def test_wellness_ohne_sauna():
 def test_bad_im_ort():
     """Das Hallenbad im Ort, die Therme nebenan und die Liste "Freizeit im Tal" gehoeren nicht zum Haus."""
     f = lambda t, art=6: bits(t, art) & {"Pool", "Whirl", "Sauna"}
-    for t in ("Mit der Karte haben Sie EINTRITT in die Bäderlandschaft Cascade ACQUA in Sand in Taufers und den Eintritt in die Saunalandschaft Cascade zum ermäßigten Tarif.", "Tennis, Minigolf, Hallenbad und Sauna", "<h3>In der Umgebung</h3><ul><li>Sauna</li><li>Hallenbad</li></ul>", "Die Therme bietet 25 Pools und Saunen.", "Im Hotel nebenan können Sie die Sauna benutzen.", "Mar Dolomit: Hallenbad mit Sauna", "Freizeitangebote: Schwimmbad, Sauna"): assert not f(t), (t, f(t))
+    for t in ("Mit der Karte haben Sie EINTRITT in die Bäderlandschaft Cascade ACQUA in Sand in Taufers und den Eintritt in die Saunalandschaft Cascade zum ermäßigten Tarif.", "Tennis, Minigolf, Hallenbad und Sauna", "<h3>In der Umgebung</h3><ul><li>Sauna</li><li>Hallenbad</li></ul>", "Die Therme bietet 25 Pools und Saunen.", "Im Hotel nebenan können Sie die Sauna benutzen.", "Mar Dolomit: Hallenbad mit Sauna", "Freizeitangebote: Schwimmbad, Sauna", "Erleben Sie die faszinierenden Saunalandschaften des Cron 3 zum halben Preis!", "Sommer wie Winter lädt das <b>Erlebnisbad „Acquafun“</b> direkt gegenüber zu einem erfrischenden Sprung ins Wasser oder zu erholsamen Stunden in der alpinen <a>Saunawelt</a>, mit Dampfbad, Infrarotsauna, Whirlpool und vielem mehr, ein. Als unser Gast erhalten Sie <b>Sonderkonditionen</b> für die Saunalandschaft", "Das AquaForum hält eine bestens ausgestattete Saunalandschaft bereit. Regelmäßiges Saunieren tut gut. In den Saunen finden regelmäßig Aufgüsse statt. <br>Erdsauna, Panorama Sauna", "Das Erlebnisbad Cascade: <br> - Sportpool - Babypool - Outdoor Pool - Naturbadeteich - 6 Sauna- und Wärmekabinen - Outdoorsauna"): assert not f(t), (t, f(t))
     for t, soll in (("<h3>Umgebung</h3><h3>Ausstattung</h3><ul><li>Sauna</li></ul>", {"Sauna"}), ("Unsere Therme mit Sauna", {"Sauna"}), ("Eine geräumige Sauna mit SPA-Areal dient zur Entspannung.", {"Sauna"}), ("Unser Hof | Pool & Sauna | Ferienwohnungen", {"Pool", "Sauna"}), ("Romantisches Holzchalet mit finnischer Sauna", {"Sauna"}), ("In Ihrer privaten Sauna-Oase kommen Sie in den Genuss von einer finnischen Sauna", {"Sauna"}), ("Bio-piscina (lunghezza 20m) con area relax • Sauna finlandese", {"Pool", "Sauna"}), ("Umgebung | Wellness | Preise | Pool im Garten, Sauna im Keller", {"Pool", "Sauna"})): assert f(t) == soll, (t, f(t))
-    assert f("Hotel mit Tennis, Minigolf, Hallenbad und Sauna", 0) == {"Pool", "Sauna"}; x = {}; A.merkmale("romantisches chalet mit finnischer sauna im garten", 6, x); assert "finnischer sauna im garten" in x[12]
+    assert f("Hotel mit Tennis, Minigolf, Hallenbad und Sauna", 0) == {"Pool", "Sauna"}; x = {}; A.merkmale("romantisches chalet mit finnischer sauna im garten", 6, x); assert "finnischer sauna im garten" in x[12]; x = {}; assert not A.merkmale("die sauna der therme meran", 6, x) & 4096 and "sauna der therme" in x[-12] and 12 not in x
 
 
 def test_gehoert_zum_haus():
@@ -99,6 +99,13 @@ def test_alte_regeln():
     ST = {"z": {"1": ["http://roma.it/", 0, 5], "2": ["http://alpenhof.it/", 0, 5]}, "e": {"2": [1, 900, 0, A.FASSUNG - 1, "http://alpenhof.it/"]}}; echt, je, dran = A.lies, A.JE_LAUF, []; A.lies = lambda u, art, s, name: dran.append(u) or {"b": 4096, "u": u, "n": 1}; A.JE_LAUF = 1
     try: A.lesen(ST, O, H, {}, 1000, time.monotonic() + 30); assert dran == ["http://alpenhof.it/"] and ST["e"]["2"][0] == 4096; A.lesen(ST, O, H, {}, 1001, time.monotonic() + 30); assert dran[1:] == ["http://roma.it/"]
     finally: A.lies, A.JE_LAUF = echt, je
+
+
+def test_vermittler():
+    """Bei einem Vermittler wird nichts gelesen, die Adresse bleibt aber als Verweis."""
+    O = {"orte": [{"id": "ahrntal", "r": "Südtirol", "p": [47, 12], "km": 8}]}; H = {"ahrntal": [[7, 1, "Berghütte Ahrntal", "", 4.5, 90, 47, 12, "", 0, 6]]}; ST = {"z": {"7": ["http://www.huetten.com/de/huette/x.html", 0, 5]}, "e": {"7": [4096, 900, 0, 1, "http://www.huetten.com/de/huette/x.html"]}}; echt = A.lies; A.lies = lambda *a: 1 / 0
+    try: A.lesen(ST, O, H, {}, 1000, time.monotonic() + 30); assert ST["e"] == {} and A.Fertig(ST).hat(7) == (None, "www.huetten.com/de/huette/x.html")
+    finally: A.lies = echt
 
 
 def test_quellen():

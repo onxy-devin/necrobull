@@ -17,7 +17,7 @@ import reisen as RE
 import reisen_quellen as Q
 
 CACHE = Path.home() / ".cache" / "necrobull" / "ausstattung.json.gz"
-TAG, FASSUNG = 86400, 3                                               # FASSUNG hochzaehlen, wenn alle Websites neu gelesen werden sollen
+TAG, FASSUNG = 86400, 4                                               # FASSUNG hochzaehlen, wenn alle Websites neu gelesen werden sollen
 ALT_SEITE, ALT_ADRESSEN, JE_LAUF, FAEDEN, GROSS = 120 * TAG, 60 * TAG, 150, 12, 700_000
 VORRANG = "Südtirol"
 NAME = "NecroBull"
@@ -42,10 +42,12 @@ MERKMALE = {
 MERKMALE = {k: re.compile(v) for k, v in MERKMALE.items()}
 KUECHE_NUR = (3, 5, 6)                                               # "Küche" meint beim Hotel das Essen. Gezaehlt wird sie nur bei Ferienwohnung, Hof und Haus
 # Saetze, in denen es um etwas anderes geht: das Bad im Dorf, die Therme im Nachbarort, "keine Sauna"
-FREMDES = re.compile(r"öffentlich|therme meran|terme (?:di )?merano|acquarena|aquarena|acquafun|aquafun|balneum|alpamare|alpinpool|cron ?4|erlebnisbad|freibad|gemeinde|dorfschwimm|im (?:dorf|ort|nachbarort|nachbardorf)\b|nachbar(?:ort|dorf|hotel|haus|betrieb)|partner(?:hotel|betrieb|haus)|comunale|public (?:pool|swimming|sauna)|in der nähe|in der umgebung|nearby|nelle vicinanze"
-    r"|eintritt|ermäßigt|ingresso (?:ridotto|scontato|gratuito|libero)|nebenan|benachbart|mar ?dolomit|aqua ?forum|aqua ?prad|sport ?well|aqua ?dome|cascade(?: acqua|[^.|]{0,20}(?:sand in|taufers|tures))|(?:landschaft|bad|sauna) cascade|\blido (?:di|von|in|meran|schenna|lana|algund|kaltern|naturns|montiggl|bozen)")
+BAD = r"therme meran|terme (?:di )?merano|acquarena|aquarena|acquafun|aquafun|balneum|alpamare|alpinpool|cron ?\d|mar ?dolomit|aqua ?forum|aqua ?prad|sport ?well|aqua ?dome|cascade(?: acqua|[^.|]{0,20}(?:sand in|taufers|tures))|(?:landschaft|bad|sauna) cascade"          # Baeder und Thermen, die oft auf den Seiten der Haeuser stehen
+FREMDES = re.compile(BAD + r"|öffentlich|erlebnisbad|freibad|gemeinde|dorfschwimm|im (?:dorf|ort|nachbarort|nachbardorf)\b|nachbar(?:ort|dorf|hotel|haus|betrieb)|partner(?:hotel|betrieb|haus)|comunale|public (?:pool|swimming|sauna)|in der nähe|in der umgebung|nearby|nelle vicinanze"
+    r"|eintritt|ermäßigt|ingresso (?:ridotto|scontato|gratuito|libero)|nebenan|benachbart|(?:halben|reduzierten) preis|vergünstigt|sonderkondition|\blido (?:di|von|in|meran|schenna|lana|algund|kaltern|naturns|montiggl|bozen)")
 WEIT = re.compile(r"nur wenige (?:minuten|kilometer|meter|schritte)|entfernt|\d ?km\b|(?:gehminuten|autominuten|fahrminuten)|minuten (?:zu fuß|mit dem auto|vom|von|zum|zur)|minutes? (?:away|walk|drive|from)|a pochi (?:minuti|passi|chilometri|km)|distante")
 EIGEN = re.compile(r"unser|hauseigen|eigene|im haus|privat|benutzung|nutzung|benützung|wellness|\bspa\b|gäste|ausstattung|verfügt|bietet|our |use of|nostr|uso (?:gratuito|libero)|benessere")
+BAD = re.compile(BAD)
 THERME = re.compile(r"therme\b|\btherm(?:en|al\w*)\b|\bterme\b")                    # Beschreibt die Seite gerade die Therme im Ort, gehoeren Pool und Whirlpool dorthin
 WOHL = re.compile(r"wellness|\bspa\b|benessere|\btherm(?:e|en|al\w*)\b|\bterme\b|dampfbad|hamm?am|infrarot|wohlfühl(?:bereich|oase)|relax(?:bereich|zone|oase|area)|ruheraum")
 STARK = re.compile(r"unser|hauseigen|eigene|im haus|privat|our |nostr|in-house")          # Damit ist sicher das eigene Haus gemeint
@@ -68,6 +70,7 @@ def anderswo(t, a, b, satz, art):
     """Ist hier das Bad im Ort gemeint und nicht das eigene? Lieber einmal zu viel: Hat das Haus wirklich eine Sauna, steht sie auf seiner Website mehr als einmal."""
     if FREMDES.search(satz) or re.search(r"therme\b|\bthermen\b|\bterme\b", satz) and not STARK.search(satz): return True
     if EIGEN.search(satz): return False
+    if BAD.search(t[max(0, a - 420):b + 60]): return True
     if WEIT.search(satz) or THERME.search(t[max(0, a - 170):b + 90]) or art in KUECHE_NUR and len(set(FREIZEIT.findall(satz))) > 1: return True
     vor = t[max(0, a - 200):a]; m = None
     for m in UMFELD.finditer(vor): pass
@@ -84,13 +87,17 @@ def merkmale(t, art=0, belege=None):
             if bit == 8:
                 if NICHT_TIER.search(satz): continue
             elif KEIN.search(re.split(r"[.!?|]", davor)[-1]): continue
-            if bit in (0, 9, 12) and anderswo(t, a, b, satz, art): continue
-            o |= 1 << bit; belege is not None and belege.setdefault(bit, (davor[-60:] + t[a:b + 60]).strip()); break
+            weg = bit in (0, 9, 12) and anderswo(t, a, b, satz, art); belege is not None and belege.setdefault(-bit if weg else bit, (davor[-60:] + t[a:b + 60]).strip())
+            if weg: continue
+            o |= 1 << bit; break
     return o if o & 4096 or not WOHL.search(t) else o | UNSICHER
 
 
 # ================================================================ Eine Website lesen
 PORTAL = re.compile(r"(?:^|\.)(?:booking|airbnb|tripadvisor|expedia|agoda|trivago|hrs|holidaycheck|facebook|instagram|google|youtube|twitter|tiktok|wikipedia|fewo-direkt|vrbo|homeaway|traum-ferienwohnungen|hostelworld|kayak)\.[a-z]{2,3}(?:\.[a-z]{2})?$|(?:^|\.)(?:hotels\.com|x\.com|t\.co|bit\.ly|goo\.gl|youtu\.be|linktr\.ee|wa\.me|suedtirol\.info|roterhahn\.it|gallorosso\.it)$")
+
+
+SAMMEL = re.compile(r"(?:^|\.)(?:huetten\.com|huettenland\.com|huettenzauber\.ch|biohotels\.info|alpinrentals\.com|kaprunrentals\.com|agenziabelaval\.it|kross\.travel|bookingturbo\.com|muse\.holiday|apartment4\.holiday)$")          # Vermittler: Die Adresse stimmt und wird verlinkt, gelesen wird dort nichts, weil im Menue lauter fremde Haeuser stehen
 
 
 def adresse(u):
@@ -181,7 +188,7 @@ def unterseiten(u, h):
 
 
 def lies(u, art=0, sekunden=26, name=""):
-    """{"b": Bits, "u": endgueltige Adresse, "n": gelesene Seiten, "x": Stelle mit der Sauna} oder ein Fehler."""
+    """{"b": Bits, "u": endgueltige Adresse, "n": gelesene Seiten, "x": Stelle, an der die Sauna steht} oder ein Fehler."""
     frist = time.monotonic() + sekunden * max(.2, AQ.ATEM or .2); ok = darf(u, frist)
     if not ok(u): raise PermissionError("robots.txt sagt nein")
     time.sleep(.4 * AQ.ATEM); ziel, h = hole(u, frist); t = text(h)
@@ -192,11 +199,11 @@ def lies(u, art=0, sekunden=26, name=""):
     for v in unterseiten(ziel, h):
         if time.monotonic() > frist - 3 or not ok(v): continue
         time.sleep(.8 * AQ.ATEM)
-        try: _, h2 = hole(v, frist); b |= merkmale(text(h2), art, x); n += 1
+        try: _, h2 = hole(v, frist); m = merkmale(text(h2), art, x); b |= m & ~4609 if BAD.search((re.search(r"(?is)<title[^>]*>(.{0,300}?)</title>", h2) or [""])[0].lower() + " " + v.lower()) else m; n += 1          # Unterseite ueber das Bad im Ort: Pool und Sauna dort zaehlen nicht
         except Exception: pass
     if b & 4096: b &= ~UNSICHER
     if n == 1 and len(t) < 700 and not b & ~UNSICHER: raise ValueError("kaum Text")                                        # Seite baut sich erst im Browser auf: Wir wissen nichts, statt "nein" zu sagen
-    return {"b": b, "u": ziel, "n": n, "x": x.get(12, "")}
+    return {"b": b, "u": ziel, "n": n, "x": x.get(12, "") if b & 4096 else x.get(-12, "")}
 
 
 # ================================================================ Adressen sammeln
@@ -313,7 +320,8 @@ def lesen(S, O, H, V, jetzt, ende):
         s = o.get("r") == VORRANG; l = [(str(h[0]), h[10], n, h[10] not in KUECHE_NUR, h[2]) for n, h in enumerate(H.get(o["id"]) or [])] + [(schluessel_v(x), 5 if x[1] else 6, n, False, x[0]) for n, x in enumerate(V.get(o["id"]) or [])]
         for k, art, n, hotel, name in l:
             z = Z.get(k); e = E.get(k)
-            if not z or not z[0] or je.get(urllib.parse.urlsplit(z[0]).hostname, 0) > 4: continue                 # dieselbe Website bei vielen Haeusern: eine Agentur, dort stehen auch fremde Haeuser
+            if not z or not z[0]: continue
+            if je.get(urllib.parse.urlsplit(z[0]).hostname, 0) > 4 or SAMMEL.search(urllib.parse.urlsplit(z[0]).hostname): E.pop(k, None); continue                 # dieselbe Website bei vielen Haeusern: eine Agentur, dort stehen auch fremde Haeuser
             if e and e[3] == FASSUNG and e[4] == z[0]:
                 if e[0] is not None and jetzt - e[1] < ALT_SEITE or e[0] is None and (e[2] >= 3 or jetzt - e[1] < 9 * TAG * e[2]): continue
             a.append(((bool(e) and e[3] == FASSUNG, not s, not o.get("berg"), hotel if s else 0, n, i), k, z[0], art, name))
@@ -327,13 +335,13 @@ def lesen(S, O, H, V, jetzt, ende):
     def eine(q):
         if time.monotonic() > ende - 4: return
         _, k, u, art, name = q
-        try: r = lies(u, art, min(26, ende - time.monotonic()), name); e = [r["b"], jetzt, 0, FASSUNG, u]; r["b"] & 4096 and r.get("x") and proben.append((name, r["x"]))
+        try: r = lies(u, art, min(26, ende - time.monotonic()), name); e = [r["b"], jetzt, 0, FASSUNG, u]; r.get("x") and proben.append((not r["b"] & 4096, name, r["x"]))
         except Fremd: e = [None, jetzt, 9, FASSUNG, u, 1]                                                       # falsche Adresse im Verzeichnis: nicht noch einmal versuchen und nicht verlinken
         except Exception: alt = E.get(k); e = [None, jetzt, (alt[2] if alt and alt[4] == u else 0) + 1, FASSUNG, u]
         with schloss:
             E[k] = e; z[0] += 1; z[1] += e[0] is None; z[2] += bool(e[0] and e[0] & 4096)
     with ThreadPoolExecutor(FAEDEN) as ex: list(ex.map(eine, liste))
-    for n, x in sorted(proben)[:90]: print("Ausstattung: Sauna bei %s: %s" % (n[:44], re.sub(r"[^ -~äöüßàèéìòù€·–|]+", " ", x)[:130]))          # zum Nachpruefen im Protokoll
+    for weg, n, x in sorted(proben)[:110]: print("Ausstattung: %s %s: %s" % ("Sauna nicht gezählt bei" if weg else "Sauna bei", n[:44], re.sub(r"[^ -~äöüßàèéìòù€·–|]+", " ", x)[:130]))          # zum Nachpruefen im Protokoll
     print("Ausstattung: %d Websites gelesen (%d mit Sauna, %d gingen nicht), %d warten noch" % (z[0], z[2], z[1], max(0, offen - z[0])))
 
 
