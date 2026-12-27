@@ -24,11 +24,16 @@ var D=__DATEN__;
 <header id="kopf"><p id="stand"></p></header>
 <nav id="wechsel" aria-label="Seite wechseln"><a href="./" class="hz" aria-label="Heute" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.200 12 4.500l8 6.700V20h-5.500v-5h-5v5H4z"/></svg><span>Heute</span></a><a href="krypto.html">Krypto</a><a href="aktien.html">Aktien</a><a href="reisen.html">Reisen</a></nav>
 <main id="heute">
-  <header id="gruss"><h1 id="datum"></h1><p id="satz"></p></header>
-  <section class="haus" id="h_krypto" aria-labelledby="t_krypto"></section>
-  <section class="haus" id="h_aktien" aria-labelledby="t_aktien"></section>
-  <section class="haus" id="h_reisen" aria-labelledby="t_reisen"></section>
-  <footer id="fuss"><p class="klein">Papierkonten, kein echtes Geld. Keine Anlageberatung. <a href="krypto.html#info">Über die Seite</a></p></footer>
+  <section id="buehne"><div id="strasse"></div><header id="gruss"><h1 id="datum"></h1><p id="satz"></p></header></section>
+  <nav id="kurz" class="breit" aria-label="Kurz gesagt"></nav>
+  <div id="drei" class="breit">
+    <section class="spalte" id="h_krypto" aria-labelledby="t_krypto"></section>
+    <section class="spalte" id="h_aktien" aria-labelledby="t_aktien"></section>
+    <section class="spalte" id="h_reisen" aria-labelledby="t_reisen"></section>
+  </div>
+  <section id="woche" class="breit" aria-labelledby="t_woche" hidden></section>
+  <section id="urlaub" class="breit" aria-labelledby="t_urlaub"><h2 id="t_urlaub">Euer Urlaub</h2><div class="u-raster"><article id="u_haus" class="u-karte" hidden></article><article id="u_zeit" class="u-karte"></article><article id="u_wahl" class="u-karte"></article></div></section>
+  <footer id="fuss" class="breit"><p class="klein">Papierkonten, kein echtes Geld. Keine Anlageberatung. <a href="krypto.html#info">Über die Seite</a></p></footer>
 </main>
 <noscript><p class="ohnejs">Diese Seite braucht JavaScript. Bitte im Browser einschalten.</p></noscript>
 <script>/*APP*/</script>

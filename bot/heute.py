@@ -1,6 +1,6 @@
 """NecroBull: Startseite "Heute". Laeuft bei GitHub als Letztes und fasst zusammen, was die anderen Programme gerade geschrieben haben.
 Aufruf: python bot/heute.py public
-Liest daten.json, muenzen.json, aktien.json, reisen.json, reisen/hotels.json und reisen/verlauf.json. Fehlt etwas, fehlt nur dieser Teil.
+Liest daten.json, muenzen.json, aktien.json, reisen.json, reisen/hotels.json, reisen/verlauf.json, reisen/auto.json und berge/. Fehlt etwas, fehlt nur dieser Teil.
 Schreibt index.html (die Startseite, ohne 3D, darum schnell), app.html (als App aufs Handy holen), abstimmung.html (die Seite hinter dem Link der Familien-Abstimmung) und heute.json. Die Krypto-Seite liegt daneben als krypto.html."""
 import hashlib, json, sys, time, traceback
 from datetime import datetime
@@ -8,7 +8,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 WEB = Path(__file__).resolve().parent / "web"; BERLIN = ZoneInfo("Europe/Berlin")
-DATEIEN = ("heute.html", "seite.css", "heute.css", "hell.css", "konto.css", "handy.js", "konto.js", "heute.js", "app.html")
+DATEIEN = ("heute.html", "seite.css", "heute.css", "hell.css", "konto.css", "himmel.css", "handy.js", "himmel.js", "konto.js", "heute.js", "app.html")
 MON = "Januar Februar März April Mai Juni Juli August September Oktober November Dezember".split()
 TAG = "Montag Dienstag Mittwoch Donnerstag Freitag Samstag Sonntag".split()
 
@@ -30,7 +30,7 @@ def krypto(p, jetzt):
         if m.get(k) and m[k].get("px"): o["m"].append([k, n, m[k]["px"], m[k].get("chg") or 0])
     b = m.get("btc") or {}
     if b.get("eq") and b.get("st"):
-        r = 100 * (b["eq"] / b["st"] - 1); v = b.get("vorn"); o["z"].append(["krypto.html#bots", "Alle Bots zusammen: %s" % pz(r), "Spielgeld, %s $ von %s $.%s" % (zahl(b["eq"]), zahl(b["st"]), (" Vorn liegt %s, gerade etwa bei null." % v[0] if abs(v[1]) < .05 else " Vorn liegt %s mit %s." % (v[0], pz(v[1]))) if v and v[1] is not None else "")])
+        r = 100 * (b["eq"] / b["st"] - 1); v = b.get("vorn"); o["vorn"] = v[0] if v else ""; o["z"].append(["krypto.html#bots", "Alle Bots zusammen: %s" % pz(r), "Spielgeld, %s $ von %s $.%s" % (zahl(b["eq"]), zahl(b["st"]), (" Vorn liegt %s, gerade etwa bei null." % v[0] if abs(v[1]) < .05 else " Vorn liegt %s mit %s." % (v[0], pz(v[1]))) if v and v[1] is not None else "")])
     if not D: return o if o["m"] else None
     W = D.get("welt") or {}; f = next((x for x in W.get("lage") or [] if x.get("id") == "fng"), None)
     n = next((x for x in sorted(W.get("news") or [], key=lambda x: (-x.get("w", 0), -x["t"])) if jetzt - x["t"] < 86400), None)
@@ -38,6 +38,8 @@ def krypto(p, jetzt):
     t = next((x for x in sorted(W.get("termine") or [], key=lambda x: x["t"]) if x["t"] > jetzt and x.get("w")), None)
     if t and t["t"] - jetzt < 3 * 86400: o["z"].append(["krypto.html#termine", t["ti"], wann(t["t"]) + ". Die Bots machen davor und danach Pause."])
     if f: o["z"].append(["krypto.html#welt", "Angst und Gier: " + f["v"], f.get("s", "")])
+    l = next((x for x in W.get("lage") or [] if x.get("id") == "t200"), None)
+    if l and len(o["z"]) < 3: o["z"].append(["krypto.html#welt", l["n"] + ": " + l["v"], l.get("s", "")])
     return o
 
 
@@ -48,7 +50,7 @@ def aktien(p, jetzt):
         if x: o["m"].append([i, n, x["v"], x["t1"]])
     if not A: return o if o["m"] else None
     br = sorted((b for b in A.get("br") or [] if b[1] >= 15 and b[3] is not None), key=lambda b: -b[3])
-    if br: o["z"].append(["aktien.html#markt", "Stärkste Branche: " + br[0][0], "%s im letzten Monat, gemessen an %s Aktien.%s" % (pz(100 * br[0][3], 0), zahl(br[0][1]), " Danach %s mit %s." % (br[1][0], pz(100 * br[1][3], 0)) if len(br) > 1 else "")])
+    if br: o["stark"] = br[0][0]; o["z"].append(["aktien.html#markt", "Stärkste Branche: " + br[0][0], "%s im letzten Monat, gemessen an %s Aktien.%s" % (pz(100 * br[0][3], 0), zahl(br[0][1]), " Danach %s mit %s." % (br[1][0], pz(100 * br[1][3], 0)) if len(br) > 1 else "")])
     n = next((x for x in A.get("news") or [] if jetzt - x[0] < 2 * 86400), None)
     if n: o["z"].append(["aktien.html#news", n[2], n[4]])
     t = next((x for x in A.get("termine") or [] if x[0] > jetzt), None)
@@ -78,6 +80,31 @@ def reisen(p, jetzt):
     return o
 
 
+SUEDTIROL, KURZ = "Südtirol", {"meran": "Meran", "seiseralm": "Seiser Alm", "weinstrasse": "Weinstraße", "dreizinnen": "Drei Zinnen", "kronplatz": "Kronplatz", "eggental": "Eggental", "bozen": "Bozen", "brixen": "Brixen"}
+
+
+def kurzname(o): return KURZ.get(o["id"]) or o["n"].split(",")[0].split(" und ")[0]
+
+
+def haus_des_tages(p, jetzt):
+    """Jeden Tag ein anderes Haus in Suedtirol, das laut eigener Website eine Sauna hat. Die Reihenfolge ist fest gemischt, so kommen alle dran. Rueckgabe: das von heute und die naechsten sieben, fuer "Noch eins"."""
+    L = {}
+    for o in (lies(p, "berge.json") or {}).get("orte") or []:
+        if o.get("r") != SUEDTIROL: continue
+        for u in (lies(p, "berge/%s.json" % o["id"]) or {}).get("u") or []:
+            if len(u) > 12 and u[8] and u[10] in (3, 5, 6) and u[12] and u[12] & 4096 and u[4] and u[4] >= 4.3 and u[5] >= 5: L.setdefault(u[0], [u[0], u[2], kurzname(o), u[4], u[5], u[8], u[11] or 0, u[12] & 32767])
+    l = sorted(L.values(), key=lambda h: hashlib.md5(str(h[0]).encode()).hexdigest()); i = datetime.fromtimestamp(jetzt, BERLIN).toordinal()
+    return [l[(i + k) % len(l)] for k in range(min(8, len(l)))]
+
+
+def urlaub(p):
+    """Fuer den Countdown: je Gegend in Suedtirol, wie warm und sonnig es dort in jedem Monat ist und wie lange man mit dem Auto faehrt."""
+    R, A = lies(p, "reisen.json"), (lies(p, "reisen/auto.json") or {}).get("z") or {}; g = lambda l: [round(x) for x in l]
+    if not R: return None
+    l = [[o["id"], kurzname(o), o["p"][0], o["p"][1], o.get("hoch") or 0, g(o["w"][0]), g(o["w"][2]), (A.get(o["id"]) or [None, None])[1]] for o in R["orte"] if o.get("r") == SUEDTIROL and o.get("w")]
+    return {"o": l, "s": [[x[0], x[1]] for x in R.get("start") or []]} if l else None
+
+
 def preise(l):
     """Aus [Tag, Preis, Tage danach, Preis, ...]: (Mitte der letzten 14 Tage ohne heute, Preis heute) oder None. 0 heisst kein Angebot."""
     if len(l) < 4 or not l[-1]: return None
@@ -100,12 +127,15 @@ def daten(ordner, jetzt=None):
     for k, f in (("krypto", krypto), ("aktien", aktien), ("reisen", reisen)):
         try: o[k] = f(p, jetzt)
         except Exception as e: o[k] = None; print("Heute: %s fehlt (%s)" % (k, e)); traceback.print_exc(limit=2, file=sys.stdout)
+    for k, f in (("haus", lambda: haus_des_tages(p, jetzt)), ("urlaub", lambda: urlaub(p))):
+        try: o[k] = f()
+        except Exception as e: o[k] = None; print("Heute: %s fehlt (%s)" % (k, e)); traceback.print_exc(limit=2, file=sys.stdout)
     return o
 
 
 def html(o):
     import seite as SE
-    lies_ = lambda n: (WEB / n).read_text(encoding="utf-8"); css = "\n".join(lies_(n) for n in ("seite.css", "heute.css", "hell.css", "konto.css")).replace("__SCHRIFT_TAFEL__", SE._b64("tafel.woff2")).replace("__SCHRIFT_TEXT__", SE._b64("text.woff2"))
+    lies_ = lambda n: (WEB / n).read_text(encoding="utf-8"); css = "\n".join(lies_(n) for n in ("seite.css", "heute.css", "hell.css", "konto.css", "himmel.css")).replace("__SCHRIFT_TAFEL__", SE._b64("tafel.woff2")).replace("__SCHRIFT_TEXT__", SE._b64("text.woff2"))
     return lies_("heute.html").replace("/*CSS*/", css).replace("/*HANDY*/", SE.handy()).replace("/*APP*/", lies_("heute.js")).replace("__DATEN__", json.dumps(o, separators=(",", ":"), ensure_ascii=False).replace("</", "<\\/"))
 
 
@@ -119,7 +149,7 @@ def html_app():
 def html_wahl():
     """abstimmung.html: das Einzige, was jemand mit dem Familien-Link sieht. Welche Abstimmung es ist, steht hinter dem # im Link, geladen wird sie vom Dienst."""
     import seite as SE
-    lies_ = lambda n: (WEB / n).read_text(encoding="utf-8"); css = "\n".join(lies_(n) for n in ("seite.css", "wahl.css", "hell.css", "konto.css")).replace("__SCHRIFT_TAFEL__", SE._b64("tafel.woff2")).replace("__SCHRIFT_TEXT__", SE._b64("text.woff2"))
+    lies_ = lambda n: (WEB / n).read_text(encoding="utf-8"); css = "\n".join(lies_(n) for n in ("seite.css", "wahl.css", "hell.css", "konto.css", "himmel.css")).replace("__SCHRIFT_TAFEL__", SE._b64("tafel.woff2")).replace("__SCHRIFT_TEXT__", SE._b64("text.woff2"))
     return lies_("abstimmung.html").replace("/*CSS*/", css).replace("/*HANDY*/", SE.handy()).replace("/*WAHL*/", lies_("wahl.js"))
 
 

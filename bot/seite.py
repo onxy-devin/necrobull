@@ -71,20 +71,20 @@ def _b64(name): return base64.b64encode((WEB / name).read_bytes()).decode("ascii
 def bau():
     """Kennung der Website-Dateien: Aendert sie sich, laden offene Seiten sich einmal neu."""
     h = hashlib.sha1()
-    for n in ("seite.html", "seite.css", "hell.css", "konto.css", "handy.js", "konto.js", "app.js", "haus.js", "ki.js"): h.update((WEB / n).read_bytes())
+    for n in ("seite.html", "seite.css", "hell.css", "konto.css", "himmel.css", "handy.js", "himmel.js", "konto.js", "app.js", "haus.js", "ki.js"): h.update((WEB / n).read_bytes())
     return h.hexdigest()[:10]
 
 
 def handy():
-    """Programme, die auf jeder Seite vor allen anderen laufen: App und Aussehen (handy.js), Einloggen (konto.js). Hier kommt hinein, wo der Dienst ist und ob er schon Konten kann."""
+    """Programme, die auf jeder Seite vor allen anderen laufen: App und Aussehen (handy.js), Himmel und Wetter (himmel.js), Einloggen (konto.js). Hier kommt hinein, wo der Dienst ist und ob er schon Konten kann."""
     lies = lambda n: (WEB / n).read_text(encoding="utf-8")
-    return lies("handy.js") + "\n" + lies("konto.js").replace("__DIENST__", json.dumps(KI.dienst(), separators=(",", ":")).replace("</", "<\\/"))
+    return lies("handy.js") + "\n" + lies("himmel.js") + "\n" + lies("konto.js").replace("__DIENST__", json.dumps(KI.dienst(), separators=(",", ":")).replace("</", "<\\/"))
 
 
 def html(D):
     """Setzt Vorlage, Stil, Programme, Schriften und Daten zu einer Datei zusammen."""
     lies = lambda n: (WEB / n).read_text(encoding="utf-8")
-    s = lies("seite.html").replace("/*CSS*/", (lies("seite.css") + lies("hell.css") + lies("konto.css")).replace("__SCHRIFT_TAFEL__", _b64("tafel.woff2")).replace("__SCHRIFT_TEXT__", _b64("text.woff2")))
+    s = lies("seite.html").replace("/*CSS*/", (lies("seite.css") + lies("hell.css") + lies("konto.css") + lies("himmel.css")).replace("__SCHRIFT_TAFEL__", _b64("tafel.woff2")).replace("__SCHRIFT_TEXT__", _b64("text.woff2")))
     js = json.dumps(D, separators=(",", ":"), ensure_ascii=False).replace("</", "<\\/")
     return s.replace("/*HANDY*/", handy()).replace("/*THREE*/", lies("three.min.js")).replace("/*HAUS*/", lies("haus.js")).replace("/*APP*/", lies("app.js")).replace("/*KI*/", lies("ki.js")).replace("__DATEN__", js)
 

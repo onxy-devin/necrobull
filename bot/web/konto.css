@@ -6,12 +6,11 @@
 #nkonto .nk-rolle{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 #nkonto h2{font:800 34px/1.05 Tafel,sans-serif;outline:0;margin:0 40px 0 0;overflow-wrap:anywhere}
 #nkonto button{font:inherit;cursor:pointer}#nkonto :focus-visible{outline:3px solid #6fa3ff;outline-offset:3px;border-radius:8px}
-/* Tuer: links die drei Haeuser, in die man hineinkommt, rechts das Formular. Auf dem Handy liegen sie als Streifen darueber */
+/* Tuer: links die Strasse mit den drei Haeusern (himmel.js), rechts das Formular. Auf dem Handy liegt sie als Streifen darueber */
 .nk-tor .nk-rolle{display:grid;grid-template-columns:minmax(0,1fr) minmax(420px,520px);background:var(--nkg)}
-.nk-schau{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;position:sticky;top:0;height:100vh;height:100svh}
-.nk-schau i{position:relative;background:#141c44 center/cover no-repeat}.nk-schau b{position:absolute;left:0;bottom:0;padding:9px 20px 10px 18px;border-radius:0 16px 0 0;background:var(--nkg);font:800 30px/1 Tafel,sans-serif;font-style:normal}
+.nk-schau{height:100vh;height:100svh}.nk-schau.nbstrasse{position:sticky;top:0}
 .nk-tor .nk-karte{align-self:center;padding:40px clamp(28px,4vw,60px) calc(40px + env(safe-area-inset-bottom))}
-.nk-marke{font:800 clamp(52px,5vw,68px)/.9 Tafel,sans-serif;letter-spacing:-.01em;margin:0 0 26px -2px}
+.nk-marke{font:800 clamp(52px,5vw,68px)/.9 Tafel,sans-serif;letter-spacing:-.01em;margin:0 0 8px -2px}.nk-worum{margin:0 0 26px;color:var(--nkl);font-size:18px}
 .nk-fenster{background:rgba(4,7,22,.66)}.hell .nk-fenster{background:rgba(20,30,70,.5)}
 .nk-fenster .nk-rolle{display:grid;place-items:center;padding:20px 16px calc(20px + env(safe-area-inset-bottom))}
 .nk-fenster .nk-karte{position:relative;width:100%;max-width:440px;padding:26px 26px 28px;border-radius:20px;background:var(--nkg);box-shadow:0 24px 70px rgba(0,2,14,.55)}
@@ -41,10 +40,10 @@
 @media (min-width:1000px) and (max-width:1079px){.mitki #kopf #mehr{display:none}.mitki #kopf #mehr+#modus{margin-left:auto}#wichtig .unten{display:inline}.mitki.offen #wechsel .hz span{display:none}}
 @media (min-width:1000px){.offen #kopf #nkknopf,.offen #kopf #modus{display:none}}          /* bei offener Tafel ist der Platz oben fuer die vier Seiten und die KI */
 @media (max-width:899px){
-  .nk-tor .nk-rolle{display:block}.nk-schau{position:static;height:clamp(104px,24vh,196px);padding-top:env(safe-area-inset-top);box-sizing:content-box;background:var(--nkg)}.nk-schau b{font-size:21px;padding:6px 13px 5px 10px;border-radius:0 11px 0 0}
-  .nk-tor .nk-karte{max-width:520px;margin:0 auto;padding:22px clamp(18px,5vw,30px) calc(30px + env(safe-area-inset-bottom))}.nk-marke{font-size:46px;margin-bottom:16px}
+  .nk-tor .nk-rolle{display:block}.nk-schau{box-sizing:border-box;padding-top:env(safe-area-inset-top);height:calc(clamp(150px,30vh,300px) + env(safe-area-inset-top))}.nk-schau.nbstrasse{position:relative}
+  .nk-tor .nk-karte{max-width:520px;margin:0 auto;padding:22px clamp(18px,5vw,30px) calc(30px + env(safe-area-inset-bottom))}.nk-marke{font-size:46px;margin-bottom:4px}.nk-worum{font-size:17px;margin-bottom:16px}
   .nk-fenster .nk-rolle{place-items:end center;padding:20px 0 0}.nk-fenster .nk-karte{max-width:560px;border-radius:22px 22px 0 0;padding:24px 20px calc(26px + env(safe-area-inset-bottom))}
 }
-@media (max-height:620px){.nk-schau{height:84px}.nk-marke{font-size:38px;margin-bottom:12px}}
+@media (max-height:620px) and (max-width:899px){.nk-schau{height:120px}.nk-marke{font-size:38px}.nk-worum{margin-bottom:12px}}
 @media (min-width:900px) and (max-height:620px){.nk-schau{height:100vh}}
 @media print{#nkonto{display:none}}
