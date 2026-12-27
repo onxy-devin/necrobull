@@ -51,6 +51,22 @@ def test_linie():
     p = B.punkte(l, 11); assert len(p) == 11 and abs(B.meter(p[0], p[1]) - 1000) < 30
 
 
+def test_hoehenkachel():
+    """Der eigene PNG-Leser: jede Zeile mit einem anderen Filter gepackt, heraus kommen die gleichen Hoehen."""
+    import struct, zlib
+    n, k = 256, 3; Z = [bytearray(v for x in range(n) for v in ((32768 + 5 * x + y) // 256, (32768 + 5 * x + y) % 256, 128)) for y in range(n)]; roh = bytearray(); vor = bytearray(n * k)
+    for y, l in enumerate(Z):
+        f = y % 5; roh.append(f)
+        for x, v in enumerate(l):
+            a, o, c = l[x - k] if x >= k else 0, vor[x], vor[x - k] if x >= k else 0; q = a + o - c; pa, pb, pc = abs(q - a), abs(q - o), abs(q - c); roh.append((v - [0, a, o, (a + o) // 2, a if pa <= pb and pa <= pc else o if pb <= pc else c][f]) & 255)
+        vor = l
+    t = lambda art, d: struct.pack(">I", len(d)) + art + d + b"\0\0\0\0"; b = b"\x89PNG\r\n\x1a\n" + t(b"IHDR", struct.pack(">IIBBBBB", n, n, 8, 2, 0, 0, 0)) + t(b"IDAT", zlib.compress(bytes(roh))) + t(b"IEND", b"")
+    w, kk, z = B.png(b); assert (w, kk) == (n, k) and [bytes(l) for l in z] == [bytes(l) for l in Z]
+    class N:
+        def hole(s, wer, url, *a, **q): return b
+    h = B.hoehen(N(), [(46.6, 11.5), (46.6, 11.51)]); assert all(.5 <= v % 1 < .51 and 0 <= v < 1600 for v in h) and h[1] != h[0]
+
+
 def test_namen():
     for t, soll in (({"name": "Panoramaweg (Villnöß) - Sentiero Panorama (Funes)"}, "Panoramaweg (Villnöß)"), ({"name": "3 - Franzensfeste => Schalders"}, "Weg 3: Franzensfeste bis Schalders"), ({"name": "Algunder Waalweg"}, "Algunder Waalweg"), ({"name": "Giro del lago"}, "Giro del lago")): assert B.name_schoen(t) == soll, (t, B.name_schoen(t))
 

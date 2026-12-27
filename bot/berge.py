@@ -1,11 +1,11 @@
 """NecroBull Berge: Wandergegenden mit Touren, Hoehen, Unterkuenften und Preisen fuer den Schalter "Berge" der Reise-Seite.
 Laeuft bei GitHub gleichzeitig mit reisen.py und hat einen eigenen Zwischenspeicher. Je Lauf kommt nur ein Stueck dazu, was da ist, bleibt.
 Overpass / OpenStreetMap   Wanderwege mit Verlauf und Schwierigkeit (ODbL)
-Open-Meteo                 Hoehe entlang der Wege (Gelaendemodell Copernicus). Das Bergwetter holt die Seite selbst, ganz frisch
+Tilezen (bei AWS)          Hoehe entlang der Wege. Das Bergwetter holt die Seite selbst von Open-Meteo, ganz frisch
 Xotelo                     Hotels, Ferienwohnungen, Hoefe und Villen mit Preisen (Grundlage: Tripadvisor)
 Open Data Hub Suedtirol    amtliches Verzeichnis der Haeuser, Hoefe und Ferienwohnungen (CC0, Quelle LTS)
 Inside Airbnb              Airbnbs im Trentino (CC BY 4.0)"""
-import gzip, json, math, os, re, sys, time, traceback, urllib.parse
+import gzip, json, math, os, re, sys, time, traceback, urllib.parse, zlib
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -186,13 +186,36 @@ def waehle(E, o):
     return o_[:TOUREN]
 
 
+KACHEL = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/12/%d/%d.png"          # offene Hoehenkacheln (Tilezen, bei AWS), etwa 25 Meter je Bildpunkt
+
+
+def png(b):
+    """Kleiner PNG-Leser fuer die Hoehenkacheln: 8 Bit, RGB oder RGBA, ohne Zeilensprung. Rueckgabe: Breite, Bytes je Punkt, Zeilen."""
+    if b[:8] != b"\x89PNG\r\n\x1a\n": raise ValueError("kein PNG")
+    p, d, w = 8, [], None
+    while p < len(b):
+        n = int.from_bytes(b[p:p + 4], "big"); art, t = b[p + 4:p + 8], b[p + 8:p + 8 + n]; p += 12 + n
+        if art == b"IHDR": w, h, k = int.from_bytes(t[:4], "big"), int.from_bytes(t[4:8], "big"), {2: 3, 6: 4}[t[9]]
+        elif art == b"IDAT": d.append(t)
+    r, z, vor = zlib.decompress(b"".join(d)), [], bytearray(w * k)
+    for y in range(h):
+        f, l = r[y * (w * k + 1)], bytearray(r[y * (w * k + 1) + 1:(y + 1) * (w * k + 1)])
+        for x in range(w * k if f else 0):
+            a, c = l[x - k] if x >= k else 0, vor[x - k] if x >= k else 0; o = vor[x]
+            if f == 4: q = a + o - c; pa, pb, pc = abs(q - a), abs(q - o), abs(q - c); v = a if pa <= pb and pa <= pc else o if pb <= pc else c
+            else: v = a if f == 1 else o if f == 2 else (a + o) // 2
+            l[x] = (l[x] + v) & 255
+        z.append(l); vor = l
+    return w, k, z
+
+
 def hoehen(netz, P):
-    """Hoehe je Punkt, 100 Punkte je Anfrage."""
-    o = []
-    for i in range(0, len(P), 100):
-        t = P[i:i + 100]; J = json.loads(netz.hole("Open-Meteo Hoehe", "https://api.open-meteo.com/v1/elevation?latitude=%s&longitude=%s" % (",".join("%.5f" % a for a, _ in t), ",".join("%.5f" % b for _, b in t)), Q.KOPF, timeout=20)); h = J.get("elevation")
-        if not isinstance(h, list) or len(h) != len(t): raise ValueError("Hoehen fehlen")
-        o += [float(x) for x in h]; time.sleep(.25 * AQ.ATEM)
+    """Hoehe je Punkt aus den Kacheln, in denen die Wege liegen."""
+    T, o = {}, []
+    for la, lo in P:
+        q = math.sin(math.radians(la)); x, y = (lo + 180) / 360 * 4096, (.5 - math.log((1 + q) / (1 - q)) / (4 * math.pi)) * 4096; k = (int(x), int(y))
+        if k not in T: T[k] = png(netz.hole("Hoehenkacheln", KACHEL % k, Q.KOPF, timeout=20))
+        w, b, z = T[k]; l, i = z[int((y - k[1]) * 256)], int((x - k[0]) * 256) * b; o.append(l[i] * 256 + l[i + 1] + l[i + 2] / 256 - 32768)
     return o
 
 
@@ -210,6 +233,7 @@ def rechne(x, h):
 
 
 def touren(S, O, netz, jetzt, bis, je=1):          # was hier fehlt, holt die Seite im Browser des Besuchers
+    if jetzt < S.get("tpause", 0): return
     T = S.setdefault("t", {}); a = []
     for n, o in enumerate(O["orte"]):
         e = T.get(o["id"], {})
@@ -226,7 +250,7 @@ def touren(S, O, netz, jetzt, bis, je=1):          # was hier fehlt, holt die Se
         except Exception as e: return o["id"], e
     a.sort(key=lambda q: q[:3])
     with ThreadPoolExecutor(2) as ex: r = list(ex.map(eins, enumerate(a[:je])))
-    if any(not isinstance(l, list) for _, l in r): S["nr"] = (nr + 1) % 2
+    if any(not isinstance(l, list) for _, l in r): S["nr"] = (nr + 1) % 2; S["tpause"] = jetzt + 3 * 3600          # Server ausgelastet: drei Stunden Ruhe
     for i, l in r:
         e = T.setdefault(i, {}); e["v"] = jetzt
         if l is None: e["n"] = e.get("n", 0) + 1; continue
