@@ -48,6 +48,21 @@ def test_seite():
     assert "three" not in s[:4000].lower() and len(s) < 300000 and 'href="krypto.html"' in s and o["bau"] == H.bau()
 
 
+def test_orte_ab_muenchen():
+    """Haus des Tages: jeden Tag ein anderes Land, nicht zu weit weg. Wetter: Muenchen und zwei warme Orte am Meer aus zwei Laendern."""
+    p = Path(tempfile.mkdtemp()); (p / "reisen").mkdir(); kalt, mild = [[4] * 12, [0] * 12, [3] * 12, [9] * 12, None], [[23] * 12, [17] * 12, [8] * 12, [2] * 12, [20] * 12]
+    O = [("kreta", "Kreta", "GR", 35.3, 24.8, mild, "sfk", 90), ("kos", "Kos", "GR", 36.8, 27.1, mild, "sk", 80), ("teneriffa", "Teneriffa", "ES", 28.3, -16.6, mild, "sfw", 120), ("sylt", "Sylt", "DE", 54.9, 8.3, kalt, "s", 70), ("rom", "Rom", "IT", 41.9, 12.5, mild, "k", 120), ("bali", "Bali", "ID", -8.4, 115.2, mild, "snk", 120), ("dorf", "Dorf am Meer", "HR", 43.5, 16.4, mild, "s", 5), ("krieg", "Warnstadt", "XX", 45.0, 30.0, mild, "s", 200)]
+    L = {"GR": "Griechenland", "ES": "Spanien", "DE": "Deutschland", "IT": "Italien", "ID": "Indonesien", "HR": "Kroatien", "XX": "Warnland"}; h = [(i % 8, 100 + i, "Haus %d" % i, 4.8, 60, "photo-o/1.jpg", 3 + 2 * (i % 2), 70 + i, 4097) for i in range(48)] + [(1, 900, "ohne Bild", 4.9, 60, "", 5, 70, 0), (1, 901, "schlecht", 4.1, 60, "photo-o/2.jpg", 5, 70, 0), (1, 902, "Hotel", 4.9, 60, "photo-o/3.jpg", 0, 70, 0)]
+    (p / "reisen.json").write_text(json.dumps({"laender": {k: {"n": v, "hin": [3 if k == "XX" else 0, "x", 1]} for k, v in L.items()}, "orte": [{"id": i, "n": n, "l": l, "p": [a, b], "w": w, "art": t, "nh": z} for i, n, l, a, b, w, t, z in O]}), encoding="utf-8")
+    (p / "reisen/hotels.json").write_text(json.dumps({"sp": ["z", "d", "n", "r", "c", "b", "a", "p", "e"], "w": [list(x) for x in zip(*h)]}), encoding="utf-8")
+    gesehen, orte = [], set()
+    for k in range(12):
+        t = T + k * 86400; o = H.daten(p, t); w = o["wetter"]; assert w[0][:2] == ["", "München"] and len(w) == 3 and {x[0] for x in w[1:]} <= {"kreta", "kos", "teneriffa"} and w == H.wetterorte(p, t), w; orte |= {x[0] for x in w}
+        l = o["haus"]; assert len(l) == 8 and all(x[0] < 900 for x in l) and not any("Bali" in x[2] or "Warn" in x[2] for x in l) and len({x[2].split(", ")[-1] for x in l[:5]}) == 5, [x[2] for x in l]; gesehen.append(l[0]); assert k == 0 or l[0][2] != gesehen[-2][2]; assert "urlaub" not in o
+    assert len({x[0] for x in gesehen}) == 12 and len(orte) == 4 and any(x[2] == "Kreta, Griechenland" for x in gesehen), gesehen
+    assert H.wetterorte(Path(tempfile.mkdtemp()), T) == [H.MUENCHEN] and H.haus_des_tages(Path(tempfile.mkdtemp()), T) == []
+
+
 def test_pokal():
     p = ordner(); D = json.loads((p / "daten.json").read_text(encoding="utf-8")); D["bots"] = [dict(id=i, n=n, g=g, mo=[[202612, 1000, e, 1], [202701, e, e, 0]]) for i, n, g, e in (("a", "Ruhig", "trader", 1004), ("b", "Flink (OKX)", "okx", 1021), ("m", "Münzwurf", "kontrolle", 1300))]; (p / "daten.json").write_text(json.dumps(D), encoding="utf-8")
     from datetime import datetime

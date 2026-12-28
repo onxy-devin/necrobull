@@ -76,7 +76,7 @@ export default {
     if (req.method === "GET") return lies(req, env);
     if (req.method !== "POST") return json(405, { fehler: "methode" });
     if (req.headers.get("Origin") !== SEITE) return json(403, { fehler: "herkunft" });
-    const pfad = new URL(req.url).pathname; if (pfad === "/konto" || pfad === "/wahl") return konto(req, env, pfad, json);
+    const pfad = new URL(req.url).pathname; if (pfad === "/konto" || pfad === "/wahl") return konto(req, env, pfad, json, ctx);
 
     let anfrage;
     try {
@@ -179,7 +179,7 @@ async function lies(req, env) {
     const p = await gemerkt(env, "p:" + s + ":" + w); return json(200, p || { leer: 1 });
   }
   if (u.pathname === "/hotelpreise" || u.pathname === "/hoteltage") return hotels(req, env, u);
-  return json(200, { dienst: "necrobull-ki", ok: true, fassung: 6, kann: [...Object.keys(WISSEN), "tief", "preise", ...((await kontoGeht(env)) ? ["konto", "wahl", "familie"] : [])], speicher: !!speicher(env) });
+  const kg = await kontoGeht(env); return json(200, { dienst: "necrobull-ki", ok: true, fassung: 7, kann: [...Object.keys(WISSEN), "tief", "preise", ...(kg ? ["konto", "wahl", "familie", "neue"] : [])], chef: kg === 2, speicher: !!speicher(env) });
 }
 
 // ---------------------------------------------------------------- Reisen: Hotelpreise. Die Schnittstelle von Xotelo ist offen, erlaubt aber keine Abfrage direkt aus dem Browser, darum geht sie hier durch.

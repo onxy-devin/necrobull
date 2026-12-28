@@ -1,8 +1,8 @@
 /* NecroBull: Himmel, Tageszeit, Wetter und Feste. Malt die Strasse mit den drei Haeusern (Startseite und Einloggen) und laesst es auf den 3D-Seiten schneien.
-   Die Sonne steht so wie gerade in Suedtirol, das Wetter kommt von Open-Meteo, die Haeuser und Berge sind fertige Bilder aus den echten 3D-Szenen (build/strasse). */
+   Die Sonne steht so wie gerade in Muenchen, das Wetter kommt von Open-Meteo, die Haeuser und Berge sind fertige Bilder aus den echten 3D-Szenen (build/strasse). */
 var NBHimmel = (function () {
   "use strict";
-  var W = window, D_ = document, RAD = Math.PI / 180, LAT = 46.6, LON = 11.6, ruhig = !!(W.matchMedia && matchMedia("(prefers-reduced-motion:reduce)").matches), P = "app/strasse-";
+  var W = window, D_ = document, RAD = Math.PI / 180, LAT = 48.14, LON = 11.58, ruhig = !!(W.matchMedia && matchMedia("(prefers-reduced-motion:reduce)").matches), P = "app/strasse-";
   var MASS = { krypto: [20.07, 31.2, 712, 1107, .7, .085], aktien: [52.46, 19.44, 1379, 511, .5, .72], reisen: [47.17, 19.86, 1240, 522, .425, .775] }, BERGE = 392 / 2600, DEKO = { baum: [5.03, 8.76, 171, 298], blumen: [5.72, 2.91, 263, 134], eis: [5, 6.91, 230, 318], hase: [7.09, 5.13, 326, 236], kuerbis: [5.57, 3.2, 256, 147], schneemann: [4, 5.7, 184, 262] };          // Breite und Hoehe in Metern der 3D-Welt, Bild in Pixeln, Kopf der Figur, die redet
   function jetzt() { return W.NB_ZEIT || Date.now(); }
   function klemm(v) { return v < 0 ? 0 : v > 1 ? 1 : v; } function weich(v, a, b) { v = klemm((v - a) / (b - a)); return v * v * (3 - 2 * v); }
@@ -25,8 +25,8 @@ var NBHimmel = (function () {
   }
   function winter(t) { var m = new Date(t).getMonth(); return m >= 10 || m <= 3; }
 
-  // ================================================================ Wetter: gerade in Suedtirol. Merkt sich das Ergebnis eine Viertelstunde, damit nicht jede Seite neu fragt
-  var ORTE = [["Meran", 46.671, 11.16, 325], ["Gröden", 46.574, 11.672, 1428], ["Toblach", 46.735, 12.221, 1256]], W_ = null, laeuft = null;
+  // ================================================================ Wetter: gerade in Muenchen. Merkt sich das Ergebnis eine Viertelstunde, damit nicht jede Seite neu fragt
+  var ORTE = [["München", 48.137, 11.575, 519]], W_ = null, laeuft = null;
   function art(c) { return c === null || c === undefined ? "" : c <= 1 ? "klar" : c <= 3 ? "wolken" : c <= 48 ? "nebel" : c >= 95 ? "gewitter" : c >= 71 && c <= 77 || c >= 85 ? "schnee" : c === 56 || c === 57 || c === 66 || c === 67 ? "regen" : "regen"; }
   var WORT = { klar: "Klarer Himmel", wolken: "Wolken", nebel: "Nebel", schnee: "Schnee", regen: "Regen", gewitter: "Gewitter" };
   function deute(j) {
@@ -34,8 +34,8 @@ var NBHimmel = (function () {
     var RANG = { gewitter: 5, schnee: 4, regen: 3, nebel: 2, wolken: 1, klar: 0 }, b = L.slice().sort(function (a, b) { return RANG[b.art] - RANG[a.art]; })[0]; if (RANG[b.art] < 3) b = L[0]; b.wolken = Math.max(L.reduce(function (s, x) { return s + x.wolken; }, 0) / L.length, RANG[b.art] >= 3 ? .8 : 0); b.stark = klemm(.35 + b.nass * .6); return b;          // schneit oder regnet es an einem der drei Orte, gilt der
   }
   function wetter() {
-    if (W.NB_WETTER) return Promise.resolve(W_ = W.NB_WETTER); try { var m = JSON.parse(localStorage.getItem("nb_wetter")); if (m && Date.now() - m.t < 9e5 && m.w) return Promise.resolve(W_ = m.w); } catch (e) { } if (laeuft) return laeuft;
-    var f = function (i) { return ORTE.map(function (o) { return o[i]; }).join(","); }; laeuft = fetch("https://api.open-meteo.com/v1/forecast?latitude=" + f(1) + "&longitude=" + f(2) + "&elevation=" + f(3) + "&current=weather_code,cloud_cover,precipitation,wind_speed_10m,temperature_2m&timezone=Europe%2FBerlin").then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) { var w = deute(j); laeuft = null; if (w) { W_ = w; try { localStorage.setItem("nb_wetter", JSON.stringify({ t: Date.now(), w: w })); } catch (e) { } } return W_; }).catch(function () { laeuft = null; return W_; }); return laeuft;
+    if (W.NB_WETTER) return Promise.resolve(W_ = W.NB_WETTER); try { var m = JSON.parse(localStorage.getItem("nb_wetter_m")); if (m && Date.now() - m.t < 9e5 && m.w) return Promise.resolve(W_ = m.w); } catch (e) { } if (laeuft) return laeuft;
+    var f = function (i) { return ORTE.map(function (o) { return o[i]; }).join(","); }; laeuft = fetch("https://api.open-meteo.com/v1/forecast?latitude=" + f(1) + "&longitude=" + f(2) + "&elevation=" + f(3) + "&current=weather_code,cloud_cover,precipitation,wind_speed_10m,temperature_2m&timezone=Europe%2FBerlin").then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) { var w = deute(j); laeuft = null; if (w) { W_ = w; try { localStorage.setItem("nb_wetter_m", JSON.stringify({ t: Date.now(), w: w })); } catch (e) { } } return W_; }).catch(function () { laeuft = null; return W_; }); return laeuft;
   }
   function wetterSatz(w) { return w ? "Gerade in " + w.ort + ": " + WORT[w.art] + (w.grad === null || w.grad === undefined ? "" : ", " + (Math.round(w.grad) < 0 ? "\u2212" : "") + Math.abs(Math.round(w.grad)) + "°") : ""; }
 
@@ -181,6 +181,6 @@ var NBHimmel = (function () {
     return NB_.redner = { alle: function () { return o.saetze(); }, ort: o.ort, neu: function () { nr = 0; clearTimeout(zt); weg(); zt = setTimeout(naechste, 2600); }, weg: function () { clearTimeout(zt); weg(); zt = setTimeout(naechste, PAUSE); }, jetzt: function () { clearTimeout(zt); if (e) { var a = e; e = null; a.remove(); } naechste(); }, da: function () { return e && e.textContent; } };
   }
 
-  function info() { return "<section><h3>Himmel und Wetter am Haus</h3><p style='margin-top:8px'>Die Sonne steht so wie gerade in Südtirol, und schneit es dort, schneit es auch hier. Das Wetter kommt von <a href='https://open-meteo.com' target='_blank' rel='noopener noreferrer'>Open-Meteo</a> (CC BY 4.0). Dein Browser fragt dort nur nach Meran, Gröden und Toblach, nicht nach deinem Standort. An Festen ist geschmückt.</p></section>"; }
+  function info() { return "<section><h3>Himmel und Wetter am Haus</h3><p style='margin-top:8px'>Die Sonne steht so wie gerade in München, und schneit es dort, schneit es auch hier. Das Wetter kommt von <a href='https://open-meteo.com' target='_blank' rel='noopener noreferrer'>Open-Meteo</a> (CC BY 4.0). Dein Browser fragt dort nur nach München, nicht nach deinem Standort. An Festen ist geschmückt.</p></section>"; }
   var NB_ = { info: info, reden: reden, kurz: kurz, helle: helle, hinter: hinter, davor: davor, wache: wache, strasse: strasse, wetter: wetter, satz: wetterSatz, gerade: gerade, gruss: gruss, licht: licht, sonne: sonne, mond: mond, kalender: kalender, ostern: ostern, jetzt: jetzt, winter: winter, farben: himmelsfarben, Luft: Luft, Feuerwerk: Feuerwerk, flug: flug, los: los, leinwand: leinwand, ruhig: ruhig, deute: deute, ORTE: ORTE, wolken: maleWolken }; return NB_;
 })();

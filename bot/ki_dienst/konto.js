@@ -6,11 +6,15 @@
 // Vergessen: Beim Registrieren gibt es einmal einen Notfall-Code. Damit setzt man ein neues Passwort.
 // Abstimmung: Wer den Code aus dem Link kennt (59 Bit Zufall), darf die Haeuser sehen, Sterne geben, einen Satz dazu schreiben und sagen, wann er Zeit hat. Haeuser hineintun darf nur, wer eingeloggt ist.
 //
-// POST /konto {tu: neu | salz | rein | ich | raus | passwort | not | figur | weg, ...}
+// Chef: Genau ein Konto sieht, wer sich neu registriert hat (Benutzername und Uhrzeit, nie die E-Mail), und bekommt auf Wunsch sofort eine Nachricht aufs Handy (nachricht.js).
+//       Welches das ist, legt ein Code fest, den es nur auf Devins Mac gibt und der nur einmal gilt (ki_einrichten.sh). Beim Hochladen kommt nur sein Fingerabdruck mit (CHEF).
+//
+// POST /konto {tu: neu | salz | rein | ich | raus | passwort | not | figur | weg | chef | neue | melden, ...}
 // POST /wahl  {tu: lies | gast | stern | satz | satzweg | tage | figur | dabei | neu | haus | hausweg | frist | name | loeschen | raus, ...}
 import { DurableObject } from "cloudflare:workers";
+import { abo, ausweisNeu, sende } from "./nachricht.js";
 
-const TAG = 86400000, SITZUNG = 180 * TAG, WAHL_ALT = 400 * TAG, MAX_KONTEN = 2000, MAX_WAHLEN = 20, MAX_HAEUSER = 24, MAX_LEUTE = 40, MAX_SAETZE = 240, MAX_JE = 5, MAX_TAGE = 62, FIGUREN = 24, VERSUCHE = 8, SPERRE = 10 * 60000;
+const TAG = 86400000, SITZUNG = 180 * TAG, WAHL_ALT = 400 * TAG, MAX_KONTEN = 2000, MAX_WAHLEN = 20, MAX_HAEUSER = 24, MAX_LEUTE = 40, MAX_SAETZE = 240, MAX_JE = 5, MAX_TAGE = 62, FIGUREN = 24, VERSUCHE = 8, SPERRE = 10 * 60000, MAX_ABOS = 8, MAX_MELDUNGEN = 6, MAX_LISTE = 200;
 const ZEICHEN = "abcdefghjkmnpqrstuvwxyz23456789";                            // ohne 0, o, 1, l, i: die verwechselt man beim Abschreiben
 const CODE = /^[a-z2-9]{12}$/, B64 = /^[A-Za-z0-9_-]+$/;
 
@@ -35,8 +39,11 @@ export class Konten extends DurableObject {
     this.sql.exec("CREATE TABLE IF NOT EXISTS wahl (id TEXT NOT NULL, code TEXT NOT NULL, name TEXT NOT NULL, chef INTEGER NOT NULL, t INTEGER NOT NULL, PRIMARY KEY (id, code))");
     this.sql.exec("CREATE TABLE IF NOT EXISTS merk (k TEXT PRIMARY KEY, v TEXT NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS figur (id TEXT PRIMARY KEY, f INTEGER NOT NULL)");      // welche Figur jemand als Profilbild hat
+    this.sql.exec("CREATE TABLE IF NOT EXISTS abo (ende TEXT PRIMARY KEY, h TEXT NOT NULL, p TEXT NOT NULL, a TEXT NOT NULL, t INTEGER NOT NULL)");      // Geraete des Chefs, die eine Nachricht bekommen. h ist die Sitzung: Wer sich dort ausloggt, bekommt auch nichts mehr
   }
   eins(q, ...w) { return this.sql.exec(q, ...w).toArray()[0] || null; }
+  merk(k) { return (this.eins("SELECT v FROM merk WHERE k = ?", k) || {}).v || ""; }
+  merke(k, v) { this.sql.exec("INSERT INTO merk (k, v) VALUES (?, ?) ON CONFLICT (k) DO UPDATE SET v = excluded.v", k, String(v)); }
   geheim() {                                                                  // eigener Zufallsschluessel des Dienstes, entsteht beim ersten Mal und verlaesst ihn nie
     let g = this.g || (this.eins("SELECT v FROM merk WHERE k='geheim'") || {}).v;
     if (!g) { g = b64(zufall(32)); this.sql.exec("INSERT INTO merk (k, v) VALUES ('geheim', ?)", g); }
@@ -58,13 +65,13 @@ export class Konten extends DurableObject {
   async wer(s) {                                                              // {id, name} zu einer Sitzung oder null
     if (!schluessel(s)) return null; const h = await sha(s), x = this.eins("SELECT s.bis, k.id, k.name, k.t, f.f FROM sitzung s JOIN konto k ON k.id = s.id LEFT JOIN figur f ON f.id = s.id WHERE s.h = ?", h), jetzt = Date.now();
     if (!x || x.bis < jetzt) return null; if (x.bis < jetzt + SITZUNG - 20 * TAG) this.sql.exec("UPDATE sitzung SET bis = ? WHERE h = ?", jetzt + SITZUNG, h);
-    return { id: x.id, name: x.name, t: x.t, ...(x.f === null ? {} : { f: x.f }) };
+    return { id: x.id, name: x.name, t: x.t, h, ...(x.f === null ? {} : { f: x.f }), ...(this.merk("chef") === x.id ? { c: 1 } : {}) };
   }
-  gestalt(id) { const x = this.eins("SELECT f FROM figur WHERE id = ?", id); return x ? { f: x.f } : {}; }
+  gestalt(id) { const x = this.eins("SELECT f FROM figur WHERE id = ?", id); return { ...(x ? { f: x.f } : {}), ...(this.merk("chef") === id ? { c: 1 } : {}) }; }
   async figur(a) {                                                            // Rueckgabe: auch die Abstimmungen, dort zeigt der Dienst danach dieselbe Figur
     const w = await this.wer(a.s), f = figurNr(a.f); if (!w) return { fehler: "raus" }; if (f < 0) return { fehler: "anfrage" }; this.sql.exec("INSERT INTO figur (id, f) VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET f = excluded.f", w.id, f); return { ok: 1, f, id: w.id, l: this.wahlen(w.id) };
   }
-  async da() { return this.eins("SELECT COUNT(*) AS n FROM konto").n >= 0; }
+  async da() { return this.eins("SELECT COUNT(*) AS n FROM konto").n >= 0 ? (this.merk("chef") ? 2 : 1) : 0; }
 
   async neu(a) {
     const name = glatt(a.name, 40), mail = klein(glatt(a.mail, 250)), jetzt = Date.now();
@@ -95,7 +102,7 @@ export class Konten extends DurableObject {
     this.sql.exec("UPDATE konto SET salz = ?, pw = ?, notc = ?, fehl = 0, sperre = 0 WHERE id = ?", a.salz, await this.finger("pw:" + k.id, a.neu), await this.finger("not:" + k.id, code), k.id);
     this.sql.exec("DELETE FROM sitzung WHERE id = ?", k.id); return { s: await this.sitzung(k.id), id: k.id, name: k.name, not: code, ...this.gestalt(k.id) };
   }
-  async ich(a) { const w = await this.wer(a.s); return w ? { id: w.id, name: w.name, seit: w.t, ...(w.f === undefined ? {} : { f: w.f }), l: this.wahlen(w.id) } : { fehler: "raus" }; }
+  async ich(a) { const w = await this.wer(a.s); return w ? { id: w.id, name: w.name, seit: w.t, ...(w.f === undefined ? {} : { f: w.f }), ...(w.c ? { c: 1 } : {}), l: this.wahlen(w.id) } : { fehler: "raus" }; }
   async raus(a) { const w = await this.wer(a.s); if (w) { if (a.alle) this.sql.exec("DELETE FROM sitzung WHERE id = ?", w.id); else this.sql.exec("DELETE FROM sitzung WHERE h = ?", await sha(a.s)); } return { ok: 1 }; }
   async pruefe(a, pw) {                                                       // eingeloggt und das Passwort noch einmal eingegeben
     const w = await this.wer(a.s); if (!w) return { f: { fehler: "raus" } }; const k = this.eins("SELECT * FROM konto WHERE id = ?", w.id), z = this.gesperrt(k); if (z) return { f: z };
@@ -107,7 +114,39 @@ export class Konten extends DurableObject {
   }
   async neuerCode(a) { const { k, f } = await this.pruefe(a, a.pw); if (f) return f; const code = wort(16); this.sql.exec("UPDATE konto SET notc = ? WHERE id = ?", await this.finger("not:" + k.id, code), k.id); return { not: code }; }
   async weg(a) {                                                              // loescht das Konto ganz. Rueckgabe: die Abstimmungen, um die sich der Dienst danach kuemmert
-    const { k, f } = await this.pruefe(a, a.pw); if (f) return f; const l = this.wahlen(k.id); for (const t of ["sitzung", "wahl", "figur", "konto"]) this.sql.exec("DELETE FROM " + t + " WHERE id = ?", k.id); return { ok: 1, id: k.id, l };
+    const { k, f } = await this.pruefe(a, a.pw); if (f) return f; const l = this.wahlen(k.id); for (const t of ["sitzung", "wahl", "figur", "konto"]) this.sql.exec("DELETE FROM " + t + " WHERE id = ?", k.id);
+    if (this.merk("chef") === k.id) { this.sql.exec("DELETE FROM merk WHERE k = 'chef'"); this.sql.exec("DELETE FROM abo"); } return { ok: 1, id: k.id, l };
+  }
+  // ---------------------------------------------------------------- Chef: wer neu dabei ist
+  async chef(a, soll) {                                                       // soll = Fingerabdruck des Codes vom Mac. Der Code gilt genau einmal, danach nur noch ein neuer
+    const w = await this.wer(a.s); if (!w) return { fehler: "raus" }; if (w.c) return { ok: 1, c: 1 }; const ist = typeof a.code === "string" && /^[0-9a-f]{32}$/.test(a.code) ? await sha(a.code) : "";
+    if (!ist || !soll || ist !== soll || this.merk("chefcode") === soll) return { fehler: "code" }; this.merke("chefcode", soll); this.merke("chef", w.id); this.merke("chefsah", Date.now()); this.sql.exec("DELETE FROM abo"); return { ok: 1, c: 1 };
+  }
+  ungesehen() { return this.eins("SELECT COUNT(*) AS n FROM konto WHERE t > ? AND id <> ?", +this.merk("chefsah") || 0, this.merk("chef")).n; }
+  async neue(a) {                                                             // die Liste. kurz: nur die Zahl und die letzten drei, fuer den Punkt am Profilbild. gesehen: ab jetzt gilt nichts mehr als neu
+    const w = await this.wer(a.s); if (!w) return { fehler: "raus" }; if (!w.c) return { fehler: "darf" }; const sah = +this.merk("chefsah") || 0;
+    const o = { alle: this.eins("SELECT COUNT(*) AS n FROM konto WHERE id <> ?", w.id).n, neu: this.ungesehen(), sah, l: this.sql.exec("SELECT k.id AS i, k.name AS n, k.t, f.f FROM konto k LEFT JOIN figur f ON f.id = k.id WHERE k.id <> ? ORDER BY k.t DESC LIMIT ?", w.id, a.kurz ? 3 : MAX_LISTE).toArray().map((x) => ({ i: x.i, n: x.n, t: x.t, ...(x.f === null ? {} : { f: x.f }) })) };
+    if (a.gesehen) this.merke("chefsah", Date.now()); return o;
+  }
+  // ---------------------------------------------------------------- Nachricht aufs Handy, nur fuer den Chef
+  async paar() { let p = this.merk("push"); if (!p) { p = JSON.stringify(await ausweisNeu()); if (this.merk("push")) p = this.merk("push"); else this.merke("push", p); } return JSON.parse(p); }
+  async melden(a) {                                                           // was: schluessel (fuer den Browser) | an | aus | probe
+    const w = await this.wer(a.s); if (!w) return { fehler: "raus" }; if (!w.c) return { fehler: "darf" }; if (a.was === "schluessel") return { o: (await this.paar()).o };
+    const x = abo(a.abo); if (!x) return { fehler: "anfrage" }; if (a.was === "aus") { this.sql.exec("DELETE FROM abo WHERE ende = ?", x.ende); return { ok: 1 }; }
+    if (a.was === "an") {
+      this.sql.exec("INSERT INTO abo (ende, h, p, a, t) VALUES (?, ?, ?, ?, ?) ON CONFLICT (ende) DO UPDATE SET h = excluded.h, p = excluded.p, a = excluded.a, t = excluded.t", x.ende, w.h, x.p, x.a, Date.now());
+      this.sql.exec("DELETE FROM abo WHERE ende NOT IN (SELECT ende FROM abo ORDER BY t DESC LIMIT ?)", MAX_ABOS); if (!a.probe) return { ok: 1 };
+    } else if (a.was !== "probe") return { fehler: "anfrage" };
+    const r = await this.schicke({ t: "Nachrichten sind an", x: "Ab jetzt meldet sich dieses Gerät, sobald sich jemand bei NecroBull registriert." }, x.ende); return r.da ? { ok: 1, da: 1 } : { fehler: "zustellung" };
+  }
+  async schicke(d, nur) {                                                     // an alle eingeschalteten Geraete des Chefs, bei denen er noch eingeloggt ist
+    const c = this.merk("chef"); if (!c) return { da: 0 }; const l = this.sql.exec("SELECT a.ende, a.p, a.a FROM abo a JOIN sitzung s ON s.h = a.h WHERE s.id = ? AND s.bis > ?", c, Date.now()).toArray().filter((x) => !nur || x.ende === nur); if (!l.length) return { da: 0 };
+    const paar = await this.paar(), r = await Promise.all(l.map((x) => sende(x, d, paar))); r.forEach((e, i) => { if (e === "fort") this.sql.exec("DELETE FROM abo WHERE ende = ?", l[i].ende); }); return { da: r.filter((e) => e === "ok").length };
+  }
+  async meldeNeu(id) {                                                        // laeuft gleich nach dem Registrieren. Kommen sehr viele auf einmal, gibt es eine Sammelnachricht statt Dauerklingeln
+    const k = this.eins("SELECT name, t FROM konto WHERE id = ?", id), jetzt = Date.now(); if (!k || !this.merk("chef") || this.merk("chef") === id) return; let z = []; try { z = JSON.parse(this.merk("meldungen") || "[]").filter((t) => t > jetzt - 600000); } catch { }
+    if (z.length >= MAX_MELDUNGEN) return; z.push(jetzt); this.merke("meldungen", JSON.stringify(z)); const n = this.eins("SELECT COUNT(*) AS n FROM konto WHERE id <> ?", this.merk("chef")).n, uhr = new Date(k.t).toLocaleTimeString("de-DE", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" });
+    await this.schicke({ ...(z.length === MAX_MELDUNGEN ? { t: "Gerade kommen viele Neue", x: "Mehrere Leute haben sich kurz nacheinander registriert. Schau in die Liste." } : { t: k.name + " ist neu dabei", x: "Um " + uhr + " Uhr registriert. " + (n === 1 ? "Das ist die erste Person außer dir." : "Mit dir sind es jetzt " + (n + 1) + " Leute.") }), n: this.ungesehen() });
   }
   // ---------------------------------------------------------------- welche Abstimmungen zu einem Konto gehoeren
   wahlen(id) { return this.sql.exec("SELECT code AS c, name AS n, chef, t FROM wahl WHERE id = ? ORDER BY t DESC", id).toArray(); }
@@ -217,22 +256,23 @@ export class Wahl extends DurableObject {
 }
 
 // ================================================================ Tuer: prueft jede Anfrage und reicht sie weiter
-const STATUS = { raus: 401, falsch: 401, wer: 403, darf: 403, weg: 404, name: 409, mail: 409, gibt: 409, gesperrt: 429, bremse: 429, voll: 429 };
+const STATUS = { raus: 401, falsch: 401, wer: 403, darf: 403, code: 403, zustellung: 502, weg: 404, name: 409, mail: 409, gibt: 409, gesperrt: 429, bremse: 429, voll: 429 };
 const ORTE = { locationHint: "weur" };                                        // der Speicher soll in Westeuropa liegen, egal woher die erste Anfrage kommt
 const konten = (env) => env.KONTEN.get(env.KONTEN.idFromName("alle"), ORTE), wahl = (env, c) => env.WAHLEN.get(env.WAHLEN.idFromName(c), ORTE);
 let gutBis = 0;
-export async function kontoGeht(env) { if (gutBis > Date.now()) return true; try { const j = !!(env.KONTEN && env.WAHLEN && (await konten(env).da())); if (j) gutBis = Date.now() + 600000; return j; } catch (e) { console.log("Konten:", String(e).slice(0, 120)); return false; } }
+export async function kontoGeht(env) { if (gutBis > Date.now()) return 2; try { const j = env.KONTEN && env.WAHLEN ? await konten(env).da() : 0; if (j === 2) gutBis = Date.now() + 600000; return j; } catch (e) { console.log("Konten:", String(e).slice(0, 120)); return 0; } }      // 0 geht nicht, 1 geht, 2 geht und der Chef steht fest
 
-export async function konto(req, env, pfad, json) {
+export async function konto(req, env, pfad, json, ctx) {
   const wer = req.headers.get("CF-Connecting-IP") || "unbekannt", bremse = pfad === "/konto" ? env.BREMSE_KONTO : env.BREMSE_WAHL;
   if (!env.KONTEN || !env.WAHLEN) return json(503, { fehler: "dienst" }); if (bremse && !(await bremse.limit({ key: wer })).success) return json(429, { fehler: "bremse" });
   let a; try { const roh = await req.text(); if (roh.length > 24000) return json(413, { fehler: "zulang" }); a = JSON.parse(roh); } catch { return json(400, { fehler: "anfrage" }); }
   if (!a || typeof a !== "object" || Array.isArray(a) || typeof a.tu !== "string") return json(400, { fehler: "anfrage" }); for (const k of ["ki", "kn", "kf"]) delete a[k];                      // wer jemand ist, sagt nur der Speicher, nie die Anfrage
-  try { const r = await (pfad === "/konto" ? kontoTu(env, a) : wahlTu(env, a)); return json(r && r.fehler ? STATUS[r.fehler] || 400 : 200, r || { fehler: "anfrage" }); }
+  try { const r = await (pfad === "/konto" ? kontoTu(env, a, ctx) : wahlTu(env, a)); return json(r && r.fehler ? STATUS[r.fehler] || 400 : 200, r || { fehler: "anfrage" }); }
   catch (e) { console.log("Konto:", a.tu, String((e && e.message) || e).slice(0, 160)); return json(503, { fehler: "dienst" }); }
 }
-async function kontoTu(env, a) {
-  const K = konten(env); if (["neu", "salz", "rein", "not", "ich", "raus", "passwort", "neuerCode"].includes(a.tu)) return K[a.tu](a);
+async function kontoTu(env, a, ctx) {
+  const K = konten(env); if (a.tu === "neu") { const r = await K.neu(a); if (r.id) ctx.waitUntil(K.meldeNeu(r.id).catch((e) => console.log("Melden:", String(e).slice(0, 120)))); return r; } if (a.tu === "chef") return K.chef(a, String(env.CHEF || ""));
+  if (["neue", "melden", "salz", "rein", "not", "ich", "raus", "passwort", "neuerCode"].includes(a.tu)) return K[a.tu](a);
   if (a.tu === "figur") { const r = await K.figur(a); if (r.ok) for (const x of r.l) try { await wahl(env, x.c).figur({ ki: r.id, f: r.f }); } catch (e) { console.log("Figur:", String(e).slice(0, 80)); } return r.ok ? { ok: 1, f: r.f } : r; }
   if (a.tu === "weg") { const r = await K.weg(a); if (r.ok) for (const x of r.l) { try { const q = await wahl(env, x.c).raus({ ki: r.id }); if (q.fort) await K.wahlFort(x.c); } catch (e) { console.log("Aussteigen:", String(e).slice(0, 80)); } } return r.ok ? { ok: 1 } : r; }
   return { fehler: "anfrage" };

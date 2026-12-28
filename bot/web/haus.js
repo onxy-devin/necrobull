@@ -8,7 +8,7 @@ var Haus = (function () {
 
   // ------------------------------------------------------------------ Helfer
   function hex(c) { var n = parseInt(c.slice(1), 16); return [n >> 16, n >> 8 & 255, n & 255]; }
-  // Draussen ist es so hell wie gerade in Suedtirol (himmel.js). T_ mischt Nacht- und Tagfarbe passend dazu. U_ gehoert zum Design: Raender, die in die Seite uebergehen
+  // Draussen ist es so hell wie gerade in Muenchen (himmel.js). T_ mischt Nacht- und Tagfarbe passend dazu. U_ gehoert zum Design: Raender, die in die Seite uebergehen
   var TAG = !!window.NB_HELL, HELLE = window.NBHimmel ? NBHimmel.helle() : TAG ? 1 : 0, LICHT = window.NBHimmel ? NBHimmel.licht(NBHimmel.jetzt()) : { tag: TAG ? 1 : 0, abend: 0, nacht: TAG ? 0 : 1, lampen: TAG ? 0 : 1, morgen: false }; if (window.NB_HELLE !== undefined) LICHT = { tag: HELLE, abend: 0, nacht: 1 - HELLE, lampen: 1 - HELLE, morgen: false };
   var LAMPEN = LICHT.lampen * (TAG ? .6 : 1); function U_(n, t) { return TAG ? t : n; }
   function T_(n, t) { if (typeof n === "number") return n + (t - n) * HELLE; if (Array.isArray(n)) return n.map(function (x, i) { return typeof x === "number" ? x : T_(x, t[i]); }); return n.charAt(0) === "#" ? mix(n, t, HELLE) : HELLE > .5 ? t : n; }

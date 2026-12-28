@@ -1,8 +1,8 @@
 """NecroBull: Startseite "Heute". Laeuft bei GitHub als Letztes und fasst zusammen, was die anderen Programme gerade geschrieben haben.
 Aufruf: python bot/heute.py public
-Liest daten.json, muenzen.json, aktien.json, reisen.json, reisen/hotels.json, reisen/verlauf.json, reisen/auto.json und berge/. Fehlt etwas, fehlt nur dieser Teil.
+Liest daten.json, muenzen.json, aktien.json, reisen.json, reisen/hotels.json und reisen/verlauf.json. Fehlt etwas, fehlt nur dieser Teil.
 Schreibt index.html (die Startseite, ohne 3D, darum schnell), app.html (als App aufs Handy holen), abstimmung.html (die Seite hinter dem Link der Familien-Abstimmung) und heute.json. Die Krypto-Seite liegt daneben als krypto.html."""
-import hashlib, json, sys, time, traceback
+import hashlib, json, math, sys, time, traceback
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -84,29 +84,49 @@ def reisen(p, jetzt):
     return o
 
 
-SUEDTIROL, KURZ = "Südtirol", {"meran": "Meran", "seiseralm": "Seiser Alm", "weinstrasse": "Weinstraße", "dreizinnen": "Drei Zinnen", "kronplatz": "Kronplatz", "eggental": "Eggental", "bozen": "Bozen", "brixen": "Brixen"}
+WARM = 19                                                                            # Grad: ab da gilt ein Ort als warm
+MUENCHEN = ["", "München", 48.137, 11.575, None]                                     # zu Hause: Kennung (leer, kein Reiseziel), Name, Lage
 
 
-def kurzname(o): return KURZ.get(o["id"]) or o["n"].split(",")[0].split(" und ")[0]
+def _weit(o):
+    """Luftlinie von Muenchen in km"""
+    a, b, c, d = (math.radians(x) for x in (MUENCHEN[2], MUENCHEN[3], o["p"][0], o["p"][1]))
+    return 12742 * math.asin(math.sqrt(math.sin((c - a) / 2) ** 2 + math.cos(a) * math.cos(c) * math.sin((d - b) / 2) ** 2))
+
+
+def _sicher(R, o): return ((R["laender"].get(o["l"]) or {}).get("hin") or [0])[0] != 3      # keine Tipps fuer Laender mit einer Reisewarnung des Auswaertigen Amts
+
+
+def _los(*t): return hashlib.md5("|".join(str(x) for x in t).encode()).hexdigest()      # feste Mischung: jeden Tag dieselbe fuer alle
+
+
+def wetterorte(p, jetzt):
+    """Fuer das Wetter auf der Startseite: Muenchen und zwei bekannte Orte am Meer, hoechstens etwa fuenf Flugstunden weg, an denen es in diesem Monat angenehm warm und meistens trocken ist.
+    Jeden Tag zwei andere aus zwei Laendern. Am Ende steht die uebliche Hoechsttemperatur im Monat, falls die Vorhersage einmal nicht laedt."""
+    R = lies(p, "reisen.json") or {}; t = datetime.fromtimestamp(jetzt, BERLIN); m = t.month - 1; L = []
+    for o in R.get("orte") or []:
+        if o.get("w") and "s" in (o.get("art") or "") and (o.get("nh") or 0) >= 60 and o["w"][0][m] >= WARM and _weit(o) < 3900 and _sicher(R, o): L.append((abs(o["w"][0][m] - 27) + o["w"][3][m] * .5, o))
+    L = [o for _, o in sorted(L, key=lambda q: q[0])[:12]]; L.sort(key=lambda o: _los(t.toordinal(), o["id"])); da, l = set(), [MUENCHEN]
+    for o in L:
+        if o["l"] not in da and len(l) < 3: da.add(o["l"]); l.append([o["id"], o["n"].split(" und ")[0].split(" (")[0], o["p"][0], o["p"][1], round(o["w"][0][m])])
+    return l
 
 
 def haus_des_tages(p, jetzt):
-    """Jeden Tag ein anderes Haus in Suedtirol, das laut eigener Website eine Sauna hat. Die Reihenfolge ist fest gemischt, so kommen alle dran. Rueckgabe: das von heute und die naechsten sieben, fuer "Noch eins"."""
-    L = {}
-    for o in (lies(p, "berge.json") or {}).get("orte") or []:
-        if o.get("r") != SUEDTIROL: continue
-        for u in (lies(p, "berge/%s.json" % o["id"]) or {}).get("u") or []:
-            if len(u) > 12 and u[8] and u[10] in (3, 5, 6) and u[12] and u[12] & 4096 and u[4] and u[4] >= 4.3 and u[5] >= 5: L.setdefault(u[0], [u[0], u[2], kurzname(o), u[4], u[5], u[8], u[11] or 0, u[12] & 32767])
-    l = sorted(L.values(), key=lambda h: hashlib.md5(str(h[0]).encode()).hexdigest()); i = datetime.fromtimestamp(jetzt, BERLIN).toordinal()
-    return [l[(i + k) % len(l)] for k in range(min(8, len(l)))]
-
-
-def urlaub(p):
-    """Fuer den Countdown: je Gegend in Suedtirol, wie warm und sonnig es dort in jedem Monat ist und wie lange man mit dem Auto faehrt."""
-    R, A = lies(p, "reisen.json"), (lies(p, "reisen/auto.json") or {}).get("z") or {}; g = lambda l: [round(x) for x in l]
-    if not R: return None
-    l = [[o["id"], kurzname(o), o["p"][0], o["p"][1], o.get("hoch") or 0, g(o["w"][0]), g(o["w"][2]), (A.get(o["id"]) or [None, None])[1]] for o in R["orte"] if o.get("r") == SUEDTIROL and o.get("w")]
-    return {"o": l, "s": [[x[0], x[1]] for x in R.get("start") or []]} if l else None
+    """Jeden Tag ein anderes Haus aus einem anderen Land, von Muenchen hoechstens etwa fuenf Flugstunden weg: Villa, Ferienhaus oder Ferienwohnung mit sehr guten Bewertungen, Bild und Preis.
+    Rueckgabe: das von heute und die naechsten sieben, fuer "Noch eins"."""
+    R, H = lies(p, "reisen.json"), lies(p, "reisen/hotels.json")
+    if not R or not H: return []
+    s = dict(zip(H["sp"], H["w"])); nah = {i for i, o in enumerate(R["orte"]) if o.get("p") and _weit(o) < 3700 and _sicher(R, o)}; C = {}
+    for i, z in enumerate(s["z"]):
+        if z in nah and s["a"][i] in (3, 5, 6) and s["b"][i] and s["p"][i] and (s["r"][i] or 0) >= 4.5 and (s["c"][i] or 0) >= 20: C.setdefault(R["orte"][z]["l"], []).append(i)
+    for l in C.values(): l.sort(key=lambda i: _los(s["d"][i]))
+    if not C: return []
+    tag, l = datetime.fromtimestamp(jetzt, BERLIN).toordinal(), []
+    for k in range(8):
+        runde, n = divmod(tag + k, len(C)); c = sorted(C, key=_los)[n]; i = C[c][runde % len(C[c])]; o = R["orte"][s["z"][i]]; land = R["laender"][c]["n"]
+        l.append([s["d"][i], s["n"][i], o["n"] if land in o["n"] else "%s, %s" % (o["n"], land), s["r"][i], s["c"][i], s["b"][i], s["p"][i], (s["e"][i] or 0) & 32767])
+    return l
 
 
 def preise(l):
@@ -185,7 +205,7 @@ def daten(ordner, jetzt=None):
     for k, f in (("krypto", krypto), ("aktien", aktien), ("reisen", reisen)):
         try: o[k] = f(p, jetzt)
         except Exception as e: o[k] = None; print("Heute: %s fehlt (%s)" % (k, e)); traceback.print_exc(limit=2, file=sys.stdout)
-    for k, f in (("haus", lambda: haus_des_tages(p, jetzt)), ("urlaub", lambda: urlaub(p)), ("woche", lambda: woche(p, jetzt))):
+    for k, f in (("haus", lambda: haus_des_tages(p, jetzt)), ("wetter", lambda: wetterorte(p, jetzt)), ("woche", lambda: woche(p, jetzt))):
         try: o[k] = f()
         except Exception as e: o[k] = None; print("Heute: %s fehlt (%s)" % (k, e)); traceback.print_exc(limit=2, file=sys.stdout)
     return o

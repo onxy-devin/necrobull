@@ -2,7 +2,8 @@
    Laeuft vor den anderen Programmen, damit mitgebrachte Listen schon da sind, wenn die Seite sie liest. */
 (function () {
   "use strict";
-  var D_ = document, W = window, ua = navigator.userAgent, web = /^https?:$/.test(location.protocol), basis = location.pathname.replace(/[^\/]*$/, ""), LISTEN = ["nb_hell", "nb_aktien", "nb_reisen", "nb_kasse", "nb_urlaub"], ruf = null;
+  var D_ = document, W = window, ua = navigator.userAgent, web = /^https?:$/.test(location.protocol), basis = location.pathname.replace(/[^\/]*$/, ""), LISTEN = ["nb_hell", "nb_aktien", "nb_reisen", "nb_kasse"], ruf = null;
+  try { localStorage.removeItem("nb_urlaub"); localStorage.removeItem("nb_wetter"); } catch (e) { }          // Reste vom Countdown und vom Wetter aus der Zeit davor
   var app = navigator.standalone === true || !!(W.matchMedia && (matchMedia("(display-mode:standalone)").matches || matchMedia("(display-mode:fullscreen)").matches)), ipad = /iPad/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1, ios = /iPhone|iPod/.test(ua) || ipad, android = /Android/.test(ua), mac = /Macintosh/.test(ua) && !ipad, chrom = /Chrome|CriOS|Edg/.test(ua), firefox = /Firefox|FxiOS/.test(ua), drin = android && (/; wv\)|FBA[NV]|FB_IAB|Instagram|Snapchat|TikTok|musical_ly|Line\//.test(ua));          // drin: im eingebauten Browser einer anderen App, dort kann man nichts installieren
   var SEITE = /aktien\.html/.test(location.pathname) || D_.body && D_.body.classList.contains("firma") && !D_.body.classList.contains("reise") ? "aktien" : D_.body && D_.body.classList.contains("reise") ? "reisen" : "btc", NAME = { btc: "NecroBull", aktien: "NB Aktien", reisen: "NB Reisen" }[SEITE];
 
