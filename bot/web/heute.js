@@ -165,6 +165,6 @@
   document.body.classList.add("bereit"); reden(); holeWetter().then(reden); holeAktien(); holeWahl(); holeBuero(); hole(); var zuletzt = Date.now(); setTimeout(sprich, 1600); setInterval(sprich, 6500);
   setInterval(function () { if (!document.hidden) { zuletzt = Date.now(); hole(); holeWahl(); rechneBots(); } }, 120000); setInterval(function () { if (!document.hidden) holeWetter(); }, 3600000);
   document.addEventListener("visibilitychange", function () { if (!document.hidden && Date.now() - zuletzt > 60000) { zuletzt = Date.now(); hole(); holeWetter(); holeAktien(); holeWahl(); holeBuero(); } }); addEventListener("pageshow", function (e) { if (e.persisted) { BL = null; BZ = 0; male(); holeWahl(); holeBuero(); } });
-  addEventListener("nbkonto", function () { male(); holeWahl(); holeBuero(); });          // gerade ein- oder ausgeloggt
+  addEventListener("nbfach", function () { male(); holeAktien(); }); addEventListener("nbkonto", function () { male(); holeWahl(); holeBuero(); });          // gerade ein- oder ausgeloggt
   addEventListener("nbneue", function () { reden(); if (NBKonto.neue() || NBKonto.wuensche()) rNr = 0; });          // nur beim Chef der Seite: Jemand hat sich registriert oder etwas geschrieben, das sagt die Figur als Naechstes
 })();

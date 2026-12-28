@@ -12,6 +12,7 @@
 // POST /konto, POST /wahl                    Registrieren, Einloggen und Familien-Abstimmung, steht in konto.js
 // Von der KI werden nur diese Pruefungen gespeichert (oeffentliche Zahlen zu Aktien), nichts ueber Besucher und keine Fragen.
 import { konto, kontoGeht } from "./konto.js";
+import { extraDa, extraKopf } from "./extra.js";
 export { Konten, Wahl } from "./konto.js";
 
 const SEITE = "https://onxy-devin.github.io", ORDNER = SEITE + "/necrobull/";
@@ -20,7 +21,7 @@ const MAX_FRAGE = 400, MAX_VERLAUF = 6, MAX_TEXT = 900, MAX_KOERPER = 18000, MAX
 
 const kopf = (mehr) => ({
   "Access-Control-Allow-Origin": SEITE, "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type",
-  "Access-Control-Expose-Headers": "X-Modell", "Access-Control-Max-Age": "86400", "Vary": "Origin", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", ...mehr,
+  "Access-Control-Expose-Headers": "X-Modell, X-Fassung", "Access-Control-Max-Age": "86400", "Vary": "Origin", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", ...mehr,
 });
 const json = (status, daten) => new Response(JSON.stringify(daten), { status, headers: kopf({ "Content-Type": "application/json; charset=utf-8" }) });
 const text = (v, max) => (typeof v === "string" ? v.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, " ").trim().slice(0, max) : "");
@@ -76,7 +77,7 @@ export default {
     if (req.method === "GET") return lies(req, env);
     if (req.method !== "POST") return json(405, { fehler: "methode" });
     if (req.headers.get("Origin") !== SEITE) return json(403, { fehler: "herkunft" });
-    const pfad = new URL(req.url).pathname; if (pfad === "/konto" || pfad === "/wahl") return konto(req, env, pfad, json, ctx);
+    const pfad = new URL(req.url).pathname; if (pfad === "/konto" || pfad === "/wahl") return konto(req, env, pfad, json, ctx, kopf);
 
     let anfrage;
     try {
@@ -179,7 +180,7 @@ async function lies(req, env) {
     const p = await gemerkt(env, "p:" + s + ":" + w); return json(200, p || { leer: 1 });
   }
   if (u.pathname === "/hotelpreise" || u.pathname === "/hoteltage") return hotels(req, env, u);
-  const kg = await kontoGeht(env); return json(200, { dienst: "necrobull-ki", ok: true, fassung: 8, kann: [...Object.keys(WISSEN), "tief", "preise", ...(kg ? ["konto", "wahl", "familie", "neue", "buero"] : [])], chef: kg === 2, speicher: !!speicher(env) });
+  const kg = await kontoGeht(env); return json(200, { dienst: "necrobull-ki", ok: true, fassung: 9, kann: [...Object.keys(WISSEN), "tief", "preise", ...(kg ? ["konto", "wahl", "familie", "neue", "buero", "fach", ...(extraDa() ? ["extra"] : [])] : [])], chef: kg === 2, speicher: !!speicher(env), ...(kg && extraDa() ? { paket: extraKopf().v } : {}) });
 }
 
 // ---------------------------------------------------------------- Reisen: Hotelpreise. Die Schnittstelle von Xotelo ist offen, erlaubt aber keine Abfrage direkt aus dem Browser, darum geht sie hier durch.

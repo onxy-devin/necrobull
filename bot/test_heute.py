@@ -52,6 +52,10 @@ def test_spiel():
     s = H.html_spiel(); assert not re.search(r"/\*(CSS|HANDY|APP|THREE)\*/|__(DIENST|SCHRIFT_TAFEL|SCHRIFT_TEXT)__", s) and s.count("<script>") == s.count("</script>") == 3 and all(x in s for x in ("var NBLauf", "var NBFigur", "var Haus", "var NBKlang", "Bullenlauf")) and len(s) < 1300000
 
 
+def test_zusatzseite():
+    s = H.html_extra(); assert not re.search(r"/\*(CSS|HANDY|APP)\*/|__(DIENST|SCHRIFT_TAFEL|SCHRIFT_TEXT)__", s) and s.count("<script>") == s.count("</script>") == 2 and '<main id="extra"></main>' in s and "<title>NecroBull</title>" in s and "K.paket" in s
+
+
 def test_orte_ab_muenchen():
     """Haus des Tages: jeden Tag ein anderes Land, nicht zu weit weg. Wetter: Muenchen und zwei warme Orte am Meer aus zwei Laendern."""
     p = Path(tempfile.mkdtemp()); (p / "reisen").mkdir(); kalt, mild = [[4] * 12, [0] * 12, [3] * 12, [9] * 12, None], [[23] * 12, [17] * 12, [8] * 12, [2] * 12, [20] * 12]

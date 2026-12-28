@@ -1,6 +1,6 @@
 /* NecroBull: Programm der Aktien-Seite (Firmenzentrale). Holt aktien.json (gut handelbare Aktien), aktien_mehr.json (alle uebrigen), aktien_test.json
    und je Aktie eine kleine Datei, sucht, sortiert und zeigt an. Geschrieben werden die Dateien von bot/aktien.py. Die gruendliche KI-Pruefung steht in ki.js.
-   Watchlist und eigene Aktien bleiben nur in diesem Browser. Keine Anlageberatung. */
+   Watchlist und eigene Aktien gehoeren zum Konto (konto.js, Fach). Keine Anlageberatung. */
 (function () {
   "use strict";
   var $ = function (s, r) { return (r || document).querySelector(s); }, alle = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
@@ -235,7 +235,7 @@
   }
   function teilLink() { return "https://onxy-devin.github.io/necrobull/aktien.html#merk=" + M.merk.map(function (y) { return encodeURIComponent(y.i && !R[y.s] ? y.i + "~" + y.n : y.s); }).join(","); }
   TAFEL.liste = {
-    satz: function () { return bitte ? "Soll ich diese Werte auf deine Watchlist setzen?" : M.drin.length ? "Du hast " + mz(M.drin.length, "Aktie", "Aktien") + " im Bestand und " + mz(M.merk.length, "Wert", "Werte") + " auf der Watchlist." : M.merk.length ? mz(M.merk.length, "Wert", "Werte") + " auf deiner Watchlist." : "Hier ist noch Platz."; }, neben: "Das merkt sich nur dieser Browser auf diesem Gerät. Die Seite kauft und verkauft nichts, das machst du selbst bei Trade Republic.",
+    satz: function () { return bitte ? "Soll ich diese Werte auf deine Watchlist setzen?" : M.drin.length ? "Du hast " + mz(M.drin.length, "Aktie", "Aktien") + " im Bestand und " + mz(M.merk.length, "Wert", "Werte") + " auf der Watchlist." : M.merk.length ? mz(M.merk.length, "Wert", "Werte") + " auf deiner Watchlist." : "Hier ist noch Platz."; }, neben: "Die Liste gehört zu deinem Konto und ist auf jedem Gerät gleich. Die Seite kauft und verkauft nichts, das machst du selbst bei Trade Republic.",
     inhalt: function () {
       var h = ""; nachladen(meine());
       if (bitte) { var neu = bitte.map(zeichen).filter(Boolean); return "<section><h3>" + mz(neu.length, "Wert", "Werte") + " aus deinem Link</h3><p class='leise'>" + neu.map(function (x) { return esc(x.n); }).join(", ") + "</p><div class='zwei'><button type='button' class='haupt' data-tu='uebernehmen'>Übernehmen</button><button type='button' class='mehrzeigen' data-tu='lassen'>Nicht übernehmen</button></div><p class='klein'>Deine bisherige Watchlist bleibt erhalten, doppelte Werte werden übersprungen.</p></section>"; }

@@ -11,13 +11,18 @@
 //
 // Buero, Bot, Spiel: Wie jemand sein Buero eingerichtet hat, sieht nur er selbst. Eigene Bots und die Bestenliste vom Spiel sehen alle, die eingeloggt sind, mit Benutzername. Hinein kommt nur, wer selbst auf den Knopf tippt.
 // Wunsch: Ideen und Fehler von Besuchern. Lesen kann sie nur das Chef-Konto.
+// Fach:  Was sich jemand auf der Seite merkt (Haeuser, Watchlist, Reisekasse, Laender ...), liegt in seinem eigenen Fach. Jedes Konto kommt nur an sein eigenes, auch das Chef-Konto.
 //
-// POST /konto {tu: neu | salz | rein | ich | raus | passwort | not | figur | weg | chef | neue | melden | wunsch | wuensche | wunschtu | buero | bot | botweg | bots | spiel, ...}
-// POST /wahl  {tu: lies | gast | stern | satz | satzweg | tage | figur | dabei | neu | haus | hausweg | frist | name | loeschen | raus, ...}
+// Runde: Zwei Leute tippen bei denselben Karten Ja oder Nein. Auflegen kann nur das Chef-Konto, die zweite Person braucht nur den Link.
+//
+// POST /konto {tu: neu | salz | rein | ich | raus | passwort | not | figur | weg | chef | neue | melden | wunsch | wuensche | wunschtu | buero | bot | botweg | bots | spiel | fach | extra, ...}
+// POST /wahl  {tu: lies | gast | stern | satz | satzweg | tage | figur | dabei | neu | haus | hausweg | frist | name | loeschen | raus | runde, ...}
 import { DurableObject } from "cloudflare:workers";
 import { abo, ausweisNeu, sende } from "./nachricht.js";
+import { extraKopf, extraPaket } from "./extra.js";
 
-const TAG = 86400000, SITZUNG = 180 * TAG, WAHL_ALT = 400 * TAG, MAX_KONTEN = 2000, MAX_WAHLEN = 20, MAX_HAEUSER = 24, MAX_LEUTE = 40, MAX_SAETZE = 240, MAX_JE = 5, MAX_TAGE = 62, FIGUREN = 24, VERSUCHE = 8, SPERRE = 10 * 60000, MAX_ABOS = 8, MAX_MELDUNGEN = 6, MAX_LISTE = 200, MAX_WUNSCH = 600, MAX_WUENSCHE = 1000, WUENSCHE_TAG = 8, MAX_BOTS = 3, BOTS_LISTE = 60, SPIEL_LISTE = 20;
+const TAG = 86400000, SITZUNG = 180 * TAG, WAHL_ALT = 400 * TAG, MAX_KONTEN = 2000, MAX_WAHLEN = 20, MAX_HAEUSER = 24, MAX_LEUTE = 40, MAX_SAETZE = 240, MAX_JE = 5, MAX_TAGE = 62, FIGUREN = 24, VERSUCHE = 8, SPERRE = 10 * 60000, MAX_ABOS = 8, MAX_MELDUNGEN = 6, MAX_LISTE = 200, MAX_KARTEN = 40, MAX_WUNSCH = 600, MAX_WUENSCHE = 1000, WUENSCHE_TAG = 8, MAX_BOTS = 3, BOTS_LISTE = 60, SPIEL_LISTE = 20, MAX_FACH = 120000, MAX_ALLES = 300000;
+const FAECHER = ["nb_reisen", "nb_berge", "nb_kasse", "nb_aktien", "nb_weg", "nb_gesehen", "nb_orte", "nb_anfrage", "nb_extra"];          // was die Seite ablegen darf, siehe FACH in web/konto.js
 const ZEICHEN = "abcdefghjkmnpqrstuvwxyz23456789";                            // ohne 0, o, 1, l, i: die verwechselt man beim Abschreiben
 const CODE = /^[a-z2-9]{12}$/, B64 = /^[A-Za-z0-9_-]+$/;
 
@@ -42,11 +47,25 @@ export class Konten extends DurableObject {
     this.sql.exec("CREATE TABLE IF NOT EXISTS wahl (id TEXT NOT NULL, code TEXT NOT NULL, name TEXT NOT NULL, chef INTEGER NOT NULL, t INTEGER NOT NULL, PRIMARY KEY (id, code))");
     this.sql.exec("CREATE TABLE IF NOT EXISTS merk (k TEXT PRIMARY KEY, v TEXT NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS figur (id TEXT PRIMARY KEY, f INTEGER NOT NULL)");      // welche Figur jemand als Profilbild hat
+    this.sql.exec("CREATE TABLE IF NOT EXISTS fach (id TEXT NOT NULL, k TEXT NOT NULL, v TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (id, k))");
     this.sql.exec("CREATE TABLE IF NOT EXISTS abo (ende TEXT PRIMARY KEY, h TEXT NOT NULL, p TEXT NOT NULL, a TEXT NOT NULL, t INTEGER NOT NULL)");      // Geraete des Chefs, die eine Nachricht bekommen. h ist die Sitzung: Wer sich dort ausloggt, bekommt auch nichts mehr
     this.sql.exec("CREATE TABLE IF NOT EXISTS wunsch (nr INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL, art TEXT NOT NULL, x TEXT NOT NULL, wo TEXT NOT NULL, t INTEGER NOT NULL, ok INTEGER NOT NULL DEFAULT 0)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS buero (id TEXT PRIMARY KEY, v TEXT NOT NULL, t INTEGER NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS bot (id TEXT NOT NULL, nr INTEGER NOT NULL, n TEXT NOT NULL, f INTEGER NOT NULL, r TEXT NOT NULL, t INTEGER NOT NULL, PRIMARY KEY (id, nr))");
     this.sql.exec("CREATE TABLE IF NOT EXISTS spiel (id TEXT PRIMARY KEY, p INTEGER NOT NULL, t INTEGER NOT NULL)");
+  }
+  // ---------------------------------------------------------------- Fach: Gespeichertes je Konto. n zaehlt die Fassungen, damit zwei Geraete sich nicht gegenseitig ueberschreiben
+  async fach(a) {                                                             // hab: welche Fassung das Geraet kennt, neu: was es geaendert hat. Zurueck kommt alles, was hier neuer ist
+    const w = await this.wer(a.s); if (!w) return { fehler: "raus" }; const O = (x) => (x && typeof x === "object" && !Array.isArray(x) ? x : {}), hab = O(a.hab), neu = O(a.neu), n = {}, da = {};
+    const alt = Object.fromEntries(this.sql.exec("SELECT k, n, LENGTH(v) AS l FROM fach WHERE id = ?", w.id).toArray().map((x) => [x.k, x])); let summe = Object.values(alt).reduce((s, x) => s + x.l, 0);
+    for (const k of FAECHER) {
+      const war = alt[k] ? alt[k].n : 0, kennt = Number.isInteger(hab[k]) ? hab[k] : 0; n[k] = war;
+      if (typeof neu[k] === "string" && kennt === war) {
+        const v = neu[k], mehr = summe - (alt[k] ? alt[k].l : 0) + v.length; if (v.length > MAX_FACH || mehr > MAX_ALLES) return { fehler: "vollfach" }; try { JSON.parse(v); } catch { return { fehler: "anfrage" }; }
+        this.sql.exec("INSERT INTO fach (id, k, v, n) VALUES (?, ?, ?, ?) ON CONFLICT (id, k) DO UPDATE SET v = excluded.v, n = excluded.n", w.id, k, v, war + 1); summe = mehr; n[k] = war + 1;
+      } else if (kennt !== war) da[k] = (this.eins("SELECT v FROM fach WHERE id = ? AND k = ?", w.id, k) || { v: "null" }).v;
+    }
+    return { ok: 1, n, da };
   }
   eins(q, ...w) { return this.sql.exec(q, ...w).toArray()[0] || null; }
   merk(k) { return (this.eins("SELECT v FROM merk WHERE k = ?", k) || {}).v || ""; }
@@ -121,7 +140,7 @@ export class Konten extends DurableObject {
   }
   async neuerCode(a) { const { k, f } = await this.pruefe(a, a.pw); if (f) return f; const code = wort(16); this.sql.exec("UPDATE konto SET notc = ? WHERE id = ?", await this.finger("not:" + k.id, code), k.id); return { not: code }; }
   async weg(a) {                                                              // loescht das Konto ganz. Rueckgabe: die Abstimmungen, um die sich der Dienst danach kuemmert
-    const { k, f } = await this.pruefe(a, a.pw); if (f) return f; const l = this.wahlen(k.id); for (const t of ["sitzung", "wahl", "figur", "wunsch", "buero", "bot", "spiel", "konto"]) this.sql.exec("DELETE FROM " + t + " WHERE id = ?", k.id);
+    const { k, f } = await this.pruefe(a, a.pw); if (f) return f; const l = this.wahlen(k.id); for (const t of ["sitzung", "wahl", "figur", "wunsch", "buero", "bot", "spiel", "fach", "konto"]) this.sql.exec("DELETE FROM " + t + " WHERE id = ?", k.id);
     if (this.merk("chef") === k.id) { this.sql.exec("DELETE FROM merk WHERE k = 'chef'"); this.sql.exec("DELETE FROM abo"); } return { ok: 1, id: k.id, l };
   }
   // ---------------------------------------------------------------- Chef: wer neu dabei ist
@@ -133,7 +152,7 @@ export class Konten extends DurableObject {
   async neue(a) {                                                             // die Liste. kurz: nur die Zahl und die letzten drei, fuer den Punkt am Profilbild. gesehen: ab jetzt gilt nichts mehr als neu
     const w = await this.wer(a.s); if (!w) return { fehler: "raus" }; if (!w.c) return { fehler: "darf" }; const sah = +this.merk("chefsah") || 0;
     const o = { alle: this.eins("SELECT COUNT(*) AS n FROM konto WHERE id <> ?", w.id).n, neu: this.ungesehen(), wn: this.wunschNeu(), sah, l: this.sql.exec("SELECT k.id AS i, k.name AS n, k.t, f.f FROM konto k LEFT JOIN figur f ON f.id = k.id WHERE k.id <> ? ORDER BY k.t DESC LIMIT ?", w.id, a.kurz ? 3 : MAX_LISTE).toArray().map((x) => ({ i: x.i, n: x.n, t: x.t, ...(x.f === null ? {} : { f: x.f }) })) };
-    if (a.gesehen) this.merke("chefsah", Date.now()); return o;
+    if (a.gesehen) this.merke("chefsah", Date.now()); const x = extraKopf(); if (x) o.x = x; return o;
   }
   // ---------------------------------------------------------------- Nachricht aufs Handy, nur fuer den Chef
   async paar() { let p = this.merk("push"); if (!p) { p = JSON.stringify(await ausweisNeu()); if (this.merk("push")) p = this.merk("push"); else this.merke("push", p); } return JSON.parse(p); }
@@ -214,6 +233,9 @@ const zahlIn = (v, a, b) => typeof v === "number" && Number.isFinite(v) && v >= 
 function regel(r) {                                                           // die Regeln eines eigenen Bots, genau diese Felder und nichts sonst (web/eigener.js)
   if (!r || typeof r !== "object" || !["btc", "eth", "sol"].includes(r.m) || !["trend", "hoch", "tief"].includes(r.a) || !zahlIn(r.n, 2, 250) || !zahlIn(r.x, 1, 60) || !zahlIn(r.sl, 0, 50) || !zahlIn(r.tp, 0, 200) || !zahlIn(r.h, 0, 120) || !zahlIn(r.e, 5, 100)) return null;
   const q = (v) => Math.round(v * 10) / 10; return { m: r.m, a: r.a, n: Math.round(r.n), x: q(r.x), sl: q(r.sl), tp: q(r.tp), h: Math.round(r.h), e: Math.round(r.e), sh: r.sh ? 1 : 0 };
+}
+function karte(x) {                                                           // eine Karte der Runde zu zweit: i Kennung, n Name, u Zeile darunter, x Satz, a und d kurze Zeichen fuer Bild und Marke
+  if (!x || typeof x !== "object" || !/^[a-z0-9]{1,14}$/.test(x.i || "")) return null; const n = glatt(x.n, 80); return n ? { i: x.i, n, u: glatt(x.u, 70), x: glatt(x.x, 180), a: glatt(x.a, 10), d: glatt(x.d, 3) } : null;
 }
 const figurNr = (v) => (Number.isInteger(v) && v >= 0 && v < FIGUREN ? v : -1), tagNr = (t) => Math.round(Date.parse(t + "T00:00:00Z") / TAG);
 const reisezeit = (a) => ({ von: DATUM.test(a.von || "") ? a.von : "", nn: Math.max(0, Math.min(60, Math.floor(Number(a.nn)) || 0)), pers: Math.max(0, Math.min(30, Math.floor(Number(a.pers)) || 0)) });
@@ -297,36 +319,62 @@ export class Wahl extends DurableObject {
     const w = this.w(); if (!w) return { fehler: "weg" }; if (w.chef !== "k" + a.ki) return { fehler: "darf" }; if (a.i === w.chef || !w.p[a.i]) return this.zeig(w, w.chef); delete w.p[a.i]; if (w.k) w.k = w.k.filter((y) => y.p !== a.i); await this.merke(w); return this.zeig(w, w.chef);
   }
   async loeschen(a) { const w = this.w(); if (!w) return { ok: 1 }; if (w.chef !== "k" + a.ki) return { fehler: "darf" }; await this.leer(); return { ok: 1 }; }
+  // ---------------------------------------------------------------- Runde zu zweit. Person 1 legt die Karten auf und weist sich mit einem eigenen Schluessel aus (g), Person 2 hat nur den Link
+  async rundeNeu(a) {
+    if (this.w()) return { fehler: "gibt" }; const g = b64(zufall(32)); await this.merke({ v: 0, t: Date.now(), runde: 1, chef: "k" + a.ki, cn: a.kn, cf: a.kf, g: await sha(g), r: null }); return { c: a.c, g };
+  }
+  async runde(a) {                                                            // was: lies | karten | tipp | fort | gast. p = 1 oder 2. nr = um welche Runde es geht
+    const h = schluessel(a.g) ? await sha(a.g) : "", w = this.w(); if (!w || !w.runde) return { fehler: "weg" }; if (a.was === "gast") return { ok: 1 }; const p = a.p === 1 ? 1 : 2; if (p === 1 && h !== w.g) return { fehler: "darf" };
+    this.da = this.da || {}; this.da[p] = Date.now(); const r = w.r;
+    if (a.was === "karten") {
+      if (p !== 1) return { fehler: "darf" }; const k = []; for (const x of (Array.isArray(a.k) ? a.k : []).slice(0, MAX_KARTEN)) { const o = karte(x); if (o && !k.some((y) => y.i === o.i)) k.push(o); } if (k.length < 2) return { fehler: "anfrage" };
+      w.r = { nr: (r ? r.nr : 0) + 1, t: glatt(a.t, 40), k, j: { 1: "-".repeat(k.length), 2: "-".repeat(k.length) } }; await this.merke(w);
+    } else if (a.was === "tipp") {
+      if (r && a.nr === r.nr && Number.isInteger(a.i) && a.i >= 0 && a.i < r.k.length) { const j = r.j[p], z = a.ja === 1 ? "1" : a.ja === 0 ? "0" : "-"; if (j[a.i] !== z) { r.j[p] = j.slice(0, a.i) + z + j.slice(a.i + 1); await this.merke(w); } }
+    } else if (a.was === "fort") { if (p !== 1) return { fehler: "darf" }; await this.leer(); return { ok: 1 }; } else if (a.was !== "lies") return { fehler: "anfrage" };
+    const da = Date.now() - (this.da[3 - p] || 0) < 15000 ? 1 : 0; if (a.was === "lies" && a.v === w.v) return { v: w.v, gleich: 1, da }; const q = w.r, o = { v: w.v, da, cn: w.cn, ...(w.cf === undefined ? {} : { cf: w.cf }) }; if (!q) return o;
+    const treffer = []; for (let i = 0; i < q.k.length; i++) if (q.j[1][i] === "1" && q.j[2][i] === "1") treffer.push(i);          // Was die andere Person sonst getippt hat, erfaehrt niemand, nur wie weit sie ist
+    return { ...o, nr: q.nr, t: q.t, k: q.k, ich: q.j[p], weit: q.j[3 - p].replace(/-/g, "").length, treffer };
+  }
   async raus(a) {                                                             // aussteigen. Geht der Chef, uebernimmt der naechste mit Konto, sonst ist Schluss
     const w = this.w(), i = "k" + a.ki; if (!w || !w.p[i]) return { ok: 1 }; delete w.p[i]; if (w.k) w.k = w.k.filter((y) => y.p !== i); if (w.chef === i) { const n = Object.keys(w.p).find((x) => x[0] === "k"); if (!n) { await this.leer(); return { ok: 1, fort: 1 }; } w.chef = n; w.cn = w.p[n].n; } await this.merke(w); return { ok: 1 };
   }
 }
 
 // ================================================================ Tuer: prueft jede Anfrage und reicht sie weiter
-const STATUS = { raus: 401, falsch: 401, wer: 403, darf: 403, code: 403, zustellung: 502, weg: 404, name: 409, mail: 409, gibt: 409, gesperrt: 429, bremse: 429, voll: 429, viele: 429 };
-const LEICHT = /^\{"tu":"(neue|wuensche|buero|bots|spiel)"/;                    // reines Nachsehen hat eine weitere Bremse als Einloggen und Registrieren
+const STATUS = { raus: 401, falsch: 401, wer: 403, darf: 403, code: 403, zustellung: 502, weg: 404, name: 409, mail: 409, gibt: 409, gesperrt: 429, bremse: 429, voll: 429, viele: 429, vollfach: 413, fehlt: 404 };
+const LEICHT = /^\{"tu":"(neue|wuensche|buero|bots|spiel|extra)"/;                    // reines Nachsehen hat eine weitere Bremse als Einloggen und Registrieren
 const ORTE = { locationHint: "weur" };                                        // der Speicher soll in Westeuropa liegen, egal woher die erste Anfrage kommt
 const konten = (env) => env.KONTEN.get(env.KONTEN.idFromName("alle"), ORTE), wahl = (env, c) => env.WAHLEN.get(env.WAHLEN.idFromName(c), ORTE);
 let gutBis = 0;
 export async function kontoGeht(env) { if (gutBis > Date.now()) return 2; try { const j = env.KONTEN && env.WAHLEN ? await konten(env).da() : 0; if (j === 2) gutBis = Date.now() + 600000; return j; } catch (e) { console.log("Konten:", String(e).slice(0, 120)); return 0; } }      // 0 geht nicht, 1 geht, 2 geht und der Chef steht fest
 
-export async function konto(req, env, pfad, json, ctx) {
+export async function konto(req, env, pfad, json, ctx, kopf) {
   const wer = req.headers.get("CF-Connecting-IP") || "unbekannt"; if (!env.KONTEN || !env.WAHLEN) return json(503, { fehler: "dienst" });
-  let a; try { const roh = await req.text(), bremse = pfad === "/konto" && !LEICHT.test(roh) ? env.BREMSE_KONTO : env.BREMSE_WAHL; if (bremse && !(await bremse.limit({ key: wer })).success) return json(429, { fehler: "bremse" }); if (roh.length > 24000) return json(413, { fehler: "zulang" }); a = JSON.parse(roh); if (a && pfad === "/konto" && LEICHT.test(roh) && !LEICHT.test('{"tu":"' + a.tu + '"')) return json(400, { fehler: "anfrage" }); } catch { return json(400, { fehler: "anfrage" }); }
+  let a; try {
+    const roh = await req.text(), ko = pfad === "/konto", fach = ko && roh.startsWith('{"tu":"fach"'), leicht = ko && LEICHT.test(roh), bremse = !ko || leicht ? env.BREMSE_WAHL : fach ? env.BREMSE_FACH : env.BREMSE_KONTO; if (bremse && !(await bremse.limit({ key: wer })).success) return json(429, { fehler: "bremse" });
+    if (roh.length > (fach ? MAX_ALLES * 1.4 : 24000)) return json(413, { fehler: "zulang" }); a = JSON.parse(roh); if (a && ko && (leicht && !LEICHT.test('{"tu":"' + a.tu + '"') || fach !== (a.tu === "fach"))) return json(400, { fehler: "anfrage" });          // was vorne steht, muss auch gelten: Sonst kaeme man an der engen Bremse vorbei
+  } catch { return json(400, { fehler: "anfrage" }); }
   if (!a || typeof a !== "object" || Array.isArray(a) || typeof a.tu !== "string") return json(400, { fehler: "anfrage" }); for (const k of ["ki", "kn", "kf"]) delete a[k];                      // wer jemand ist, sagt nur der Speicher, nie die Anfrage
-  try { const r = await (pfad === "/konto" ? kontoTu(env, a, ctx) : wahlTu(env, a)); return json(r && r.fehler ? STATUS[r.fehler] || 400 : 200, r || { fehler: "anfrage" }); }
+  try { const r = await (pfad === "/konto" ? kontoTu(env, a, ctx, kopf) : wahlTu(env, a, kopf)); if (r instanceof Response) return r; return json(r && r.fehler ? STATUS[r.fehler] || 400 : 200, r || { fehler: "anfrage" }); }
   catch (e) { console.log("Konto:", a.tu, String((e && e.message) || e).slice(0, 160)); return json(503, { fehler: "dienst" }); }
 }
-async function kontoTu(env, a, ctx) {
+async function kontoTu(env, a, ctx, kopf) {
   const K = konten(env); if (a.tu === "neu") { const r = await K.neu(a); if (r.id) ctx.waitUntil(K.meldeNeu(r.id).catch((e) => console.log("Melden:", String(e).slice(0, 120)))); return r; } if (a.tu === "chef") return K.chef(a, String(env.CHEF || ""));
   if (a.tu === "wunsch") { const r = await K.wunsch(a); if (r.melde) ctx.waitUntil(K.meldeWunsch(r).catch((e) => console.log("Melden:", String(e).slice(0, 120)))); return r.fehler ? r : { ok: 1, noch: r.noch }; }
-  if (["neue", "wuensche", "wunschtu", "buero", "bot", "botweg", "bots", "spiel", "melden", "salz", "rein", "not", "ich", "raus", "passwort", "neuerCode"].includes(a.tu)) return K[a.tu](a);
+  if (["fach", "neue", "wuensche", "wunschtu", "buero", "bot", "botweg", "bots", "spiel", "melden", "salz", "rein", "not", "ich", "raus", "passwort", "neuerCode"].includes(a.tu)) return K[a.tu](a);
+  if (a.tu === "extra") { const w = await K.wer(a.s); return !w ? { fehler: "raus" } : w.c ? extraPaket(false, a.v, kopf) : { fehler: "darf" }; }          // nur fuer das Chef-Konto (extra.js)
   if (a.tu === "figur") { const r = await K.figur(a); if (r.ok) for (const x of r.l) try { await wahl(env, x.c).figur({ ki: r.id, f: r.f }); } catch (e) { console.log("Figur:", String(e).slice(0, 80)); } return r.ok ? { ok: 1, f: r.f } : r; }
   if (a.tu === "weg") { const r = await K.weg(a); if (r.ok) for (const x of r.l) { try { const q = await wahl(env, x.c).raus({ ki: r.id }); if (q.fort) await K.wahlFort(x.c); } catch (e) { console.log("Aussteigen:", String(e).slice(0, 80)); } } return r.ok ? { ok: 1 } : r; }
   return { fehler: "anfrage" };
 }
-async function wahlTu(env, a) {
-  if (a.tu !== "neu" && !CODE.test(a.c || "")) return { fehler: "weg" };
+async function rundeTu(env, a, kopf) {
+  const W = (c) => env.WAHLEN.get(env.WAHLEN.idFromName("runde:" + c), ORTE);
+  if (a.was === "neu") { const w = await konten(env).wer(a.s); if (!w) return { fehler: "raus" }; if (!w.c || !extraKopf()) return { fehler: "darf" }; const c = wort(12); return W(c).rundeNeu({ ki: w.id, kn: w.name, kf: w.f, c }); }
+  if (!CODE.test(a.c || "")) return { fehler: "weg" }; const r = await W(a.c).runde(a); return a.was === "gast" && r.ok ? extraPaket(true, a.v, kopf) : r;
+}
+async function wahlTu(env, a, kopf) {
+  if (a.tu === "runde") return rundeTu(env, a, kopf); if (a.tu !== "neu" && !CODE.test(a.c || "")) return { fehler: "weg" };
   if (a.tu === "gast") return wahl(env, a.c).gast(a);
   const K = konten(env), ich = a.s ? await K.wer(a.s) : null; if (a.s && !ich && a.tu !== "lies") return { fehler: "raus" }; if (ich) { a.ki = ich.id; a.kn = ich.name; a.kf = ich.f; }
   const fort = async (r) => { if (ich && r.fehler === "weg") await K.wahlWeg(ich.id, a.c); return r; };      // gibt es nicht mehr: auch aus der Liste des Kontos nehmen

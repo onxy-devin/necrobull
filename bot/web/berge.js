@@ -1,6 +1,6 @@
 /* NecroBull: Berge, Wandertouren und Bergwetter der Reise-Seite (Schalter 7 und 8). Holt berge.json und berge/<Gegend>.json (geschrieben von bot/berge.py).
    Bergwetter kommt live von Open-Meteo, die Karte zeigt Kacheln von OpenTopoMap oder OpenStreetMap, Preise fuer die eigenen Tage holt der Dienst bei Cloudflare.
-   Einstellungen bleiben in diesem Browser (nb_berge). reisen.js reicht seine Helfer ueber NBBerge.start herein. */
+   Einstellungen gehoeren zum Konto (nb_berge, siehe Fach in konto.js). reisen.js reicht seine Helfer ueber NBBerge.start herein. */
 var NBBerge = (function () {
   "use strict";
   var H = null, D = null, laedt = null, fehl = false, TEIL = {}, WET = {}, FRUEHER = {}, LIVE = {}, Z = { mehr: 8, tour: null, vz: false, tm: 8 }, B = null, NB = "\u00a0";

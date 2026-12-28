@@ -224,6 +224,7 @@ a.rang:hover .t b{text-decoration:underline;text-underline-offset:4px}
 #wechsel a{display:grid;place-items:center;min-width:92px;height:36px;padding:0 16px;border-radius:999px;font-weight:700;font-size:16px;text-decoration:none;color:#dfe6ff}
 #wechsel a:hover{color:#fff}#wechsel a[aria-current]{background:#fff;color:#0a1028}
 #wechsel .hz{display:flex;align-items:center;gap:7px}#wechsel .hz svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2.200;stroke-linejoin:round}.vorspann #wechsel{opacity:0;transition:none}
+#wechsel .xz{display:flex;align-items:center;gap:7px;white-space:nowrap}#wechsel .xz svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2.200;stroke-linejoin:round;flex:none}
 .abflug #haus{opacity:0;transform:translateY(46vh) scale(.72);transition:opacity .42s,transform .42s cubic-bezier(.5,0,.9,.4)}.abflug #start,.abflug #kopf,.abflug #kiknopf{opacity:0;transition:opacity .25s}
 
 /* ---------- KI fragen: gehoert zum Agenten auf dem Dach, seine Farbe ist Weiss */
@@ -382,7 +383,7 @@ button.kizu{border:0;background:none;padding:0;color:inherit;font:inherit;font-w
 @media (min-width:1251px) and (max-width:1350px){.offen #heim{width:42px;height:42px;padding:0;gap:0;justify-content:center;font-size:0}}
 @media print{#haus,#kopf,#wechsel,.aufzug{display:none}body{overflow:visible}#tafel{position:static;transform:none}}
 /* drei Punkte im Umschalter: auf dem Handy und dem iPad hochkant stehen sie links neben dem Lichtpunkt, damit rechts Platz fuer die KI bleibt */
-@media (max-width:860px){#kopf #stand{font-size:0}#wechsel{left:calc(var(--rand) + 19px);transform:none}}
+@media (max-width:920px){#kopf #stand{font-size:0}}@media (max-width:860px){#wechsel{left:calc(var(--rand) + 19px);transform:none}}
 @media (max-width:460px){#wechsel a{padding:0 10px;font-size:14.5px}}
 @media (max-width:349px){#wechsel{left:calc(var(--rand) + 14px)}#wechsel a{padding:0 7px;font-size:13.5px}}
 

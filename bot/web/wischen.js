@@ -1,5 +1,5 @@
 /* NecroBull: Haeuser wischen. Ein Haus nach dem anderen in gross. Nach rechts heisst merken, nach links heisst weg. Geht mit dem Finger, der Maus, den Pfeiltasten und den Knoepfen.
-   Die Karten kommen von der Reise-Seite (reisen.js), gemerkt wird auf ihrer Merkliste. Was man weggewischt hat, kommt drei Monate lang nicht wieder (nb_weg, bleibt in diesem Browser). */
+   Die Karten kommen von der Reise-Seite (reisen.js), gemerkt wird auf ihrer Merkliste. Was man weggewischt hat, kommt drei Monate lang nicht wieder (nb_weg, gehoert zum Konto). */
 var NBWisch = (function () {
   "use strict";
   var D = document, W = window, O = null, E = null, L = [], i = 0, V = [], N = [], frei = true, WEG = {}, TAGE = 90, zuvor = null;

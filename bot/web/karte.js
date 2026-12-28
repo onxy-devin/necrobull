@@ -24,7 +24,7 @@ var NBKarte = (function () {
     K.addEventListener("click", function (ev) { var b = ev.target.closest("[data-karte]"); if (!b) return; var q = b.getAttribute("data-karte").split(":"); if (q[0] === "rein") zoom(1.9); else if (q[0] === "raus") zoom(1 / 1.9); else if (q[0] === "gross") weit(!gross); else if (q[0] === "gebiet") gebiet(q[1]); else if (q[0] === "zu") { wahl = ""; karte(); neu(); } });
     C.addEventListener("pointerdown", function (e) { if (e.button) return; F[e.pointerId] = [e.offsetX, e.offsetY]; if (!start || Object.keys(F).length === 1) start = { x: e.offsetX, y: e.offsetY, weg: 0, n: 1 }; start.n = Math.max(start.n, Object.keys(F).length); try { C.setPointerCapture(e.pointerId); } catch (x) { } flug = null; });
     C.addEventListener("pointermove", function (e) {
-      var f = F[e.pointerId]; if (!f) { if (e.pointerType === "mouse") C.style.cursor = treffer(e.offsetX, e.offsetY) ? "pointer" : "grab"; return; } var l = Object.keys(F), a = l.map(function (i) { return F[i].slice(); }); F[e.pointerId] = [e.offsetX, e.offsetY]; var b = l.map(function (i) { return F[i]; });
+      var f = F[e.pointerId]; if (!f) { if (e.pointerType === "mouse") C.style.cursor = (O.tippLand ? landBei(e.offsetX, e.offsetY) : treffer(e.offsetX, e.offsetY)) ? "pointer" : "grab"; return; } var l = Object.keys(F), a = l.map(function (i) { return F[i].slice(); }); F[e.pointerId] = [e.offsetX, e.offsetY]; var b = l.map(function (i) { return F[i]; });
       if (l.length === 1) { Z.x -= (b[0][0] - a[0][0]) / Z.k; Z.y -= (b[0][1] - a[0][1]) / Z.k; } else { var am = [(a[0][0] + a[1][0]) / 2, (a[0][1] + a[1][1]) / 2], bm = [(b[0][0] + b[1][0]) / 2, (b[0][1] + b[1][1]) / 2], q = Math.hypot(b[0][0] - b[1][0], b[0][1] - b[1][1]) / Math.max(12, Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1])); Z.x -= (bm[0] - am[0]) / Z.k; Z.y -= (bm[1] - am[1]) / Z.k; um(q, bm[0], bm[1]); }
       if (start) start.weg = Math.max(start.weg, Math.hypot(e.offsetX - start.x, e.offsetY - start.y)); Z.g = ""; rand(); neu();
     });
@@ -60,7 +60,7 @@ var NBKarte = (function () {
     if (flug) { var u = klemm((t - flug.t) / flug.d, 0, 1), e = u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2; Z.x = flug.a[0] + (flug.b[0] - flug.a[0]) * e; Z.y = flug.a[1] + (flug.b[1] - flug.a[1]) * e; Z.k = Math.exp(flug.a[2] + (flug.b[2] - flug.a[2]) * e); if (u >= 1) { flug = null; rand(); } else neu(); }
     X.setTransform(S, 0, 0, S, 0, 0); X.fillStyle = "#0b1a3a"; X.fillRect(0, 0, B, H); if (!LAND) return;
     var x0 = Z.x - B / 2 / Z.k, x1 = Z.x + B / 2 / Z.k, y0 = Z.y - H / 2 / Z.k, y1 = Z.y + H / 2 / Z.k, sx = function (x) { return (x - Z.x) * Z.k + B / 2; }, sy = function (y) { return (y - Z.y) * Z.k + H / 2; };
-    X.setTransform(S * Z.k, 0, 0, S * Z.k, S * (B / 2 - Z.x * Z.k), S * (H / 2 - Z.y * Z.k)); X.lineJoin = "round"; X.lineWidth = .9 / Z.k; X.strokeStyle = "#0b1a3a"; LAND.forEach(function (l) { if (l.k[0] > x1 || l.k[2] < x0 || l.k[1] > y1 || l.k[3] < y0) return; X.fillStyle = O.laender && O.laender[l.l] ? "#3d4f8c" : "#28335f"; X.fill(l.p); X.stroke(l.p); });
+    X.setTransform(S * Z.k, 0, 0, S * Z.k, S * (B / 2 - Z.x * Z.k), S * (H / 2 - Z.y * Z.k)); X.lineJoin = "round"; X.lineWidth = .9 / Z.k; X.strokeStyle = "#0b1a3a"; LAND.forEach(function (l) { if (l.k[0] > x1 || l.k[2] < x0 || l.k[1] > y1 || l.k[3] < y0) return; X.fillStyle = O.da && l.l && O.da[l.l] ? "#ffc531" : O.laender && O.laender[l.l] ? "#3d4f8c" : "#28335f"; X.fill(l.p); X.stroke(l.p); });
     X.setTransform(S, 0, 0, S, 0, 0); X.textBaseline = "middle"; X.lineJoin = "round"; var kisten = [], frei = function (k) { return k[0] > 2 && k[1] > 2 && k[2] < B - 2 && k[3] < H - 2 && !kisten.some(function (q) { return k[0] < q[2] && k[2] > q[0] && k[1] < q[3] && k[3] > q[1]; }); };
     var A = O.A = gruppen(); A.forEach(function (a) { a.sx = sx(a.x); a.sy = sy(a.y); a.da = a.sx > -30 && a.sx < B + 30 && a.sy > -30 && a.sy < H + 30; if (a.da) kisten.push([a.sx - a.r - 1, a.sy - a.r - 1, a.sx + a.r + 1, a.sy + a.r + 1]); }); kisten.push([B - 58, 0, B, 112], [0, 0, gross ? 0 : 118, gross ? 0 : 52]);
     var l = A.filter(function (a) { return a.da; }).sort(function (a, b) { return (b.p.id === wahl && !b.g) - (a.p.id === wahl && !a.g) || !!b.g - !!a.g || b.p.rang - a.p.rang; }), texte = [];
@@ -68,7 +68,7 @@ var NBKarte = (function () {
       var oben = a.g ? "" : a.p.n, unten = a.g ? (O.gruppe ? O.gruppe(a.g) : "") : a.p.wert, eng = Z.k < 4.2, zwei = !a.g && !eng && unten, z = a.g ? [unten] : zwei ? [oben, unten] : [eng && unten ? unten : oben]; if (!z[0]) return; X.font = "650 13px " + SCHRIFT; var w = Math.max.apply(null, z.map(function (s) { return X.measureText(s).width; })) + 3, h = z.length * 15, r = a.r + 5;
       var orte = [[a.sx + r, a.sy - h / 2, "left"], [a.sx - r - w, a.sy - h / 2, "right"], [a.sx - w / 2, a.sy - r - h + 2, "center"], [a.sx - w / 2, a.sy + r - 1, "center"]], q = null; for (var i = 0; i < 4 && !q; i++) { var k = [orte[i][0], orte[i][1], orte[i][0] + w, orte[i][1] + h]; if (frei(k)) q = [orte[i], k]; } if (!q && a.p.id === wahl) q = [orte[0], [orte[0][0], orte[0][1], orte[0][0] + w, orte[0][1] + h]]; if (!q) return; kisten.push(q[1]); texte.push([z, q[0], w, a]);
     });
-    if (Z.k > 7 && Z.k < 60 && O.laender) { X.font = "600 12.5px " + SCHRIFT; X.fillStyle = "rgba(190,205,255,.55)"; X.textAlign = "center"; LAND.forEach(function (q) { var n = O.laender[q.l]; if (!n || !q.g) return; var u = sx((q.g[0] + q.g[2]) / 2), v = sy((q.g[1] + q.g[3]) / 2), w = X.measureText(n).width, k = [u - w / 2 - 3, v - 8, u + w / 2 + 3, v + 8]; if ((q.g[2] - q.g[0]) * Z.k > w * .8 && frei(k)) { X.fillText(n, u, v); kisten.push(k); } }); }
+    if (Z.k > 7 && Z.k < 60 && O.laender) { X.font = "600 12.5px " + SCHRIFT; X.fillStyle = "rgba(190,205,255,.55)"; X.textAlign = "center"; LAND.forEach(function (q) { var n = O.laender[q.l]; if (!n || !q.g) return; X.fillStyle = O.da && O.da[q.l] ? "#3a2a00" : "rgba(190,205,255,.55)"; var u = sx((q.g[0] + q.g[2]) / 2), v = sy((q.g[1] + q.g[3]) / 2), w = X.measureText(n).width, k = [u - w / 2 - 3, v - 8, u + w / 2 + 3, v + 8]; if ((q.g[2] - q.g[0]) * Z.k > w * .8 && frei(k)) { X.fillText(n, u, v); kisten.push(k); } }); }
     A.slice().sort(function (a, b) { return (a.p.id === wahl) - (b.p.id === wahl); }).forEach(function (a) {
       if (!a.da) return; var an = !a.g && a.p.id === wahl; X.beginPath(); X.arc(a.sx, a.sy, a.r + (an ? 3 : 0), 0, 7); X.fillStyle = a.g ? "#f2f5ff" : a.p.farbe; X.fill(); X.lineWidth = an ? 3 : 1.6; X.strokeStyle = an ? "#ffffff" : "#0b1a3a"; X.stroke(); if (a.g) { X.font = "750 13px " + SCHRIFT; X.fillStyle = "#101838"; X.textAlign = "center"; X.fillText(a.g.length, a.sx, a.sy + .5); }
     });
@@ -78,8 +78,11 @@ var NBKarte = (function () {
 
   // ---------------------------------------------------------------- Antippen und Karte zum Ziel
   function treffer(x, y) { var b = null, d = 24; (O.A || []).forEach(function (a) { if (!a.da) return; var e = Math.hypot(a.sx - x, a.sy - y) - a.r * .5; if (e < d) { d = e; b = a; } }); return b; }
+  function landBei(x, y) {                                                                  // welches Land liegt unter dem Finger? Kleine Inseln trifft man auch knapp daneben
+    if (!LAND) return ""; X.save(); X.setTransform(1, 0, 0, 1, 0, 0); var c = "", v = [[0, 0]], i; for (i = 0; i < 8; i++) v.push([Math.cos(i * .785) * 9, Math.sin(i * .785) * 9]); for (i = 0; i < v.length && !c; i++) { var u = Z.x + (x + v[i][0] - B / 2) / Z.k, w = Z.y + (y + v[i][1] - H / 2) / Z.k; LAND.some(function (l) { return [u, u - 360, u + 360].some(function (q) { if (l.l && q >= l.k[0] && q <= l.k[2] && w >= l.k[1] && w <= l.k[3] && X.isPointInPath(l.p, q, w)) { c = l.l; return true; } return false; }); }); } X.restore(); return c;
+  }
   function tippe(x, y) {
-    var a = treffer(x, y); if (!a) { if (wahl) { wahl = ""; karte(); neu(); } return; }
+    if (O.tippLand) { var la = landBei(x, y); if (la) O.tippLand(la); return; } var a = treffer(x, y); if (!a) { if (wahl) { wahl = ""; karte(); neu(); } return; }
     if (a.g) { var q = [999, 999, -999, -999]; a.g.forEach(function (p) { q[0] = Math.min(q[0], p.x); q[1] = Math.min(q[1], p.y); q[2] = Math.max(q[2], p.x); q[3] = Math.max(q[3], p.y); }); Z.g = ""; return fliege((q[0] + q[2]) / 2, (q[1] + q[3]) / 2, Math.max(Z.k * 1.6, passend(q[0], q[2], q[1], q[3], 60))); }
     waehle(a.p.id);
   }
@@ -92,9 +95,35 @@ var NBKarte = (function () {
 
   return {
     zeige: function (wo, o) {                                                                // wo: leerer Platz in der Seite. o: orte [{id, n, la, lo, wert, farbe, rang}], laender {TR: "Türkei"}, karte(id), gruppe(liste)
-      if (!K) bauen(); O = Object.assign({ A: [] }, o); platz = wo; P = o.orte.map(function (p) { return Object.assign({ x: p.lo, y: my(p.la) }, p); }); if (wahl && !P.some(function (p) { return p.id === wahl; })) wahl = ""; if (!gross && K.parentNode !== wo) wo.appendChild(K); mass(); if (!Z.da) hin(o.gebiet || "mm", true); karte(); K.querySelector(".kwarte").hidden = !!LAND; lade().then(function () { K.querySelector(".kwarte").hidden = true; neu(); }, function () { }); neu();
+      if (!K) bauen(); O = Object.assign({ A: [] }, o); platz = wo; P = o.orte.map(function (p) { return Object.assign({ x: p.lo, y: my(p.la) }, p); }); if (wahl && !P.some(function (p) { return p.id === wahl; })) wahl = ""; C.setAttribute("aria-label", O.sagt || "Weltkarte mit allen Zielen. Dieselben Ziele stehen darunter als Liste."); if (!gross && K.parentNode !== wo) wo.appendChild(K); mass(); if (!Z.da) hin(o.gebiet || "mm", true); karte(); K.querySelector(".kwarte").hidden = !!LAND; lade().then(function () { K.querySelector(".kwarte").hidden = true; neu(); }, function () { }); neu();
     },
+    male: function (da) { O.da = da; neu(); }, landBei: landBei,
     klein: function () { if (gross) weit(false); }, gross: function () { return gross; }, zieht: function () { return Object.keys(F).length > 0; }, waehle: waehle, gebiet: gebiet,
     ort: function (id) { var a = (O.A || []).filter(function (a) { return a.g ? a.g.some(function (p) { return p.id === id; }) : a.p.id === id; })[0]; return a ? { x: a.sx, y: a.sy, g: a.g ? a.g.length : 0, da: a.da } : null; }, zustand: function () { return { x: Z.x, y: Z.y, k: Z.k, g: Z.g, wahl: wahl, flug: !!flug, land: LAND ? LAND.length : 0 }; }
   };
+})();
+
+/* Karte "Da waren wir": jedes Konto hat seine eigene. Gemerkt werden nur Laenderkuerzel (nb_orte), konto.js legt sie ins Fach des Kontos. */
+var NBWaren = (function () {
+  "use strict";
+  var ALLE = "AD AE AF AG AI AL AM AO AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BW BY BZ CA CD CF CG CH CI CK CL CM CN CO CR CU CV CW CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GT GU GW GY HK HN HR HT HU ID IE IL IM IN IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TG TH TJ TL TM TN TO TR TT TV TW TZ UA UG US UY UZ VA VC VE VG VI VN VU WF WS XK YE YT ZA ZM ZW".split(" "), S = { v: 1, l: {} }, N = null, H = null, war = false;
+  function namen() { if (N) return N; N = {}; var d = null; try { d = new Intl.DisplayNames(["de"], { type: "region" }); } catch (e) { } ALLE.forEach(function (k) { var n = k; try { n = d && d.of(k) || k; } catch (e) { } N[k] = n; }); return N; }
+  function lies() { S = { v: 1, l: {} }; try { var x = JSON.parse(localStorage.getItem("nb_orte")); if (x && x.l && typeof x.l === "object") Object.keys(x.l).forEach(function (k) { if (x.l[k] && ALLE.indexOf(k) >= 0) S.l[k] = 1; }); } catch (e) { } }
+  function merke() { try { localStorage.setItem("nb_orte", JSON.stringify(S)); } catch (e) { H.zettel("Dieser Browser speichert gerade nichts."); } }
+  function liste() { var n = namen(); return Object.keys(S.l).sort(function (a, b) { return n[a].localeCompare(n[b], "de"); }); }
+  function setz(k, an) { if (ALLE.indexOf(k) < 0) return; if (an) S.l[k] = 1; else delete S.l[k]; merke(); H.zettel(namen()[k] + (an ? " ist dabei." : " ist wieder weg.")); if (window.NBKarte) NBKarte.male(S.l); var t = document.getElementById("warenliste"); if (t) t.innerHTML = text(); }
+  function satz() { var n = liste().length; return n ? "Du warst schon in " + (n === 1 ? "einem Land." : n + " Ländern.") : "Tippe die Länder an, in denen du schon warst."; }
+  function anteil() { var n = liste().length, j = Math.round(195 / n); return n < 2 ? "" : n > 97 ? "Mehr als die halbe Welt!" : "Das ist etwa jedes " + (j < 3 ? "zweite" : j < 4 ? "dritte" : j + ".") + " Land der Welt."; }
+  function text() {
+    var l = liste(), n = namen(); return "<p>" + satz() + (l.length > 1 ? " " + anteil() : "") + "</p>" + (l.length ? '<div class="marken" role="group" aria-label="Deine Länder">' + l.map(function (k) { return '<button type="button" data-tu="o_weg:' + k + '" aria-label="' + H.esc(n[k]) + ' wieder herausnehmen">' + H.esc(n[k]) + H.I.xk + "</button>"; }).join("") + "</div>" : "");
+  }
+  function seite() {
+    lies(); var n = namen(); return '<section class="kopfkarte waren"><div id="warenkarte"></div><p class="leise">Einmal antippen: da gewesen. Noch einmal: wieder weg.</p></section><section><h3>Deine Länder</h3><div id="warenliste">' + text() + '</div><label class="auswahl warenfeld"><span>Land dazu</span><input type="text" id="warenland" list="warenalle" placeholder="Name eintippen" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done"></label><datalist id="warenalle">' + ALLE.map(function (k) { return '<option value="' + H.esc(n[k]) + '"></option>'; }).join("") + '</datalist></section><section class="taten"><a class="haupt klein2" href="#ziele/ueberraschung">Überrasch mich mit etwas Neuem</a></section><p class="klein">Diese Karte gehört nur zu deinem Konto. Andere sehen sie nicht, und jeder in der Familie hat seine eigene.</p>';
+  }
+  function nach() {
+    var p = document.getElementById("warenkarte"), f = document.getElementById("warenland"); if (!p || !window.NBKarte) return;
+    NBKarte.zeige(p, { datei: "reisen/karte.json", gebiet: "eu", laender: namen(), da: S.l, tippLand: function (k) { setz(k, !S.l[k]); }, orte: [], sagt: "Weltkarte zum Antippen der Länder. Darunter kannst du Länder auch eintippen." }); if (!war) { war = true; NBKarte.gebiet("eu"); }
+    f.addEventListener("change", function () { var t = f.value.trim().toLowerCase(), n = namen(), k = ALLE.filter(function (x) { return n[x].toLowerCase() === t; })[0] || (t.length > 3 ? ALLE.filter(function (x) { return n[x].toLowerCase().indexOf(t) === 0; })[0] : ""); if (!t) return; if (!k) return H.zettel("Dieses Land kenne ich nicht. Nimm eins aus der Liste."); f.value = ""; setz(k, true); });
+  }
+  lies(); return { start: function (h) { H = h; }, seite: seite, nach: nach, satz: satz, war: function (k) { return !!S.l[k]; }, anzahl: function () { return liste().length; }, lies: lies, tu: function (k, v) { if (k === "o_weg") setz(v, false); }, name: function (k) { return namen()[k]; } };
 })();

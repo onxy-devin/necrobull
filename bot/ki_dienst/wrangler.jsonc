@@ -18,6 +18,7 @@
     { "name": "BREMSE_AUFTRAG", "namespace_id": "4713", "simple": { "limit": 12, "period": 60 } },
     { "name": "BREMSE_PREISE", "namespace_id": "4714", "simple": { "limit": 30, "period": 60 } },
     { "name": "BREMSE_KONTO", "namespace_id": "4715", "simple": { "limit": 20, "period": 60 } },
+    { "name": "BREMSE_FACH", "namespace_id": "4717", "simple": { "limit": 120, "period": 60 } },
     { "name": "BREMSE_WAHL", "namespace_id": "4716", "simple": { "limit": 240, "period": 60 } },
     { "name": "GESAMT", "namespace_id": "4712", "simple": { "limit": 40, "period": 60 } }
   ],
