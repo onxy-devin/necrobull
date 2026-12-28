@@ -85,7 +85,7 @@ def reisen(p, jetzt):
 
 
 WARM = 19                                                                            # Grad: ab da gilt ein Ort als warm
-MUENCHEN = ["", "München", 48.137, 11.575, None]                                     # zu Hause: Kennung (leer, kein Reiseziel), Name, Lage
+MUENCHEN = ["", "München", 48.137, 11.575, None, 519]                                # zu Hause: Kennung (leer, kein Reiseziel), Name, Lage, uebliche Temperatur, Hoehe
 
 
 def _weit(o):
@@ -100,15 +100,22 @@ def _sicher(R, o): return ((R["laender"].get(o["l"]) or {}).get("hin") or [0])[0
 def _los(*t): return hashlib.md5("|".join(str(x) for x in t).encode()).hexdigest()      # feste Mischung: jeden Tag dieselbe fuer alle
 
 
+def _dort(H, z):
+    """Wo an einem Ziel die meisten Hotels stehen, sonst None. Die Mitte einer Insel ist oft ein Berg, dort waere es viel zu kalt."""
+    if not H: return None
+    s = dict(zip(H["sp"], H["w"])); P = [(s["la"][i], s["lo"][i]) for i, x in enumerate(s["z"]) if x == z and s["la"][i] and s["lo"][i]][:150]
+    return max(P, key=lambda a: sum(1 for b in P if abs(a[0] - b[0]) < .06 and abs(a[1] - b[1]) < .07)) if len(P) > 4 else None
+
+
 def wetterorte(p, jetzt):
     """Fuer das Wetter auf der Startseite: Muenchen und zwei bekannte Orte am Meer, hoechstens etwa fuenf Flugstunden weg, an denen es in diesem Monat angenehm warm und meistens trocken ist.
-    Jeden Tag zwei andere aus zwei Laendern. Am Ende steht die uebliche Hoechsttemperatur im Monat, falls die Vorhersage einmal nicht laedt."""
-    R = lies(p, "reisen.json") or {}; t = datetime.fromtimestamp(jetzt, BERLIN); m = t.month - 1; L = []
+    Jeden Tag zwei andere aus zwei Laendern. Danach stehen die uebliche Hoechsttemperatur im Monat, falls die Vorhersage einmal nicht laedt, und die Hoehe: Alle liegen am Meer."""
+    R, H = lies(p, "reisen.json") or {}, lies(p, "reisen/hotels.json"); t = datetime.fromtimestamp(jetzt, BERLIN); m = t.month - 1; L = []; nr = {o.get("id"): i for i, o in enumerate(R.get("orte") or [])}
     for o in R.get("orte") or []:
         if o.get("w") and "s" in (o.get("art") or "") and (o.get("nh") or 0) >= 60 and o["w"][0][m] >= WARM and _weit(o) < 3900 and _sicher(R, o): L.append((abs(o["w"][0][m] - 27) + o["w"][3][m] * .5, o))
     L = [o for _, o in sorted(L, key=lambda q: q[0])[:12]]; L.sort(key=lambda o: _los(t.toordinal(), o["id"])); da, l = set(), [MUENCHEN]
     for o in L:
-        if o["l"] not in da and len(l) < 3: da.add(o["l"]); l.append([o["id"], o["n"].split(" und ")[0].split(" (")[0], o["p"][0], o["p"][1], round(o["w"][0][m])])
+        if o["l"] not in da and len(l) < 3: da.add(o["l"]); a = _dort(H, nr[o["id"]]) or o["p"]; l.append([o["id"], o["n"].split(" und ")[0].split(" (")[0], round(a[0], 3), round(a[1], 3), round(o["w"][0][m]), 15])
     return l
 
 
