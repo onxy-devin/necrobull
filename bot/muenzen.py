@@ -18,7 +18,7 @@ TZ = ZoneInfo("Europe/Berlin")
 LAGER = Path.home() / ".cache" / "necrobull"
 BASIS = "https://www.okx.com/api/v5/"
 LIVE_AB = 1798333200        # 27.12.2026 02:00 Uhr: ab hier laufen die Bots fuer Ethereum und Solana live, davor sind ihre Trades mit echten Kursen nachgerechnet
-M5, TAGE4 = 300, 430
+M5, TAGE4, TAGE_BOT = 300, 430, 940          # TAGE_BOT: zwei Jahre Test und 200 Tage Vorlauf fuer die eigenen Bots der Besucher
 MUENZEN = {
     "eth": {"k": "ETH", "n": "Ethereum", "da": r"|ethereum|\beth\b|\bether\b|vitalik|buterin", "nicht": r"ethereum|\beth\b|",
             "was": "Ethereum ist ein Netzwerk, auf dem Programme laufen, zum Beispiel für digitales Geld oder für Tauschbörsen ohne Bank. Die Münze dazu heißt Ether, kurz ETH. Damit bezahlt man die Gebühren im Netz. Eine feste Höchstmenge wie bei Bitcoin gibt es nicht."},
@@ -99,6 +99,26 @@ def lade(kz, start_ts, sekunden=75, hole=_holen, schlaf=time.sleep, jetzt=None):
         ft, nf = int(akt["fundingTime"]) // 1000, int(akt.get("nextFundingTime") or 0) // 1000; ih = round(abs(nf - ft) / 3600) if nf else 8; ih = ih if ih in (1, 2, 4, 8) else 8
         nxt = min([x for x in (ft, nf) if x > jetzt] or [ft + ih * 3600 * (int((jetzt - ft) // (ih * 3600)) + 1)]); akt = {"rate": float(akt["fundingRate"]), "next": nxt, "ih": ih}
     return {"k4": [tuple([t] + k4[t]) for t in sorted(k4)], "f5": [tuple([t] + f5[t]) for t in sorted(f5)], "fu": acht(fu) or None, "akt": akt, "fut": fut}
+
+
+# ---------------------------------------------------------------- Kurse fuer eigene Bots (web/eigener.js rechnet damit im Browser)
+def pack4(d, jetzt):
+    """Kerzen {Zeit: [o, h, l, c]} als kleine ganze Zahlen: je Kerze [Schluss minus Schluss davor, Docht oben, Docht unten]. Der Anfang einer Kerze ist der Schluss der davor, fehlende Kerzen sind flach."""
+    t0, t1 = min(d), max(d); px = d[t1][3]; f = 0 if px >= 5000 else 1 if px >= 500 else 2 if px >= 20 else 4; q = 10 ** f; vor = a = round(d[t0][0] * q); k = []
+    for t in range(t0, t1 + 1, P.H4):
+        if t not in d: k += [0, 0, 0]; continue
+        _, h, l, c = (round(x * q) for x in d[t]); k += [c - vor, max(0, h - max(vor, c)), max(0, min(vor, c) - l)]; vor = c
+    return {"v": 1, "s": t0, "ts": int(jetzt), "f": f, "a": a, "k": k}
+
+
+def kurse4(kz, ziel, sekunden=45, hole=_holen, schlaf=time.sleep, jetzt=None):
+    """Schreibt kurse4-<Muenze>.json. Beim ersten Mal wird die Vergangenheit nachgeladen, bis dahin fehlt die Datei und die Seite sagt das. Ist OKX nicht erreichbar, gilt der letzte Stand."""
+    k, jetzt = "BTC" if kz == "btc" else MUENZEN[kz]["k"], jetzt or time.time(); name = "bot4_%s.json.gz" % kz; alt = {int(z[0]): z[1:] for z in _lies(name) or []}; ab = int(jetzt - TAGE_BOT * 86400) // P.H4 * P.H4
+    try: d, ganz = kerzen(k + "-USDT", "4H", P.H4, ab, alt, time.monotonic() + sekunden, hole, schlaf)
+    except Exception as e: print("%s: Kurse fuer eigene Bots nicht abrufbar (%s)" % (k, type(e).__name__)); d, ganz = {t: z for t, z in alt.items() if t >= ab}, len(alt) > 200 * 6
+    if d: _schreib(name, [[t] + list(d[t]) for t in sorted(d) if t + P.H4 <= jetzt])
+    if not ganz or not d: print("%s: Kurse fuer eigene Bots werden noch gesammelt (%d Kerzen)" % (k, len(d))); return False
+    (Path(ziel) / ("kurse4-%s.json" % kz)).write_text(json.dumps(pack4(d, jetzt), separators=(",", ":")), encoding="utf-8"); return True
 
 
 # ---------------------------------------------------------------- Das Datenpaket der Seite
@@ -269,7 +289,13 @@ def main(ziel, sekunden=75, hole=_holen, schlaf=time.sleep, jetzt=None):
     if F and (ziel / "ki.json").exists():
         try: dump("ki.json", mit_anderen(json.loads((ziel / "ki.json").read_text(encoding="utf-8")), F, U))
         except Exception as e: print("Bitcoin: Absatz zu den anderen Muenzen fehlt (%s)" % type(e).__name__)
+    with ThreadPoolExecutor(3) as ex: [f.result() for f in [ex.submit(kurse4_still, kz, ziel, sekunden, hole, schlaf, jetzt) for kz in ("btc", "eth", "sol")]]
     return F
+
+
+def kurse4_still(kz, *a):
+    try: kurse4(kz, *a)
+    except Exception as e: print("%s: Kurse fuer eigene Bots fehlen (%s: %s)" % (kz, type(e).__name__, str(e)[:100]))
 
 
 def lade_still(*a):

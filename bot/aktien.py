@@ -445,7 +445,7 @@ def schreibe(ordner, S, firmen, X, br, se, branchen, sektoren, B, jetzt):
 
 
 # ================================================================ Die Seite selbst
-DATEIEN = ("aktien.html", "seite.css", "aktien.css", "hell.css", "konto.css", "himmel.css", "handy.js", "himmel.js", "konto.js", "haus.js", "feste.js", "firma.js", "aktien.js", "ki.js")
+DATEIEN = ("aktien.html", "seite.css", "aktien.css", "hell.css", "konto.css", "himmel.css", "handy.js", "himmel.js", "klang.js", "konto.js", "haus.js", "feste.js", "firma.js", "aktien.js", "ki.js")
 def bau():
     h = hashlib.sha1()
     for n in DATEIEN: h.update((WEB / n).read_bytes())

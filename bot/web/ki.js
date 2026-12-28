@@ -36,6 +36,7 @@
       news: ["Fass mir die Nachrichten kurz zusammen", "Welche Meldung ist für " + m.k + " am wichtigsten?"],
       termine: ["Welcher Termin kommt als Nächstes?", m.id === "btc" ? "Warum bewegt die Fed den Bitcoin?" : "Warum bewegt die Fed " + m.n + "?"],
       welt: ["Spricht gerade mehr für oder gegen " + m.k + "?", "Was bedeutet Angst und Gier?"],
+      buero: ["Wie baue ich einen eigenen Bot?", "Wie steht mein Bot?", "Was ist ein Stop?"],
       archiv: ["Warum sind die alten Regeln im Minus?", "Welche alte Regel war am besten?"]
     }[e] || ["Was ist gerade wichtig?", minus ? "Warum sind die Bots im Minus?" : "Womit verdienen die Bots gerade?", "Wie ist deine Meinung zu " + m.n + "?", nach === "btc" || u[nach] ? "Wie laufen die Bots bei " + NB.muenzen[nach].n + "?" : "Was passiert, wenn " + m.k + " um 10 % fällt?"];
   }
@@ -197,6 +198,7 @@
       tp = function (v) { return v < 1000 ? v.toFixed(2).replace(".", ",") + " $" : String(Math.round(v)).replace(/(\d)(?=(\d{3})+$)/g, "$1.") + " $"; }, zl = function (t) { return +t.replace(/\./g, "").replace(",", "."); },
       px = !weit && NB.live && NB.live.px && Date.now() / 1000 - NB.live.t < 120 ? NB.live.px : 0, live = px ? "BTC steht gerade bei " + tp(px) + "." : "", steht = kurs ? live ? live + kurs.replace(/^Kurs: [\d.,]+ \$\./, "") : kurs.replace(/^Kurs: ([\d.,]+ \$)\./, "BTC steht gerade bei $1.") : live;
     var warum = /(warum|wieso|weshalb|woran|wie kommt|grund) /.test(s), btc = /(bitcoin|btc|kurs|coin|markt|krypto) /.test(s), bots = / (bot|bots|konto|konten|strategie|strategien|trader|ihr|wir|euch|uns|die seite) /.test(s), ich = / (ich|man|mein|mir) /.test(s), id = botId(f, j);
+    if (window.NBBuero && !weit) { var eb = NBBuero.auskunft(s, schl); if (eb) return R(eb, "buero"); }          // der eigene Bot des Besuchers: Den kennt nur diese Seite, nicht die KI
     if (/(muenzwurf|zufall) .*(besser|gut|was|warum)|(besser|gut|was|warum) .*(muenzwurf|zufall)/.test(s)) return A("Ist der Münzwurf"); if (id || / (alte|alten|alter|archiv|keller) |15 minuten/.test(s)) return null;
     var BB = DD && DD.bots || [], z1 = function (v, n) { return (v < 0 ? "-" : "+") + Math.abs(v).toFixed(n).replace(".", ","); };
     if (/(beste[rnsm]?|besten|schlechteste[rnsm]?|schlechtesten|groesste[rnsm]?|hoechste[rnsm]?) .{0,14}(trade|trades|einzelgewinn|geschaeft|geschaefte) /.test(s) && !/ (bot|bots) /.test(s) && BB.length) {

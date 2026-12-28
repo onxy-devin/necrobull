@@ -27,7 +27,7 @@ ERDTEIL = {"n": ("g4",), "s": ("g4",), "i": ("g4",), "o": ("g4",), "a": ("g21", 
 # Uebliche Saison, bis die eigene Messung da ist (1 = Durchschnitt des Jahres)
 SAISON = {"mittelmeer": [.68, .68, .72, .82, .90, 1.08, 1.32, 1.38, 1.10, .88, .72, .72], "ruhig": [1.10, 1.08, 1.04, 1.0, .92, .92, 1.0, 1.0, .92, .96, .98, 1.08], "winter": [1.18, 1.18, 1.10, 1.0, .82, .72, .70, .74, .82, 1.0, 1.12, 1.32], "nord": [.76, .76, .80, .90, 1.0, 1.10, 1.36, 1.36, 1.05, .92, .76, .92], "berg": [1.14, 1.20, 1.06, .84, .78, .92, 1.14, 1.20, 1.0, .86, .74, 1.18]}
 WINTERSONNE = {"AE", "OM", "TH", "MV", "LK", "IN", "DO", "MX", "JM", "CU", "US", "KE"}
-DATEIEN = ("reisen.html", "seite.css", "aktien.css", "reisen.css", "wahl.css", "wischen.css", "hell.css", "konto.css", "himmel.css", "handy.js", "himmel.js", "konto.js", "haus.js", "feste.js", "terminal.js", "reisen_kern.js", "karte.js", "reisen_plan.js", "berge.js", "kasse.js", "wahl.js", "wischen.js", "reisen_ki.js", "reisen.js", "ki.js")
+DATEIEN = ("reisen.html", "seite.css", "aktien.css", "reisen.css", "wahl.css", "wischen.css", "anfrage.css", "hell.css", "konto.css", "himmel.css", "handy.js", "himmel.js", "klang.js", "konto.js", "haus.js", "feste.js", "terminal.js", "reisen_kern.js", "karte.js", "reisen_plan.js", "berge.js", "kasse.js", "wahl.js", "wischen.js", "anfrage.js", "reisen_ki.js", "reisen.js", "ki.js")
 
 
 KARTE = FEST / "karte.json"
@@ -576,9 +576,9 @@ def bau():
 def html_seite(kennung):
     import seite as SE
     lies = lambda n: (WEB / n).read_text(encoding="utf-8")
-    css = "\n".join(lies(n) for n in ("seite.css", "aktien.css", "reisen.css", "wahl.css", "wischen.css", "hell.css", "konto.css", "himmel.css")).replace("__SCHRIFT_TAFEL__", SE._b64("tafel.woff2")).replace("__SCHRIFT_TEXT__", SE._b64("text.woff2")); s = lies("reisen.html").replace("__BAU__", kennung).replace("/*CSS*/", css)
+    css = "\n".join(lies(n) for n in ("seite.css", "aktien.css", "reisen.css", "wahl.css", "wischen.css", "anfrage.css", "hell.css", "konto.css", "himmel.css")).replace("__SCHRIFT_TAFEL__", SE._b64("tafel.woff2")).replace("__SCHRIFT_TEXT__", SE._b64("text.woff2")); s = lies("reisen.html").replace("__BAU__", kennung).replace("/*CSS*/", css)
     s = s.replace("/*HANDY*/", SE.handy())
-    for a, *b in (("/*THREE*/", "three.min.js"), ("/*HAUS*/", "haus.js", "feste.js"), ("/*TERMINAL*/", "terminal.js"), ("/*KERN*/", "reisen_kern.js"), ("/*KARTE*/", "karte.js"), ("/*PLAN*/", "reisen_plan.js"), ("/*BERGE*/", "berge.js"), ("/*KASSE*/", "kasse.js"), ("/*WAHL*/", "wahl.js"), ("/*WISCHEN*/", "wischen.js"), ("/*FRAGEN*/", "reisen_ki.js"), ("/*APP*/", "reisen.js"), ("/*KI*/", "ki.js")): s = s.replace(a, "\n".join(map(lies, b)))
+    for a, *b in (("/*THREE*/", "three.min.js"), ("/*HAUS*/", "haus.js", "feste.js"), ("/*TERMINAL*/", "terminal.js"), ("/*KERN*/", "reisen_kern.js"), ("/*KARTE*/", "karte.js"), ("/*PLAN*/", "reisen_plan.js"), ("/*BERGE*/", "berge.js"), ("/*KASSE*/", "kasse.js"), ("/*WAHL*/", "wahl.js"), ("/*WISCHEN*/", "wischen.js"), ("/*ANFRAGE*/", "anfrage.js"), ("/*FRAGEN*/", "reisen_ki.js"), ("/*APP*/", "reisen.js"), ("/*KI*/", "ki.js")): s = s.replace(a, "\n".join(map(lies, b)))
     return s
 
 

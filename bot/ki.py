@@ -61,7 +61,8 @@ STOCKWERKE = """Keller [archiv]: die 53 alten 15-Minuten-Regeln.
 4. Stock [chart]: Chart und wichtige Kursmarken.
 5. Stock [news]: Nachrichten.
 6. Stock [termine]: Termine, zum Beispiel Inflation und Fed.
-7. Stock [welt]: Weltlage, also Trends, Stimmung, Börse, Dollar und Zinsen."""
+7. Stock [welt]: Weltlage, also Trends, Stimmung, Börse, Dollar und Zinsen.
+8. Stock [buero]: Das eigene Büro des Besuchers. Er richtet es selbst ein, baut dort mit Reglern einen eigenen Bot und findet das Mini-Spiel „Bullenlauf“."""
 
 TAGE = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
 MONATE = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"]
@@ -381,7 +382,9 @@ WOERTER = [["Was heißt Long und Short?", "Long heißt: Der Bot setzt darauf, da
            ["Warum bewegt die Fed den Bitcoin?", "Die Fed ist die US-Notenbank und legt die Zinsen fest. Hohe Zinsen machen sichere Anlagen attraktiver, dann fließt weniger Geld in Bitcoin. Sinken die Zinsen, hilft das meistens.", "termine"],
            ["Ist das echtes Geld? Ist das Spielgeld? Verliert ihr echtes Geld?", "Nein, alles ist Spielgeld. Jeder Bot hat mit 1.000 $ Spielgeld angefangen. Die Kurse sind echt, die Trades werden aber nur gerechnet, es geht nichts an die Börse.", "bots"],
            ["Kann ich der Seite vertrauen? Stimmen die Zahlen?", "Der Kurs kommt live von der Börse OKX, und Gebühren sind in den Ergebnissen schon abgezogen. Trotzdem ist es nur ein Test mit Spielgeld, und kein Bot kennt die Zukunft. Nimm die Seite als zweite Meinung und entscheide selbst.", "bots"],
-           ["Was machen die Agenten im Haus? Was sind die Stockwerke?", "Jedes Stockwerk hat eine Aufgabe: Im 1. Stock stehen die Trades, im 2. die Bots, im 3. das Risiko, im 4. der Chart, im 5. die Nachrichten, im 6. die Termine und im 7. die Weltlage. Im Keller liegen die alten Regeln. Tipp auf ein Stockwerk, dann öffnet es sich.", "bots"],
+           ["Was machen die Agenten im Haus? Was sind die Stockwerke?", "Jedes Stockwerk hat eine Aufgabe: Im 1. Stock stehen die Trades, im 2. die Bots, im 3. das Risiko, im 4. der Chart, im 5. die Nachrichten, im 6. die Termine und im 7. die Weltlage. Der 8. Stock ist dein eigenes Büro. Im Keller liegen die alten Regeln. Tipp auf ein Stockwerk, dann öffnet es sich.", "bots"],
+           ["Wie baue ich einen eigenen Bot? Kann ich selbst einen Bot bauen?", "Im 8. Stock, in deinem Büro. Drück dort auf „Bot bauen“ und stell mit den Reglern ein, wann er kauft und verkauft. Du siehst sofort, was mit echten Kursen der letzten zwei Jahre herausgekommen wäre. Danach tritt er mit 1.000 $ Spielgeld gegen die anderen an.", "buero"],
+           ["Wo ist mein Büro? Wie richte ich mein Büro ein? Wo ist das Spiel?", "Dein Büro ist ganz oben im 8. Stock. Dort suchst du dir Tisch, Wand, Farbe, ein Tier und vieles mehr aus. Rechts steht der Spielautomat mit dem „Bullenlauf“.", "buero"],
            ["Hallo! Guten Morgen! Guten Tag! Guten Abend!", "Hallo! Frag mich etwas zu Bitcoin oder zu den Bots, zum Beispiel: „Was ist gerade wichtig?“", "news"],
            ["Danke! Dankeschön! Vielen Dank!", "Gern! Wenn du noch etwas zu Bitcoin oder den Bots wissen willst, frag einfach.", "news"],
            ["Wer bist du? Was kannst du? Bist du ein Mensch? Bist du eine KI?", "Ich bin die KI dieser Seite, ein Sprachmodell und kein Mensch. Ich kenne die Zahlen der Bots und die Lage bei Bitcoin und erkläre sie dir. Handeln kann ich nicht, und irren kann ich mich auch.", "bots"],
@@ -396,7 +399,7 @@ WOERTER = [["Was heißt Long und Short?", "Long heißt: Der Bot setzt darauf, da
            ["Was ist ein Trend?", "Ein Trend zeigt, wohin der Kurs über Wochen läuft. Die Seite nimmt dafür die 50- und die 200-Tage-Linie: Liegt der Kurs darüber, geht es eher aufwärts, liegt er darunter, eher abwärts.", "chart"],
            ["Was sagt die 200-Tage-Linie?", "Die 200-Tage-Linie ist der Durchschnittskurs der letzten 200 Tage. Liegt BTC darüber, zeigt der große Trend nach oben, liegt er darunter, nach unten.", "chart"]]
 ORTE = {"trades": "im 1. Stock, Papertrades", "bots": "im 2. Stock, Bots und Konten", "risiko": "im 3. Stock, Risiko", "chart": "im 4. Stock, Chart und Marken", "news": "im 5. Stock, Nachrichten",
-        "termine": "im 6. Stock, Termine", "welt": "im 7. Stock, Weltlage", "archiv": "im Keller, Archiv", "info": "auf der Seite „Über die Seite“"}
+        "termine": "im 6. Stock, Termine", "welt": "im 7. Stock, Weltlage", "buero": "im 8. Stock, in seinem eigenen Büro", "archiv": "im Keller, Archiv", "info": "auf der Seite „Über die Seite“"}
 
 
 def woerter(D):
@@ -434,7 +437,7 @@ KONTO = "Konto: Beim ersten Öffnen registriert man sich mit Benutzername, E-Mai
 
 
 def dienst():
-    """Was die Seiten ueber den Dienst wissen muessen: {"u": Adresse, "konto": 1, wenn man sich dort schon einloggen kann, 2, wenn dazu Saetze, Termine und Figuren gehen}.
+    """Was die Seiten ueber den Dienst wissen muessen: {"u": Adresse, "konto": 1, wenn man sich dort schon einloggen kann, 2, wenn dazu Saetze, Termine und Figuren gehen, 3, wenn er auch Wuensche, Buero, eigene Bots und das Spiel kennt}.
     Gefragt wird der Dienst selbst, aber nur bei GitHub und hoechstens alle anderthalb Minuten. Antwortet er nicht, gilt seine letzte Antwort."""
     u = adresse()
     if not u: return {}
@@ -444,7 +447,7 @@ def dienst():
     if os.environ.get("GITHUB_ACTIONS") == "true" and jetzt - alt.get("t", 0) > 90:
         try:
             with urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "NecroBull (GitHub Actions)"}), timeout=8) as r: k = json.loads(r.read(4000)).get("kann") or []
-            alt = {"u": u, "t": jetzt, "konto": (2 if "familie" in k else 1) if "konto" in k and "wahl" in k else 0}
+            alt = {"u": u, "t": jetzt, "konto": (3 if "buero" in k else 2 if "familie" in k else 1) if "konto" in k and "wahl" in k else 0}
             MERK.parent.mkdir(parents=True, exist_ok=True); n = MERK.with_name("dienst.%d.neu" % os.getpid()); n.write_text(json.dumps(alt), encoding="utf-8"); os.replace(n, MERK)
         except Exception as e: print("Dienst: keine Auskunft (%s)" % type(e).__name__)
     return {"u": u, "konto": alt.get("konto", 0)}

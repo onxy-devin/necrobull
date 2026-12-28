@@ -9,10 +9,11 @@
   var ETAGEN = [
     { id: "archiv", nr: "K", name: "Archiv", farbe: "#8d939f", dunkel: 1 }, { id: "trades", nr: "1", name: "Papertrades", farbe: "#4a6d9e" }, { id: "bots", nr: "2", name: "Bots & Konten", farbe: "#c4a562", dunkel: 1 },
     { id: "risiko", nr: "3", name: "Risiko", farbe: "#9c4650" }, { id: "chart", nr: "4", name: "Chart & Marken", farbe: "#75689c" }, { id: "news", nr: "5", name: "Nachrichten", farbe: "#b9805a", dunkel: 1 },
-    { id: "termine", nr: "6", name: "Termine", farbe: "#a3708a" }, { id: "welt", nr: "7", name: "Weltlage", farbe: "#4c8f88" }], ET = {};
+    { id: "termine", nr: "6", name: "Termine", farbe: "#a3708a" }, { id: "welt", nr: "7", name: "Weltlage", farbe: "#4c8f88" }, { id: "buero", nr: "8", name: "Dein Büro", farbe: "#4f74a8" }], ET = {};
   function hex(c) { var n = parseInt(c.slice(1), 16); return [n >> 16, n >> 8 & 255, n & 255]; }
   function mix(a, b, t) { a = hex(a); b = hex(b); return "#" + a.map(function (x, i) { return ("0" + Math.round(x + (b[i] - x) * t).toString(16)).slice(-2); }).join(""); }
-  ETAGEN.forEach(function (e) { ET[e.id] = e; e.fd = e.dunkel ? e.farbe : mix(e.farbe, "#000000", .2); e.tinte = e.dunkel ? "#0c1022" : "#ffffff"; e.hell = mix(e.farbe, "#ffffff", .42); e.css = "--f:" + e.farbe + ";--fd:" + e.fd + ";--tinte:" + e.tinte + ";--hell:" + e.hell + ";--grund:" + mix("#0c1330", e.farbe, .07); });
+  function stil(e) { e.fd = e.dunkel ? e.farbe : mix(e.farbe, "#000000", .2); e.tinte = e.dunkel ? "#0c1022" : "#ffffff"; e.hell = mix(e.farbe, "#ffffff", .42); e.css = "--f:" + e.farbe + ";--fd:" + e.fd + ";--tinte:" + e.tinte + ";--hell:" + e.hell + ";--grund:" + mix("#0c1330", e.farbe, .07); }
+  ETAGEN.forEach(function (e) { ET[e.id] = e; stil(e); });
   var INFO = { id: "info", nr: "", name: "Über die Seite", css: "--f:#25c9d3;--fd:#14606f;--tinte:#ffffff;--hell:#8eeaf0;--grund:#0b1733" };
 
   // ================================================================ Bitcoin, Ethereum oder Solana: D ist immer das Datenpaket der gewaehlten Muenze, BTC das von Bitcoin
@@ -116,12 +117,13 @@
   // ================================================================ Schilder im Haus und Saetze fuer den Wegweiser
   function schilder() {
     var o = offene(), t = grosse()[0], g = gesamt(), s = stimmen(), r = o.reduce(function (a, x) { return a + x.risiko; }, 0), n = neu24().length;
-    return { archiv: D.archiv.length + " alte Regeln", trades: o.length + " offen", bots: usd(g.v), risiko: "höchstens " + usd(r), chart: pr(px()), news: n ? n + " in 24 Stunden" : "nichts Neues", termine: t ? ({ jobs: "US-Jobs", cpi: "Inflation", fomc: "Fed-Zins" }[t.a] || "Termin") + " " + (sperre() ? "jetzt" : "in " + bis(t.t)) : "nichts Großes", welt: s.alle.length ? s.fuer.length + " dafür, " + s.gegen.length + " dagegen" : "keine Daten" };
+    return { buero: NBBuero.schild(), archiv: D.archiv.length + " alte Regeln", trades: o.length + " offen", bots: usd(g.v), risiko: "höchstens " + usd(r), chart: pr(px()), news: n ? n + " in 24 Stunden" : "nichts Neues", termine: t ? ({ jobs: "US-Jobs", cpi: "Inflation", fomc: "Fed-Zins" }[t.a] || "Termin") + " " + (sperre() ? "jetzt" : "in " + bis(t.t)) : "nichts Großes", welt: s.alle.length ? s.fuer.length + " dafür, " + s.gegen.length + " dagegen" : "keine Daten" };
   }
   function saetze() {
     var o = offene(), g = gesamt(), t = grosse()[0], s = stimmen(), nx = naechste()[0], n = news(), wn = n.filter(function (x) { return x.w; })[0] || n[0], l = o.filter(function (x) { return x.d > 0; }).length, k = o.filter(function (x) { return x.d < 0; }).length, echte = D.bots.filter(function (b) { return b.g !== "kontrolle" && aktiv(b); }).sort(function (a, b) { return konto(b) - konto(a); }), as = D.archiv.reduce(function (a, x) { return a + x[1]; }, 0), geh = o.reduce(function (a, x) { return a + (x.d ? x.w : 0); }, 0);
     var kurz = function (x) { return x.n.replace(/ \(.*\)/, ""); };
     return {
+      buero: NBBuero.satz(),
       trades: l + " Long, " + k + " Short. Zusammen gerade " + plus(o.reduce(function (a, x) { return a + x.p; }, 0), 2) + ".",
       bots: (echte.length ? "Vorn: " + esc(echte[0].n) + " mit " + pz(100 * (konto(echte[0]) / 1000 - 1)) : "Noch hat kein Bot gehandelt") + ". " + MK() + " halten: " + (halten() === null ? "" : pz(halten())) + ".",
       risiko: "In offenen Trades stecken " + usd(geh) + " von " + usd(g.v) + ".",
@@ -248,7 +250,7 @@
     inhalt: function () {
       if (Z.konten === "test") return "<section>" + wahl("konten", [["start", "Seit " + datum(D.reset)], ["test", "10-Jahre-Test"]], Z.konten) + "<p style='margin-top:18px'>So hätten die gleichen Regeln mit echten Kursen von 2017 bis Anfang Dezember 2026 abgeschnitten, Gebühren sind abgezogen. Rückgang heißt: So tief lag das Konto zwischendurch unter seinem Höchststand.</p>" + lebt("rang") +
         "<p class='klein'>Das ist keine Garantie. Die Regeln wurden mit Blick auf diese Jahre ausgesucht, in Zukunft fällt das Ergebnis meist schwächer aus. Für Arbitrage gibt es keine langen Funding-Daten, darum fehlt sie hier.</p></section>";
-      return "<section>" + (hatTest() ? wahl("konten", [["start", "Seit " + datum(D.reset)], ["test", "10-Jahre-Test"]], Z.konten) : "") + '<div class="bild" data-bild="gesamt"></div></section>' + pokalHtml() + '<section id="rennen"><h3>Bot-Rennen</h3><p class="leise">Wer weiter rechts läuft, hat mehr Geld auf dem Konto.</p><div class="bild" data-bild="rennen"></div></section><section><h3>Rangliste</h3>' + lebt("rang") + "<p class='klein'>Der Münzwurf ist die Kontrollgruppe: Bei ihm entscheidet der Zufall. Ein guter Bot muss ihn auf Dauer schlagen. Die ersten Wochen sagen noch wenig aus." + (hatTest() ? "" : " Einen langen Test über 10 Jahre gibt es bisher nur für Bitcoin.") + "</p></section>";
+      return "<section>" + (hatTest() ? wahl("konten", [["start", "Seit " + datum(D.reset)], ["test", "10-Jahre-Test"]], Z.konten) : "") + '<div class="bild" data-bild="gesamt"></div></section>' + pokalHtml() + '<section id="rennen"><h3>Bot-Rennen</h3><p class="leise">Wer weiter rechts läuft, hat mehr Geld auf dem Konto.</p><div class="bild" data-bild="rennen"></div><p class="bu-los"><a class="mehrzeigen" href="' + NBBuero.zumBot() + '">' + (NBBuero.hatBot() ? "Dein Bot im Rennen" : "Eigenen Bot bauen") + '</a></p></section><section><h3>Rangliste</h3>' + lebt("rang") + "<p class='klein'>Der Münzwurf ist die Kontrollgruppe: Bei ihm entscheidet der Zufall. Ein guter Bot muss ihn auf Dauer schlagen. Die ersten Wochen sagen noch wenig aus." + (hatTest() ? "" : " Einen langen Test über 10 Jahre gibt es bisher nur für Bitcoin.") + "</p></section>";
     }
   };
   function botDetail(b) {
@@ -359,6 +361,7 @@
       return "<section><h3>Die Bots</h3><p style='margin-top:8px'>Die Regeln stammen aus öffentlich bekannten Strategien von Tradern und aus den fertigen Bots von OKX. Sie sind selbst nachgebaut. Die genannten Personen und Firmen haben mit dieser Seite nichts zu tun.</p></section>" +
         "<section><h3>So wird gerechnet</h3><p style='margin-top:8px'>Etwa alle 5 Minuten, mit echten Kursen von OKX. Gebühren, Funding und ein kleiner Aufschlag für schlechte Ausführung sind immer abgezogen. Trades vor dem " + datum(D.live) + " sind nachgerechnet, ab dann laufen die Bots live mit.</p></section>" +
         (UE ? "<section><h3>Bitcoin, Ethereum und Solana</h3><p style='margin-top:8px'>Die gleichen Bots handeln alle drei Münzen, jede mit eigenen Konten und je 1.000" + NB + "$ Spielgeld. Umschalten kannst du auf der Startseite und in jedem Stockwerk. Ethereum und Solana sind seit dem 27. Dezember 2026 dabei, einen langen Test gibt es bisher nur für Bitcoin.</p></section>" : "") +
+        "<section><h3>Dein Büro und dein Bot</h3><p style='margin-top:8px'>Im 8. Stock richtet sich jeder sein eigenes Büro ein, das sieht sonst niemand. Dein Bot rechnet in deinem Browser mit echten 4-Stunden-Kursen von OKX. Er entscheidet immer am Ende von vier Stunden. Gebühren, ein Aufschlag für schlechte Ausführung und die Haltekosten sind abgezogen. Bots und Rekorde im Bullenlauf sehen auch die anderen mit Konto, mit deinem Benutzernamen.</p></section>" +
         "<section><h3>Woher die Daten kommen</h3><p style='margin-top:8px'>Kurse, Funding und offene Positionen von OKX. Börsen und Zinsen von Yahoo Finance und der US-Notenbank. Angst und Gier von alternative.me, der Kryptomarkt von CoinGecko. Termine von bls.gov, federalreserve.gov und Forex Factory. Nachrichten von Cointelegraph, BTC-ECHO, Blocktrainer und der US-Notenbank.</p></section>" +
         (D.ki ? "<section><h3>KI fragen</h3><p style='margin-top:8px'>Die KI läuft bei Cloudflare und bekommt bei jeder Frage die aktuellen Zahlen dieser Seite. Cloudflare hebt die Fragen laut eigener Angabe nicht auf und trainiert nicht damit. Schreib trotzdem nichts Privates hinein. Es gibt ein kostenloses Tageslimit, danach geht es am nächsten Tag weiter. Sprichst du deine Frage ins Mikrofon, macht dein Browser daraus Text. Dafür schickt er die Aufnahme meistens an Apple oder Google.</p></section>" : "") +
         (window.NBHimmel ? NBHimmel.info() : "") + (window.NBAPP ? NBAPP.info() : "") + "<section><h3>Wichtig</h3><p style='margin-top:8px'>Ein guter Test und ein gutes Papierkonto sind keine Garantie für echte Gewinne. Mit echtem Geld könnt ihr alles verlieren, was ihr einsetzt.</p></section>";
@@ -378,7 +381,7 @@
     var mn = o.min !== undefined ? o.min : Math.min.apply(null, A), mx = o.max !== undefined ? o.max : Math.max.apply(null, A), lu = (mx - mn || 1) * .06; if (o.min === undefined) { mn -= lu; mx += lu; }
     var X = function (t) { return (t - T0) / (T1 - T0 || 1) * (w - re); }, Y = function (v) { return ob + (mx - v) / (mx - mn) * (h - ob - un); }, s = schritte(mn, mx, 4), g = "", i;
     s.forEach(function (v) { g += '<path d="M0 ' + Y(v).toFixed(1) + "H" + (w - re) + '" stroke="rgba(165,182,255,' + (o.start !== undefined && Math.abs(v - o.start) < 1e-6 ? ".5" : ".15") + ')"/><text x="' + (w - re + 9) + '" y="' + (Y(v) + 5).toFixed(1) + '">' + o.y(v) + "</text>"; });
-    var n = w < 460 ? 3 : 5; for (i = 0; i < n; i++) { var t = T0 + (T1 - T0) * i / (n - 1); g += '<text x="' + X(t).toFixed(1) + '" y="' + (h - 5) + '" text-anchor="' + (i === 0 ? "start" : i === n - 1 ? "end" : "middle") + '">' + datum(t) + "</text>"; }
+    var n = w < 460 ? 3 : 5; for (i = 0; i < n; i++) { var t = T0 + (T1 - T0) * i / (n - 1); g += '<text x="' + X(t).toFixed(1) + '" y="' + (h - 5) + '" text-anchor="' + (i === 0 ? "start" : i === n - 1 ? "end" : "middle") + '">' + (T1 - T0 > 34e6 ? dat(t, { month: "short", year: "numeric" }) : datum(t)) + "</text>"; }
     o.r.slice().reverse().forEach(function (r) { g += '<path d="' + r.p.map(function (x, i) { return (i ? "L" : "M") + X(x[0]).toFixed(1) + " " + Y(x[1]).toFixed(1); }).join("") + '" fill="none" stroke="' + r.f + '" stroke-width="2.4" stroke-linejoin="round"/>'; });
     el.innerHTML = (o.r.length > 1 ? '<div class="legende" style="margin:2px 0 10px">' + o.r.map(function (r) { return '<span><i class="li" style="background:' + r.f + '"></i>' + r.n + " " + o.wert(r.p[r.p.length - 1][1]) + "</span>"; }).join("") + "</div>" : "") + '<div style="position:relative"><svg viewBox="0 0 ' + w + " " + h + '" height="' + h + '" role="img" aria-label="' + esc(o.text) + '">' + g + '<g class="fk" opacity="1" style="opacity:0"><path d="M0 ' + ob + "V" + (h - un) + '" stroke="#fff" stroke-opacity=".6"/></g></svg></div>';
     var P = o.r[0].p; tippen(el.lastChild, w, function (x) { if (x > w - re + 12) return null; var t = T0 + Math.max(0, Math.min(1, x / (w - re))) * (T1 - T0), b = 0; P.forEach(function (q, i) { if (Math.abs(q[0] - t) < Math.abs(P[b][0] - t)) b = i; }); return { x: X(P[b][0]), h: "<b>" + dat(P[b][0], o.std ? { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" } : { day: "numeric", month: "short", year: "numeric" }) + "</b>" + o.r.map(function (r) { return "<br>" + r.n + " " + o.wert((r.p[b] || r.p[r.p.length - 1])[1]); }).join("") }; });
@@ -472,14 +475,19 @@
   };
   function bilder() { alle("[data-bild]", $("#inhalt")).forEach(function (el) { try { BILD[el.getAttribute("data-bild")](el); } catch (e) { el.textContent = "Dieses Diagramm lässt sich gerade nicht zeichnen."; } }); }
 
+  // ================================================================ Stockwerk 8: das eigene Buero, steht in buero_tafel.js
+  TAFEL.buero = { satz: function () { return ""; }, neben: "", inhalt: function () { return ""; } };
+  NBBuero.init({ $: $, esc: esc, usd: usd, pz: pz, pct: pct, plus: plus, zahl: zahl, datum: datum, uhr: uhr, tag: tag, farbig: farbig, funke: funke, kurve: kurve, gehe: gehe, breit: breit, kamera: kamera, ET: ET, live: LIVE, konto: konto, holeDaten: holeDaten, D: function () { return D; }, muenze: function () { return MU; },
+    faerbe: function (e, f) { e.farbe = f; stil(e); maleWegweiser(); maleAufzug(); if (haus) richteWegweiser(); if (Z.e === e.id) $("#tafel").setAttribute("style", e.css); } });
+
   // ================================================================ Tafel fuellen und Navigation
   var weg = location.hash.slice(1);                                                   // aktueller Weg, auch wenn sich die Adresse nicht aendern laesst (Vorschau-Fenster)
   function gehe(h) { if (h === weg) return; weg = h; try { history.pushState("", "", h ? "#" + h : location.pathname + location.search); } catch (e) { } zeige(false); }
   function ausAdresse() { return (/[?&]m=(eth|sol)(?:&|$)/.exec(location.search) || [0, "btc"])[1]; }
   function vonAussen() { var h = location.hash.slice(1); if (ausAdresse() !== MU) wechsle(ausAdresse(), true); if (h !== weg) { weg = h; zeige(false); } }
-  function aktuell() { var h = weg.split("/"), e = TAFEL[h[0]] ? h[0] : null; return { e: e, b: e && h[1] && bot(h[1]) ? h[1] : null }; }
+  function aktuell() { var h = weg.split("/"), e = TAFEL[h[0]] ? h[0] : null, r = h.slice(1).join("/"); if (e === "buero") return { e: e, b: NBBuero.gueltig(r) ? r : null }; return { e: e, b: e && h[1] && bot(h[1]) ? h[1] : null }; }
   function fuelle() {
-    var e = ET[Z.e] || INFO, P = TAFEL[Z.e], b = Z.b && bot(Z.b), nb = typeof P.neben === "function" ? P.neben() : P.neben, T = $("#tafel"); T.setAttribute("style", e.css);
+    var e = ET[Z.e] || INFO, P = TAFEL[Z.e], b = Z.b && bot(Z.b), nb = typeof P.neben === "function" ? P.neben() : P.neben, T = $("#tafel"); T.setAttribute("style", e.css); if (Z.e === "buero") return NBBuero.male(Z.b);
     $("#band").innerHTML = '<span class="ziffer" aria-hidden="true">' + e.nr + "</span>" + (b ? '<a class="zurueck" href="#' + Z.e + '">Zurück zu ' + esc(e.name) + "</a>" : "") + '<h2 id="titel" tabindex="-1">' + esc(b ? b.n : e.name) + "</h2>" + (b ? '<p class="satz">' + esc(b.kurz) + '</p><p class="neben">' + (b.g === "okx" ? "Nachgebaut nach dem fertigen Bot von OKX." : b.g === "kontrolle" ? "Ein Bot ohne Plan, als Maßstab für alle anderen." : "Nach öffentlichen Regeln von " + esc(b.von) + ".") + " Konto: " + usd(konto(b)) + ", " + pz(100 * (konto(b) / 1000 - 1)) + " seit " + datum(D.reset) + "</p>" : '<p class="satz" data-lebt="satz">' + P.satz() + '</p><p class="neben">' + nb + "</p>");
     if (UE && !/^(archiv|info|termine)$/.test(Z.e)) $("#band").insertAdjacentHTML("beforeend", muenzFeld());
     $("#inhalt").innerHTML = b ? botDetail(b) : P.inhalt(); bilder();
@@ -490,7 +498,7 @@
   }
   var opener = null;
   function zeige(sofort) {
-    var a = aktuell(), alt = Z.e, altb = Z.b, T = $("#tafel"), R = $("#rolle"), war = !!alt; Z.e = a.e; Z.b = a.b;
+    var a = aktuell(), alt = Z.e, altb = Z.b, T = $("#tafel"), R = $("#rolle"), war = !!alt; Z.e = a.e; Z.b = a.b; if (alt === "buero" && a.e !== alt) NBBuero.zu();
     if (a.e) {
       if (!war) { opener = document.activeElement; if (!breit()) scrollTo(0, 0); }
       if (a.e !== alt) { Z.mehr = 12; } fuelle(); maleAufzug(); T.hidden = false; document.body.classList.add("offen"); if (a.e !== alt || a.b !== altb) R.scrollTop = war && !breit() && R.scrollTop > innerHeight * .33 ? Math.round(innerHeight * .33) : 0; $("#start").setAttribute("inert", "");
@@ -499,7 +507,7 @@
     } else { T.hidden = true; document.body.classList.remove("offen"); $("#start").removeAttribute("inert"); schild(null); if (war) { maleStart(); maleWegweiser(); } if (war && opener && opener.focus && document.contains(opener)) opener.focus({ preventScroll: true }); }
     if (window.NBKI) NBKI.ort(); titel(); kamera(sofort); pausePruefen(); if (haus && a.e) schild(a.e === "trades" ? a.b : null);
   }
-  function titel() { document.title = (Z.b ? bot(Z.b).n + ", " : Z.e ? (ET[Z.e] || INFO).name + ", " : "") + (MU === "btc" ? "" : MN() + ", ") + "NecroBull Newszentrale"; }
+  function titel() { document.title = (Z.e === "buero" ? NBBuero.titel() + ", " : Z.b ? bot(Z.b).n + ", " : Z.e ? (ET[Z.e] || INFO).name + ", " : "") + (Z.e === "buero" || MU === "btc" ? "" : MN() + ", ") + "NecroBull Newszentrale"; }
   function setze(k, v) { Z[k] = k === "mehr" || k === "archiv" ? Number(v) : v; var y = $("#rolle").scrollTop; fuelle(); $("#rolle").scrollTop = y; var b = $('[data-setz="' + k + ":" + v + '"]'); if (b) b.focus({ preventScroll: true }); }
 
   // ================================================================ Haus (3D)
@@ -509,7 +517,7 @@
     var r = $("#platz").getBoundingClientRect(); return { x: r.left, y: r.top + (breit() ? 0 : scrollY), w: r.width, h: r.height };
   }
   function kamera(sofort) { if (!haus || vorspann) return; if (Z.e === "info") Haus.geheZu(breit() ? null : "logo", flaeche(), sofort); else Haus.geheZu(ET[Z.e] ? Z.e : null, flaeche(), sofort); }
-  function pausePruefen() { if (haus) Haus.pause(!!Z.e && !breit() && $("#rolle").scrollTop > innerHeight * .3 || !Z.e && !breit() && scrollY > innerHeight * .95); }
+  function pausePruefen() { if (haus) Haus.pause(!!Z.e && !breit() && !$("#tafel").classList.contains("zimmer") && $("#rolle").scrollTop > innerHeight * .3 || !Z.e && !breit() && scrollY > innerHeight * .95); }
   var hatSchild = null; function schild(id) { hatSchild = id; var s = $("#schild"); if (!id) { s.hidden = true; return; } s.textContent = bot(id).n; s.hidden = false; setzeSchild(); }
   function setzeSchild() { if (!hatSchild) return; var o = Haus.ortAgent(hatSchild), s = $("#schild"); if (!o) return; s.style.transform = "translate(" + Math.max(4, o.x - s.offsetWidth / 2).toFixed(1) + "px," + Math.max(4, o.y - s.offsetHeight).toFixed(1) + "px)"; }
   function richteWegweiser() { if (Z.e || !breit() || vorspann) return; var b = $("#wegweiser").getBoundingClientRect(), top = b.top, left = b.left, eh = Haus.ort("chart").h; $("#wegweiser").className = eh < 62 ? "knapp" : eh < 79 ? "eng" : ""; alle("#wegweiser li").forEach(function (li) { var o = Haus.ort(li.getAttribute("data-e")); li.style.transform = "translateY(" + (o.y - top).toFixed(1) + "px)"; li.style.setProperty("--lx", (o.x - left).toFixed(1) + "px"); }); }
@@ -521,7 +529,7 @@
   function baueHaus() {
     var c = $("#haus"); try { if (!window.WebGL2RenderingContext || window.NB_OHNE3D) throw 0; } catch (e) { return ohne(); }
     try { if (!Haus.start({ canvas: c, ruhig: ruhig, etagen: ETAGEN.map(function (e) { return { id: e.id, nr: e.nr, name: e.name, wert: schilder()[e.id], farbe: e.farbe }; }), daten: hausDaten(), nachBild: function () { if (himmel && !hoehe0 && !Z.e && !vorspann && Haus.fahrt() >= 1) himmel.male(); if (!vorspann && mitVorspann && Haus.fahrt() > .8) textZeigen(); richteWegweiser(); setzeSchild(); } })) return ohne(); } catch (e) { if (window.console) console.error(e); return ohne(); }
-    haus = true;
+    haus = true; try { NBBuero.start3d(); } catch (e) { if (window.console) console.error(e); }          // geht im Buero etwas schief, steht das Haus trotzdem
     if (mitVorspann && !Z.e && !document.hidden) {
       vorspann = true; Haus.geheZu("logo", { x: 0, y: 0, w: innerWidth, h: innerHeight }, true); var zu = function (kurz) { if (!vorspann) return; vorspann = false; Haus.geheZu(Z.e || null, flaeche(), false, kurz === 1 ? 700 : 2100); ["pointerdown", "keydown", "wheel"].forEach(function (n) { removeEventListener(n, eilig); }); }, eilig = function () { zu(1); }; ["pointerdown", "keydown", "wheel"].forEach(function (n) { addEventListener(n, eilig); }); setTimeout(zu, 1100);
     } else { textZeigen(); kamera(true); }
@@ -542,7 +550,7 @@
     if (a.length > 1 && a[a.length - 1].p < -.5) { var v = a[a.length - 1]; L.push(["b" + v.bot.id, "Mein Trade liegt " + geld(v.p) + " im Minus." + (v.s ? " Bei " + pr(v.s) + " steige ich aus." : ""), "#trades/" + v.bot.id]); }
     var r = a.slice().sort(function (x, y) { return y.t - x.t; })[0]; if (r && jetzt() - r.t < 86400) L.push(["b" + r.bot.id, "Ich bin " + seit(r.t) + " bei " + pr(r.e) + (r.d > 0 ? " eingestiegen und setze auf steigende Kurse." : " eingestiegen und setze auf fallende Kurse."), "#trades/" + r.bot.id]);
     if (s.alle.length) L.push(["welt1", s.fuer.length + " Zeichen sprechen gerade für " + MN() + ", " + s.gegen.length + " dagegen.", "#welt"]); var pk = pokale(), p0 = pk[0], p1 = pk[1]; if (p1 && +dat(jetzt(), { day: "numeric" }).replace(/\D/g, "") < 6) L.splice(gr ? 1 : 0, 0, ["bots5", "Der Pokal für " + p1.name + " geht an " + p1.l[0].n + "!", "#bots/pokale"]); else if (p0 && p0.offen) L.push(["bots4", "Beim Pokal für " + p0.name + " liegt gerade " + p0.l[0].n + " vorn.", "#bots/pokale"]);
-    var w = NBHimmel.gerade(); if (w) L.push(["welt3", w]); return L;
+    var w = NBHimmel.gerade(); if (w) L.push(["welt3", w]); L.push(["ich", NBBuero.rede(), "#buero"]); return L;
   }
   function textZeigen() { mitVorspann = false; document.body.classList.remove("vorspann"); }
   function ohne() { textZeigen(); document.body.classList.add("ohne3d"); $("#wegweiser").classList.add("nur"); }
@@ -555,22 +563,22 @@
     var a = ev.target.closest && ev.target.closest("a[href^='#']"); if (a && !ev.metaKey && !ev.ctrlKey && !ev.shiftKey) { ev.preventDefault(); gehe(a.getAttribute("href").slice(1)); return; }
     var mz = ev.target.closest && ev.target.closest("[data-muenze]"); if (mz) { var mzu = mz.getAttribute("data-zu"); if (mzu) gehe(mzu); wechsle(mz.getAttribute("data-muenze")); return; }
     var s = ev.target.closest && ev.target.closest("[data-setz]"); if (s) { var q = s.getAttribute("data-setz").split(":"); setze(q[0], q[1]); return; }
-    if (haus && (ev.target.id === "haus" || ev.target.id === "frei" || ev.target.id === "start" || ev.target.id === "platz")) klickHaus(ev);
+    if (haus && (ev.target.id === "haus" || ev.target.id === "frei" || ev.target.id === "tafel" || ev.target.id === "start" || ev.target.id === "platz")) klickHaus(ev);
   });
   function heim() { gehe(""); }
   function klickHaus(ev) {
     var id = Haus.treffer(ev.clientX, ev.clientY); if (vorspann) return; if (id === "dach" && !Z.e && D.ki && window.NBKI) { NBKI.auf(); return; } if (!id || id === "dach") { if (Z.e && breit() && !id) heim(); return; }
     if (id === "trades" && Z.e === "trades") { var b = Haus.agentBei(ev.clientX, ev.clientY, id); if (b) { gehe("trades/" + b); return; } }
-    if (id !== Z.e || Z.b) gehe(id);
+    if (id === "buero" && Z.e === id && NBBuero.tipp(ev.clientX, ev.clientY)) return; if (id !== Z.e || Z.b) gehe(id);
   }
   addEventListener("pointermove", function (ev) {
     if (!haus || ev.pointerType === "touch") return; var z = ev.target, im = z.id === "haus" || z.id === "start" || z.id === "platz" || z.id === "frei"; if (!Z.e && breit()) Haus.maus(ev.clientX / innerWidth * 2 - 1, 1 - ev.clientY / innerHeight * 2); else Haus.maus(0, 0);
-    var id = im && !vorspann ? Haus.treffer(ev.clientX, ev.clientY) : null, li = z.closest && z.closest("#wegweiser li"); var dach = id === "dach" && !Z.e && !!D.ki; if (id === "dach") id = null; if (li) id = li.getAttribute("data-e"); Haus.hover(id); $("#haus").style.cursor = document.body.style.cursor = (id || dach) && im ? "pointer" : ""; alle("#wegweiser li").forEach(function (l) { l.firstChild.classList.toggle("an", l.getAttribute("data-e") === id); });
+    var id = im && !vorspann ? Haus.treffer(ev.clientX, ev.clientY) : null, li = z.closest && z.closest("#wegweiser li"); var dach = id === "dach" && !Z.e && !!D.ki; if (id === "dach") id = null; if (li) id = li.getAttribute("data-e"); Haus.hover(id); $("#haus").style.cursor = document.body.style.cursor = (id || dach) && im && (Z.e !== "buero" || id !== Z.e || NBBuero.unter(ev.clientX, ev.clientY)) ? "pointer" : ""; alle("#wegweiser li").forEach(function (l) { l.firstChild.classList.toggle("an", l.getAttribute("data-e") === id); });
     if (Z.e === "trades") { var b = im && id === "trades" ? Haus.agentBei(ev.clientX, ev.clientY, "trades") : null, tr = z.closest && z.closest('#inhalt a[href^="#trades/"]'); if (tr) b = tr.getAttribute("href").split("/")[1]; b = b || Z.b; if (b !== hatSchild) schild(b); }
   }, { passive: true });
   addEventListener("keydown", function (ev) {
     if (ev.metaKey || ev.ctrlKey || ev.altKey || /INPUT|TEXTAREA|SELECT/.test((ev.target || {}).tagName || "")) return;
-    if (ev.key === "Escape" && Z.e) { if (Z.b) gehe(Z.e); else heim(); } else if (/^[0-7]$/.test(ev.key)) gehe(ETAGEN[+ev.key].id);
+    if (ev.key === "Escape" && Z.e) { if (Z.b) gehe(Z.e); else heim(); } else if (/^[0-8]$/.test(ev.key)) gehe(ETAGEN[+ev.key].id);
   });
   $("#rolle").addEventListener("scroll", pausePruefen, { passive: true }); addEventListener("scroll", pausePruefen, { passive: true });
 
@@ -583,7 +591,7 @@
   if (/^https?:$/.test(location.protocol)) setTimeout(function () { var l = document.createElement("link"); l.rel = "prefetch"; l.href = "aktien.html"; document.head.appendChild(l); }, 6000);
 
   // ================================================================ Aktuell halten
-  function neuMalen(mitHaus) { if (window.NBKI) NBKI.pruefe(); maleStart(); maleWegweiser(); maleStand(); if (Z.e) { var R = $("#rolle"), y = R.scrollTop; if (!$("#inhalt").contains(document.activeElement)) { fuelle(); R.scrollTop = y; } } if (haus && mitHaus) { Haus.daten(hausDaten()); richteWegweiser(); } }
+  function neuMalen(mitHaus) { if (window.NBKI) NBKI.pruefe(); maleStart(); maleWegweiser(); maleStand(); if (Z.e === "buero") NBBuero.frisch(); else if (Z.e) { var R = $("#rolle"), y = R.scrollTop; if (!$("#inhalt").contains(document.activeElement)) { fuelle(); R.scrollTop = y; } } if (haus && mitHaus) { Haus.daten(hausDaten()); richteWegweiser(); } }
   // Neu laden, ohne dass man seine Stelle verliert
   var aktion = 0, geladen = jetzt(); ["pointerdown", "wheel", "keydown", "touchmove"].forEach(function (n) { addEventListener(n, function () { aktion = jetzt(); }, { passive: true }); });
   function neuLaden() { try { sessionStorage.setItem("nb_stand", JSON.stringify({ y: $("#rolle").scrollTop, z: Z, h: weg, t: jetzt() })); } catch (e) { } location.reload(); }

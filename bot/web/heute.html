@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<script>(function () { function alt() { if (/^#(?!chef\/|neue$|woche$)./.test(location.hash) || /[?&]m=/.test(location.search)) location.replace("krypto.html" + location.search + location.hash); } alt(); addEventListener("hashchange", alt); })();</script>
+<script>(function () { function alt() { if (/^#(?!chef\/|neue$|wuensche$|woche$)./.test(location.hash) || /[?&]m=/.test(location.search)) location.replace("krypto.html" + location.search + location.hash); } alt(); addEventListener("hashchange", alt); })();</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>NecroBull Heute</title>
 <meta name="description" content="Das Wichtigste von heute: Krypto, Aktien und Reisen. Kein echtes Geld, keine Anlageberatung.">
@@ -32,7 +32,9 @@ var D=__DATEN__;
     <section class="spalte" id="h_reisen" aria-labelledby="t_reisen"></section>
   </div>
   <section id="woche" class="breit" aria-labelledby="t_woche" hidden></section>
+  <section id="buero" class="breit" aria-labelledby="t_buero"><h2 id="t_buero">Dein Büro</h2><div class="u-raster"><article id="b_bot" class="u-karte"></article><article id="b_spiel" class="u-karte"></article></div></section>
   <section id="urlaub" class="breit" aria-labelledby="t_urlaub"><h2 id="t_urlaub">Euer Urlaub</h2><div class="u-raster"><article id="u_haus" class="u-karte" hidden></article><article id="u_wahl" class="u-karte"></article></div></section>
+  <section id="wunsch" class="breit" hidden><p><b>Fehlt dir hier etwas oder klappt etwas nicht?</b> Schreib es, das kommt direkt an.</p><button type="button" class="u-los" data-u="wunsch">Wunsch schicken</button></section>
   <footer id="fuss" class="breit"><p class="klein">Papierkonten, kein echtes Geld. Keine Anlageberatung. <a href="krypto.html#info">Über die Seite</a></p></footer>
 </main>
 <noscript><p class="ohnejs">Diese Seite braucht JavaScript. Bitte im Browser einschalten.</p></noscript>

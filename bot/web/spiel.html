@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Bullenlauf, NecroBull</title>
+<meta name="description" content="Mini-Spiel: Ein Bulle springt über fallende Kurse.">
+<meta name="theme-color" content="#0a0f28">
+<link rel="icon" href="app/btc-192.png">
+<link rel="manifest" href="app.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="app/btc-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="NecroBull">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<style>/*CSS*/</style>
+</head>
+<body class="spielseite">
+<script>/*HANDY*/</script>
+<main id="spiel">
+  <div id="sp-himmel" aria-hidden="true"></div>
+  <canvas id="bahn" aria-label="Spielfeld"></canvas>
+  <div id="sp-oben"><p id="sp-punkte"><b id="sp-zahl">0</b><span id="sp-rekord"></span><span id="sp-extra"></span></p><div class="sp-tasten"><button type="button" class="sp-rund" data-sp="ton" aria-label="Ton ausschalten" id="sp-ton"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.500 9.500v5h3.700l5 4V5.500l-5 4z"/><path class="kl-an" d="M16.200 9a4.300 4.300 0 0 1 0 6M18.700 6.400a8 8 0 0 1 0 11.200"/><path class="kl-aus" d="m16.300 9.700 4.600 4.600M20.900 9.700l-4.600 4.600"/></svg></button><button type="button" class="sp-rund" data-sp="pause" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.500 6v12M15.500 6v12"/></svg></button></div></div>
+  <p id="sp-meldung" role="status"></p>
+  <p id="sp-tipp" hidden>Tippen springt, länger drücken springt höher</p>
+  <section id="sp-karte" aria-labelledby="sp-titel" hidden></section>
+</main>
+<noscript><p class="ohnejs">Das Spiel braucht JavaScript. Bitte im Browser einschalten.</p></noscript>
+<script>/*THREE*/</script>
+<script>/*APP*/</script>
+</body>
+</html>

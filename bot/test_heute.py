@@ -45,7 +45,11 @@ def test_luecken():
 
 def test_seite():
     o = H.daten(ordner(), T); s = H.html(o); assert not re.search(r"/\*(CSS|HANDY|APP)\*/|__(DATEN|SCHRIFT_TAFEL|SCHRIFT_TEXT)__", s) and "Neue <\\/script> Meldung" in s and "Neue </script>" not in s and s.count("<script>") == s.count("</script>") == 4
-    assert "three" not in s[:4000].lower() and len(s) < 300000 and 'href="krypto.html"' in s and o["bau"] == H.bau()
+    assert "three" not in s[:4000].lower() and len(s) < 380000 and 'href="krypto.html"' in s and o["bau"] == H.bau()
+
+
+def test_spiel():
+    s = H.html_spiel(); assert not re.search(r"/\*(CSS|HANDY|APP|THREE)\*/|__(DIENST|SCHRIFT_TAFEL|SCHRIFT_TEXT)__", s) and s.count("<script>") == s.count("</script>") == 3 and all(x in s for x in ("var NBLauf", "var NBFigur", "var Haus", "var NBKlang", "Bullenlauf")) and len(s) < 1300000
 
 
 def test_orte_ab_muenchen():

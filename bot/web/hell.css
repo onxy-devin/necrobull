@@ -60,10 +60,12 @@
 .ktun a.haupt{display:inline-flex;align-items:center;text-decoration:none}
 /* Schalter fuer Hell und Dunkel (beide Modi) */
 #modus{display:grid;place-items:center;width:38px;height:38px;margin:-9px 0;border:0;border-radius:50%;background:none;color:var(--text);cursor:pointer;flex:none}#modus:hover{background:rgba(120,140,220,.22)}#modus svg,.moduswahl svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-#kopf #mehr+#modus{margin-left:-8px}.mitki #kopf #modus{margin-right:152px}.mitki #kopf #mehr{margin-right:0}
+#kopf #mehr+#modus,#kopf #mehr+#klang{margin-left:-8px}
+#klang{display:grid;place-items:center;width:38px;height:38px;margin:-9px -10px -9px 0;border:0;border-radius:50%;background:none;color:var(--text);cursor:pointer;flex:none}#klang:hover{background:rgba(120,140,220,.22)}#klang svg,.s-ort svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.kl-an,[aria-pressed=true]>svg .kl-aus{display:none}[aria-pressed=true]>svg .kl-an{display:inline}
+.tagesseite #klang{display:none}.kl-was{color:var(--leise);font-size:15.5px}.moduswahl.klangwahl{padding-top:0}#inhalt .klangwahl{padding-top:12px}.mitki #kopf #modus{margin-right:152px}.mitki #kopf #mehr{margin-right:0}
 .moduswahl{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:18px var(--rand);max-width:720px;margin:0 auto;pointer-events:auto}.moduswahl>b{font-weight:650}.moduswahl .wahl{margin:0;flex-wrap:nowrap}.moduswahl .wahl button{padding:9px 14px;font-size:15.5px}#inhalt .moduswahl{padding:12px 0 0}.moduswahl button[aria-pressed=true]{--f:#fff;--tinte:#0a1028}
 .hell .moduswahl button[aria-pressed=true]{--tinte:#fff}
-@media (max-width:999px){#modus{display:none}}
+@media (max-width:999px){#modus,#klang{display:none}}
 .hell .wohin input,.hell .wohin input::placeholder{color:var(--text)}.hell .wohinweg:hover{background:rgba(60,82,160,.14)}.hell .kihaus{background:rgba(255,190,30,.26)}
 .hell .treffen .siebknopf{background:#dbe3f7;color:#131a38}.hell .treffen .siebknopf:hover{background:#c9d5f2}
 @media (min-width:1000px){.hell .firma:not(.ohne3d) #auftrag{background:none}}

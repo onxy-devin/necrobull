@@ -1,0 +1,134 @@
+/* NecroBull: Geraeusche wie gerade draussen in Muenchen: Regen mit Tropfen, Schnee und Schritte darin, Wind, Donner, Voegel, Grillen, zur vollen Stunde Glocken, an Silvester Boeller.
+   Alles rechnet der Browser selbst aus (Web Audio), es gibt keine Tondateien. Das Wetter kommt aus himmel.js, dasselbe wie im Bild.
+   An und aus: Lautsprecher oben oder unter "Aussehen". Am Anfang ist es aus. Browser erlauben Ton erst nach dem ersten Tippen auf einer Seite, darauf wartet starte(). */
+var NBKlang = (function () {
+  "use strict";
+  var W = window, D_ = document, AC = W.AudioContext || W.webkitAudioContext, PI2 = Math.PI * 2, R = Math.random, HI = W.NBHimmel, an = false, gesagt = null, A = null, G = null, SG = null, welt = null, uhr = 0, weg = 0, PEGEL = 2.2;
+  try { gesagt = localStorage.getItem("nb_klang"); an = gesagt === "1"; } catch (e) { }
+
+  // ================================================================ Rohstoff: Rauschen und kurze Klaenge, einmal ausgerechnet
+  function puffer(A, s, f) { var n = Math.round(s * A.sampleRate), b = A.createBuffer(1, n, A.sampleRate); f(b.getChannelData(0), n, A.sampleRate); return b; }
+  function rauschen(A, s, art) {                                                          // laeuft im Kreis, die Naht ist ueberblendet
+    return puffer(A, s, function (d, n, sr) {
+      var k = Math.round(sr * .4), t = new Float32Array(n + k), a = 0, b0 = 0, b1 = 0, b2 = 0, i, w, m = 0; for (i = 0; i < n + k; i++) { w = R() * 2 - 1; if (art === "braun") { a = (a + .02 * w) / 1.02; t[i] = a * 3.2; } else if (art === "rosa") { b0 = .99765 * b0 + w * .099046; b1 = .963 * b1 + w * .2965164; b2 = .57 * b2 + w * 1.0526913; t[i] = (b0 + b1 + b2 + w * .1848) * .16; } else t[i] = w * .5; }
+      for (i = 0; i < n; i++) { d[i] = i < k ? t[i] * Math.sqrt(i / k) + t[n + i] * Math.sqrt(1 - i / k) : t[i]; m += d[i]; } m /= n; for (i = 0; i < n; i++) d[i] -= m;
+    });
+  }
+  function band(d, sr, f, q, mehr) {                                                      // Bandpass, direkt gerechnet. mehr: zum Original dazu statt ersetzen
+    var w = PI2 * f / sr, al = Math.sin(w) / (2 * q), a0 = 1 + al, b0 = al / a0, a1 = -2 * Math.cos(w) / a0, a2 = (1 - al) / a0, x1 = 0, x2 = 0, y1 = 0, y2 = 0, o = new Float32Array(d.length); for (var i = 0; i < d.length; i++) { var x = d[i], y = b0 * (x - x2) - a1 * y1 - a2 * y2; x2 = x1; x1 = x; y2 = y1; y1 = y; o[i] = y; } if (mehr) for (i = 0; i < d.length; i++) o[i] = o[i] + d[i] * mehr; return o;
+  }
+  function laut(d, m) { var x = 0, i; for (i = 0; i < d.length; i++) x = Math.max(x, Math.abs(d[i])); if (x) for (i = 0; i < d.length; i++) d[i] *= m / x; }
+  function tropfen(A, nr) { var f0 = 650 * Math.pow(3.6, (nr + R() * .6) / 8), auf = R() < .6 ? 1.5 + R() * .7 : .8, tau = .010 + R() * .022; return puffer(A, .16, function (d, n, sr) { var p = 0; for (var i = 0; i < n; i++) { var t = i / sr, h = Math.min(1, t / .0012) * Math.exp(-t / tau); p += PI2 * f0 * (1 + (auf - 1) * Math.min(1, t / .05)) / sr; d[i] = h * Math.sin(p) * .8 + (R() * 2 - 1) * Math.exp(-t / .0022) * .45; } laut(d, 1); }); }
+  function knirsch(A) {                                                                   // ein Schritt im Schnee: viele winzige Brueche, erst die Ferse, dann der Ballen
+    return puffer(A, .3, function (d, n, sr) { var g = 150 + R() * 60, i, k; for (k = 0; k < g; k++) { var b = R() < .42, t = b ? R() * R() * .075 : .095 + R() * R() * .13, a = (b ? .75 : 1) * Math.pow(R(), 2.2) * (1 - (b ? t / .1 : (t - .095) / .2)), s = Math.floor(t * sr), l = Math.floor(sr * (.0006 + R() * .0026)), f = PI2 * (900 + R() * 3600) / sr, p = R() * 6; for (i = 0; i < l * 4 && s + i < n; i++) d[s + i] += a * Math.exp(-i / l) * (Math.sin(p + f * i) * .6 + (R() * 2 - 1) * .7); } var o = band(d, sr, 1900, .55, .12); for (i = 0; i < n; i++) d[i] = o[i]; laut(d, 1); });
+  }
+  function kraehe(A) {                                                                    // "Krah", aus der Ferne
+    var f0 = 430 + R() * 90, lang = .26 + R() * .14; return puffer(A, lang + .06, function (d, n, sr) { var p = 0, i, r = 62 + R() * 22; for (i = 0; i < n; i++) { var t = i / sr, h = Math.min(1, t / .025) * (t < lang * .7 ? 1 : Math.max(0, 1 - (t - lang * .7) / (lang * .3 + .05))), f = f0 * (1.05 + .22 * Math.sin(Math.min(1, t / lang) * 2.6) - .25 * t / lang); p += f / sr; var s = (p % 1) * 2 - 1; d[i] = h * (s * (.62 + .38 * Math.sin(PI2 * r * t)) + (R() * 2 - 1) * .3); } var a = band(d, sr, 1250, 1.6), b = band(d, sr, 2350, 2.4); for (i = 0; i < n; i++) d[i] = a[i] + b[i] * .55; laut(d, 1); });
+  }
+  function grille(A, f) { return puffer(A, .13, function (d, n, sr) { for (var i = 0; i < n; i++) { var t = i / sr, k = Math.floor(t / .034), u = t - k * .034; d[i] = k < 3 && u < .024 ? Math.sin(PI2 * f * t) * Math.sin(Math.PI * u / .024) : 0; } }); }
+  function hall(A) { var n = Math.round(1.9 * A.sampleRate), b = A.createBuffer(2, n, A.sampleRate); for (var c = 0; c < 2; c++) { var d = b.getChannelData(c), l = 0; for (var i = 0; i < n; i++) { var t = i / A.sampleRate; l += ((R() * 2 - 1) - l) * (.55 - .4 * t / 1.9); d[i] = l * Math.exp(-t * 3.1) * (t < .012 ? 0 : 1) * .5; } } return b; }
+
+  // ================================================================ Die Welt: Schichten, die immer laufen, und Ereignisse, die immer wieder kommen. Laeuft auch in einem OfflineAudioContext, damit man sie pruefen kann (_probe)
+  function Welt(A, aus) {
+    var S = {}, B = {}, dran = {}, L = null, sr0 = A.currentTime; function gain(v, z) { var g = A.createGain(); g.gain.value = v; if (z) g.connect(z); return g; }
+    function filter(art, f, q, z) { var x = A.createBiquadFilter(); x.type = art; x.frequency.value = f; if (q) x.Q.value = q; if (z) x.connect(z); return x; }
+    function seite(v, z) { if (!A.createStereoPanner) return gain(1, z); var p = A.createStereoPanner(); p.pan.value = v; p.connect(z); return p; }
+    var raum = A.createConvolver(); raum.buffer = hall(A); raum.connect(gain(.9, aus)); B.weiss = rauschen(A, 3.1, "weiss"); B.rosa = rauschen(A, 6.3, "rosa"); B.braun = rauschen(A, 7.7, "braun"); B.tr = [0, 1, 2, 3, 4, 5, 6, 7].map(function (i) { return tropfen(A, i); }); B.kn = [0, 1, 2, 3, 4].map(function () { return knirsch(A); }); B.kr = [kraehe(A), kraehe(A)]; B.gr = [4150, 4420, 4010].map(function (f) { return grille(A, f); });
+    function schicht(name, b, fs, pan) { var g = gain(0, seite(pan || 0, aus)), z = g; fs.slice().reverse().forEach(function (f) { z = filter(f[0], f[1], f[2], z); }); var q = A.createBufferSource(); q.buffer = B[b]; q.loop = true; q.connect(z); q.start(0, R() * 2); S[name] = { g: g.gain, f: z.frequency, q: q }; }
+    schicht("stadt", "braun", [["lowpass", 420, .5]]); schicht("windL", "rosa", [["bandpass", 420, .8]], -.6); schicht("windR", "rosa", [["bandpass", 380, .8]], .6); schicht("pfeif", "rosa", [["bandpass", 720, 16]], .25);
+    schicht("regen", "weiss", [["highpass", 1100, .4], ["lowpass", 7800, .4]]); schicht("guss", "rosa", [["bandpass", 620, .5]]); schicht("flocken", "rosa", [["highpass", 2400, .5], ["lowpass", 6200, .5]]);
+    var PL = [-.9, -.6, -.3, 0, .3, .6, .9].map(function (v) { return seite(v, aus); }), RA = {}; function hin(g, pan, raumv) { g.connect(PL[Math.max(0, Math.min(6, Math.round((pan + .9) / .3)))]); if (raumv) g.connect(RA[raumv] || (RA[raumv] = gain(raumv, raum))); }          // feste Plaetze von links nach rechts: Bei vielen Tropfen spart das Rechenzeit
+    function ein(b, t, v, pan, raumv, tempo, tief) { var q = A.createBufferSource(), g = gain(v, null), z = g; q.buffer = b; if (tempo) q.playbackRate.value = tempo; if (tief) z = filter("lowpass", tief, .5, g); q.connect(z); hin(g, pan, raumv); q.start(Math.max(t, A.currentTime)); }
+    function ton(t, dauer, v, pan, raumv, art, f, form) {                                 // f: [[Zeit, Frequenz], ...], form: [[Zeit, Lautheit 0 bis 1], ...]
+      var o = A.createOscillator(), g = gain(0, null); o.type = art; t = Math.max(t, A.currentTime + .002); o.frequency.setValueAtTime(f[0][1], t); f.slice(1).forEach(function (p) { o.frequency.linearRampToValueAtTime(p[1], t + p[0]); }); g.gain.setValueAtTime(0, t); form.forEach(function (p) { g.gain.linearRampToValueAtTime(v * p[1], t + p[0]); }); o.connect(g); hin(g, pan, raumv); o.start(t); o.stop(t + dauer + .05);
+    }
+    function pause(a, b) { return a + R() * (b - a); }
+
+    // ---------------------------------------------------------------- Ereignisse: jedes setzt etwas in die Zukunft und sagt, wie lange es bis zum naechsten dauert
+    var E = {
+      tropfen: function (t) { ein(B.tr[Math.floor(R() * 8)], t, (.012 + R() * R() * .05) * L.tr, R() * 1.8 - .9, .12, .8 + R() * .5); return -Math.log(1 - R()) / L.dichte; },
+      boee: function (t) { var k = L.wind / 40, v = .35 + R() * .65, d = 1.2 + R() * 1.6; ["windL", "windR"].forEach(function (n, i) { var x = Math.max(0, v + (R() - .5) * .35); S[n].g.setTargetAtTime(L.w * x, t + i * .3, d); S[n].f.setTargetAtTime(260 + 420 * Math.min(1.4, k + .1) * x + (i ? 40 : 0), t + i * .3, d); }); S.pfeif.g.setTargetAtTime(L.pf * Math.max(0, v - .55) * 2, t + .2, d); S.pfeif.f.setTargetAtTime(560 + 420 * v, t + .2, d); return pause(1.6, 4.6); },
+      schritte: function (t) { var n = 9 + Math.floor(R() * 8), h = R() < .5 ? -1 : 1, ab = .5 + R() * .12, zwei = R() < .4; for (var i = 0; i < n; i++) { var k = i / (n - 1), nah = .3 + .7 * Math.sin(k * Math.PI), p = h * (k * 1.7 - .85); ein(B.kn[i % 5], t + i * ab + R() * .02, .085 * nah, p, .05, .92 + R() * .14, 1500 + 5200 * nah); if (zwei) ein(B.kn[(i + 2) % 5], t + i * ab + .21 + R() * .04, .055 * nah, p - h * .1, .05, 1.12 + R() * .14, 1500 + 4200 * nah); } return n * ab + pause(12, 38); },
+      meise: function (t) { var p = R() * 1.6 - .8, n = 3 + Math.floor(R() * 4), f = 4700 + R() * 900, v = .008 + R() * .012; for (var i = 0; i < n; i++) { var s = t + i * .3; ton(s, .1, v, p, .5, "sine", [[0, f], [.09, f * .98]], [[.012, 1], [.07, .8], [.1, 0]]); ton(s + .13, .13, v * 1.1, p, .5, "sine", [[0, f * .77], [.12, f * .75]], [[.012, 1], [.09, .8], [.13, 0]]); } return pause(7, 22) / L.vogel; },
+      spatz: function (t) { var p = R() * 1.8 - .9, n = 2 + Math.floor(R() * 6), v = .005 + R() * .010; for (var i = 0; i < n; i++) { var f = 3900 + R() * 1500, s = t + i * (.17 + R() * .1); ton(s, .07, v, p, .4, "triangle", [[0, f * .82], [.018, f * 1.16], [.065, f * .74]], [[.008, 1], [.04, .7], [.07, 0]]); } return pause(3, 11) / L.vogel; },
+      amsel: function (t) { var p = R() * 1.4 - .7, n = 4 + Math.floor(R() * 5), s = t, v = .014 + R() * .010; for (var i = 0; i < n; i++) { var f = 1650 + R() * 1250, d = .09 + R() * .2, z = f * (.84 + R() * .34); ton(s, d, v, p, .8, "sine", [[0, f], [d * .5, (f + z) / 2 * 1.03], [d, z]], [[.02, 1], [d * .75, .85], [d, 0]]); s += d + .03 + R() * .07; } for (i = 0; i < 4; i++) { var q = 4300 + R() * 2200; ton(s, .04, v * .35, p, .8, "sine", [[0, q], [.035, q * .85]], [[.006, 1], [.04, 0]]); s += .05; } return pause(5, 13) / L.vogel; },
+      kraehen: function (t) { var p = R() * 1.8 - .9, n = 2 + Math.floor(R() * 3), b = B.kr[R() < .5 ? 0 : 1], v = .02 + R() * .025; for (var i = 0; i < n; i++) ein(b, t + i * (.46 + R() * .08), v * (1 - i * .08), p, .9, .94 + R() * .1, 2600); return pause(22, 70); },
+      grillen: function (t) { [[-.6, .012], [.35, .010], [.8, .006]].forEach(function (g, i) { if (R() < .82) for (var c = 0; c < 2; c++) ein(B.gr[i], t + c * .52 + i * .13, g[1], g[0], .15); }); return 1.04; },
+      kauz: function (t) { var p = R() * 1.6 - .8, v = .020; ton(t, .75, v, p, 1, "sine", [[0, 760], [.2, 830], [.75, 780]], [[.08, .8], [.5, 1], [.75, 0]]); var s = t + 2.5; ton(s, .1, v * .5, p, 1, "sine", [[0, 760], [.1, 740]], [[.03, 1], [.1, 0]]); s += .32; for (var i = 0; i < 9; i++) ton(s + i * .085, .08, v * (.6 + .4 * i / 8), p, 1, "sine", [[0, 790], [.07, 815]], [[.02, 1], [.05, .8], [.08, 0]]); ton(s + .77, .5, v, p, 1, "sine", [[0, 815], [.5, 760]], [[.04, 1], [.3, .8], [.5, 0]]); return pause(35, 110); },
+      donner: function (t) { var nah = R(), q = A.createBufferSource(), f = filter("lowpass", 900, .6), g = gain(0, seite(R() * 1.2 - .6, aus)), d = 3.5 + R() * 4, s = t; q.buffer = B.braun; q.loop = true; q.connect(f); f.connect(g); g.connect(gain(.5, raum)); f.frequency.setValueAtTime(300 + 1300 * nah * nah, t); f.frequency.exponentialRampToValueAtTime(95, t + d); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.35 + .55 * nah, t + .05 + .5 * (1 - nah)); for (s = t + .7; s < t + d - .8; s += .35 + R() * .7) g.gain.linearRampToValueAtTime((.12 + R() * .55) * (1 - (s - t) / d), s); g.gain.linearRampToValueAtTime(0, t + d); q.start(t, R() * 3); q.stop(t + d + .1); return pause(13, 42); }
+    };
+    function glocke(t, n) { var T = [[.5, .55, 9], [1, .8, 7], [1.19, .5, 4.5], [1.5, .3, 3], [2, .55, 2.8], [2.74, .22, 1.6], [3.01, .16, 1.3], [4.2, .08, .7]], f0 = 208; for (var i = 0; i < n; i++) T.forEach(function (p) { var o = A.createOscillator(), g = gain(0, null), s = t + i * 1.9; o.frequency.value = f0 * p[0]; g.gain.setValueAtTime(0, s); g.gain.linearRampToValueAtTime(.020 * p[1], s + .008); g.gain.exponentialRampToValueAtTime(.00002, s + p[2]); o.connect(g); g.connect(aus); g.connect(gain(.7, raum)); o.start(s); o.stop(s + p[2] + .1); }); }
+    function knall(p, v) { var t = A.currentTime + .25 + R() * .3, q = A.createBufferSource(), f = filter("lowpass", 260 + R() * 500, .7), g = gain(0, seite(Math.max(-1, Math.min(1, p * 2 - 1)), aus)); q.buffer = B.braun; q.loop = true; q.connect(f); f.connect(g); g.connect(gain(.9, raum)); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime((v || .5) * (.5 + R() * .5), t + .006); g.gain.exponentialRampToValueAtTime(.0004, t + .7); q.start(t, R() * 4); q.stop(t + .8); if (R() < .5) for (var i = 0, s = t + .2; i < 18; i++) { s += R() * .06; ein(B.tr[4 + Math.floor(R() * 4)], s, .012 * R(), p * 2 - 1, .3, 1.6 + R()); } }
+
+    return {
+      lage: function (l, gleich) {                                                        // l kommt aus lage(): was gerade zu hoeren sein soll
+        L = l; var t = A.currentTime, d = gleich ? .02 : 1.6, z = function (n, v) { S[n].g.setTargetAtTime(v, t, d); }; z("stadt", l.stadt); z("regen", l.regen); z("guss", l.guss); z("flocken", l.flocken); if (gleich) ["windL", "windR"].forEach(function (n) { S[n].g.setTargetAtTime(l.w * .6, t, d); });
+        Object.keys(E).forEach(function (k) { if (!l.kommt[k]) delete dran[k]; else if (dran[k] === undefined) dran[k] = t + .15 + R() * l.kommt[k]; });
+      },
+      plane: function (bis) { if (!L) return; Object.keys(dran).forEach(function (k) { var n = 0; if (dran[k] < A.currentTime - .5) dran[k] = A.currentTime + .05; while (dran[k] < bis && n++ < 400) dran[k] += Math.max(.004, E[k](dran[k])); }); }, glocke: glocke, knall: knall, stopp: function () { Object.keys(S).forEach(function (k) { try { S[k].q.stop(); } catch (e) { } }); }
+    };
+  }
+
+  // ================================================================ Vom Wetter zur Lage
+  function lage(w, t) {
+    var d = new Date(t || (HI ? HI.jetzt() : Date.now())), li = HI ? HI.licht(+d) : { tag: 1, nacht: 0, abend: 0 }, m = d.getMonth(), h = d.getHours(), g = w && typeof w.grad === "number" ? w.grad : m > 9 || m < 3 ? 2 : 16, a = w ? w.art : "", mm = w ? w.nass || 0 : 0, wind = w ? w.wind || 0 : 5, k = {}, l = { wind: wind, kommt: k, regen: 0, guss: 0, flocken: 0, vogel: 1, dichte: 1, tr: 1 }, naht = a === "regen" || a === "gewitter", liegt = w && typeof w.liegt === "number" ? w.liegt >= .01 : a === "schnee" && g <= 1, laut = Math.min(1, wind / 45);
+    l.stadt = .055 * (.35 + .65 * li.tag + .35 * li.abend) * (a === "schnee" || a === "nebel" ? .55 : 1); l.w = .012 + .30 * Math.pow(laut, 1.25); l.pf = wind > 28 ? .10 * Math.min(1, (wind - 28) / 30) : 0; k.boee = .1;
+    if (naht) { var s = Math.max(a === "gewitter" ? .75 : .28, Math.min(1, .28 + mm * .28)); l.regen = .012 + .070 * Math.pow(s, 1.4); l.guss = .035 * s * s; l.dichte = 5 + 20 * s; l.tr = .7 + .6 * s; k.tropfen = .1; if (a === "gewitter") k.donner = 5; }
+    if (a === "schnee") l.flocken = .0035 + .004 * Math.min(1, mm); if (a === "nebel" || !naht && a !== "schnee" && g > 1 && mm > 0) { k.tropfen = 2; l.dichte = .6; l.tr = .8; }
+    if (liegt && h >= 6 && h < 23) k.schritte = 3; var ruhig = !naht && a !== "schnee" && wind < 34;
+    if (ruhig && li.tag > .25) { l.vogel = a === "klar" ? 1 : .55; if (m >= 2 && m <= 7) { k.spatz = 4; k.meise = 7; } else if (m >= 8 && m <= 10) { k.spatz = 6; k.kraehen = 12; } else { k.kraehen = 7; if (a === "klar" || m > 0) { k.meise = 12; l.vogel = .4; } } } else if (a === "schnee" && li.tag > .5) k.kraehen = 25;
+    if (ruhig && m >= 2 && m <= 6 && (li.abend > .2 || li.tag > .05 && li.tag < .7)) k.amsel = 3; if (ruhig && li.nacht > .5) { if (m >= 5 && m <= 8 && g > 12) k.grillen = 1; else if ((m >= 9 || m <= 2) && wind < 22) k.kauz = 9; } return l;
+  }
+  function worte(w, t) {                                                                  // "Schnee und Schritte", das steht am Schalter
+    var l = lage(w, t), k = l.kommt, o = []; if (k.donner) o.push("Donner"); if (l.regen) o.push(l.dichte > 21 ? "starker Regen" : l.dichte > 13 ? "Regen" : "leichter Regen"); if (l.flocken) o.push("leiser Schneefall"); if (l.wind >= 38) o.push("starker Wind"); else if (l.wind >= 16) o.push("Wind"); if (k.schritte && o.length < 3) o.push("Schritte im Schnee"); if (!l.regen) { if (k.grillen) o.push("Grillen"); else if (k.amsel) o.push("eine Amsel"); else if (k.spatz) o.push("Vögel"); else if (k.kauz) o.push("ein Kauz"); else if (k.kraehen && o.length < 2) o.push("Krähen"); } if (!o.length) o.push("eine ruhige Stadt"); o = o.slice(0, 3); return o.length > 1 ? o.slice(0, -1).join(", ") + " und " + o[o.length - 1] : o[0];
+  }
+
+  // ================================================================ An und aus
+  function bereit() {                                                                     // legt die Tonspur an. Klappt nur, wenn gerade getippt wurde, sonst wartet sie
+    if (A || !AC) return !!A; try { if (navigator.audioSession) navigator.audioSession.type = "ambient"; } catch (e) { } try { A = new AC({ latencyHint: "playback" }); } catch (e) { try { A = new AC(); } catch (x) { A = null; return false; } }
+    var k = A.createDynamicsCompressor(); k.threshold.value = -14; k.ratio.value = 6; k.attack.value = .004; k.release.value = .3; k.connect(A.destination); G = A.createGain(); G.gain.value = 0; G.connect(k); SG = A.createGain(); SG.gain.value = .8; SG.connect(k); return true;
+  }
+  function frisch() { if (!welt || !HI) return; HI.wetter().then(function (w) { if (welt) welt.lage(lage(w)); }); }
+  function starte() {
+    if (!an || D_.hidden || !bereit()) return; if (A.state !== "running") { var p = A.resume(); if (p && p.then) p.then(function () { if (an && A.state === "running") los(); }, function () { }); return; } los();
+  }
+  function los() {
+    clearTimeout(weg); if (!welt) { welt = Welt(A, G); welt.lage(lage(HI && HI.jetztWetter()), true); frisch(); } if (uhr) return; var war = -1, n = 0; G.gain.cancelScheduledValues(A.currentTime); G.gain.setTargetAtTime(PEGEL, A.currentTime + .05, .7);
+    uhr = setInterval(function () {
+      if (!A || A.state !== "running") return; welt.plane(A.currentTime + 1.1); var d = new Date(HI ? HI.jetzt() : Date.now()), m = d.getMinutes(), s = D_.querySelector("#kimikro.an") ? 0 : W.speechSynthesis && speechSynthesis.speaking ? .22 : 1; if (s !== war) { if (war >= 0) G.gain.setTargetAtTime(PEGEL * s, A.currentTime, .15); war = s; } if (++n % 240 === 0) frisch();
+      if (m === 0 && d.getSeconds() < 3 && d.getHours() > 6 && d.getHours() < 22 && W.__nbglocke !== d.getHours()) { W.__nbglocke = d.getHours(); welt.glocke(A.currentTime + .1, d.getHours() % 12 || 12); }
+    }, 250);
+  }
+  function halt() { clearInterval(uhr); uhr = 0; if (!A || !G) return; G.gain.cancelScheduledValues(A.currentTime); G.gain.setTargetAtTime(0, A.currentTime, .12); clearTimeout(weg); weg = setTimeout(function () { if (A && !uhr && !spielt) try { A.suspend(); } catch (e) { } }, 700); }
+  function setze(ja, still) {
+    an = !!ja; gesagt = an ? "1" : "0"; try { localStorage.setItem("nb_klang", gesagt); } catch (e) { } if (an) starte(); else halt(); male(); if (still || !W.NBKonto) return; if (!an) return NBKonto.zettel("Geräusche sind aus."); (HI ? HI.wetter() : Promise.resolve(null)).then(function (w) { NBKonto.zettel("Wie gerade in München: " + worte(w) + "." + (ios ? " Hörst du nichts? Dann ist dein Gerät auf lautlos." : "")); });
+  }
+  var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
+
+  // ================================================================ Toene im Mini-Spiel (spiel.js). Sie gehen auch, wenn die Geraeusche noch nie angefasst wurden, aber nicht, wenn sie jemand ausgeschaltet hat
+  var spielt = false, RP = null;
+  function piep(t, f, d, v, art) { var o = A.createOscillator(), g = A.createGain(); o.type = art || "triangle"; o.frequency.setValueAtTime(f[0], t); for (var i = 1; i < f.length; i++) o.frequency.exponentialRampToValueAtTime(f[i], t + d * i / (f.length - 1)); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .008); g.gain.exponentialRampToValueAtTime(.0005, t + d); o.connect(g); g.connect(SG); o.start(t); o.stop(t + d + .03); }
+  function zisch(t, f1, f2, d, v) { RP = RP || rauschen(A, 1.5, "weiss"); var q = A.createBufferSource(), f = A.createBiquadFilter(), g = A.createGain(); q.buffer = RP; f.type = "bandpass"; f.Q.value = .8; f.frequency.setValueAtTime(f1, t); f.frequency.exponentialRampToValueAtTime(f2, t + d); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .01); g.gain.exponentialRampToValueAtTime(.0005, t + d); q.connect(f); f.connect(g); g.connect(SG); q.start(t, R()); q.stop(t + d + .03); }
+  var TON = {
+    sprung: function (t) { piep(t, [260, 560], .16, .16); }, doppel: function (t) { piep(t, [420, 900], .17, .15); }, muenze: function (t, n) { var k = Math.pow(1.0595, Math.min(12, n || 0)); piep(t, [988 * k], .07, .10); piep(t + .06, [1319 * k], .2, .11); }, landen: function (t) { zisch(t, 500, 180, .09, .16); },
+    aua: function (t) { zisch(t, 1800, 160, .5, .5); piep(t, [240, 62], .55, .3, "sawtooth"); }, schutz: function (t) { [523, 659, 784].forEach(function (f, i) { piep(t + i * .07, [f], .16, .12); }); }, gerettet: function (t) { zisch(t, 700, 2600, .3, .25); piep(t, [784, 392], .3, .14); }, rakete: function (t) { zisch(t, 300, 3200, 1.1, .4); piep(t, [120, 480], 1, .12, "sawtooth"); }, rekord: function (t) { [523, 659, 784, 1047, 784, 1047].forEach(function (f, i) { piep(t + i * .11, [f], i === 5 ? .6 : .16, .15); }); }, los: function (t) { piep(t, [523], .1, .12); piep(t + .1, [784], .18, .12); }
+  };
+  function ton(name, n) { if (gesagt === "0" || !TON[name] || !bereit()) return; spielt = true; if (A.state !== "running") A.resume(); TON[name](A.currentTime + .005, n); }
+
+  // ================================================================ Schalter: oben neben Hell und Dunkel, auf dem Handy unter "Aussehen", auf der Startseite auch im Bild
+  var LAUT = '<path d="M4.500 9.500v5h3.700l5 4V5.500l-5 4z"/>', SVG = '<svg viewBox="0 0 24 24" aria-hidden="true">' + LAUT + '<path class="kl-an" d="M16.200 9a4.300 4.300 0 0 1 0 6M18.700 6.400a8 8 0 0 1 0 11.200"/><path class="kl-aus" d="m16.300 9.700 4.600 4.600M20.900 9.700l-4.600 4.600"/></svg>';
+  function male() {
+    if (!AC) return; var k = D_.getElementById("kopf"), m = D_.getElementById("modus"), b = D_.getElementById("klang"); if (k && !b) { b = D_.createElement("button"); b.id = "klang"; b.type = "button"; b.setAttribute("data-klang", "um"); b.innerHTML = SVG; k.insertBefore(b, m && m.parentNode === k ? m : null); }
+    if (b) { b.setAttribute("aria-pressed", an); b.title = an ? "Geräusche ausschalten" : "Geräusche einschalten, wie draußen in München"; b.setAttribute("aria-label", b.title); }
+    var o = D_.querySelector("#strasse .s-ort"), t = o && o.querySelector("button"); if (o && !t) { t = D_.createElement("button"); t.type = "button"; t.setAttribute("data-klang", "um"); t.innerHTML = SVG + "<b></b>"; o.appendChild(t); } if (t) { t.setAttribute("aria-pressed", an); t.lastChild.textContent = an ? "Ton aus" : "Anhören"; }          // auf der Startseite direkt beim Wetter im Bild
+    Array.prototype.forEach.call(D_.querySelectorAll(".moduswahl"), function (m) { var z = m.nextElementSibling; if (!z || !z.classList.contains("klangwahl")) { z = D_.createElement("div"); z.className = "moduswahl klangwahl"; m.classList.contains("klangwahl") || m.parentNode.insertBefore(z, m.nextSibling); } if (m.classList.contains("klangwahl")) return; z.innerHTML = '<b>Geräusche</b><div class="wahl" role="group" aria-label="Geräusche"><button type="button" data-klang="0" aria-pressed="' + !an + '">Aus</button><button type="button" data-klang="1" aria-pressed="' + an + '">An</button></div><span class="kl-was">Klingt wie gerade draußen in München.</span>'; });
+  }
+  D_.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("[data-klang]"), k = b && b.getAttribute("data-klang"); if (!b) return; e.preventDefault(); e.stopPropagation(); setze(k === "um" ? !an : k === "1"); }, true);
+  ["pointerup", "touchend", "keydown", "click"].forEach(function (n) { D_.addEventListener(n, function () { if (an && (!uhr || !A || A.state !== "running")) starte(); }, { capture: true, passive: true }); });
+  D_.addEventListener("visibilitychange", function () { if (D_.hidden) { clearInterval(uhr); uhr = 0; if (A && G) { G.gain.cancelScheduledValues(A.currentTime); G.gain.value = 0; try { A.suspend(); } catch (e) { } } } else if (an && A) starte(); });
+  addEventListener("pagehide", function () { if (A) try { A.suspend(); } catch (e) { } }); addEventListener("storage", function (e) { if (e.key === "nb_klang") { gesagt = e.newValue; an = gesagt === "1"; if (!an) halt(); male(); } });
+  if (AC) { D_.addEventListener("DOMContentLoaded", function () { setTimeout(function () { male(); if (an) starte(); }, 0); }); addEventListener("nbklang", male); }
+
+  return { kann: !!AC, an: function () { return an; }, setze: setze, ton: ton, laut: function () { return gesagt !== "0"; }, knall: function (p) { if (an && welt && A && A.state === "running") welt.knall(p, .5); }, male: male, worte: worte, lage: lage,
+    _probe: function (w, t, s, sr) { var O = new (W.OfflineAudioContext || W.webkitOfflineAudioContext)(2, Math.round(s * (sr || 44100)), sr || 44100), g = O.createGain(); g.gain.value = PEGEL; g.connect(O.destination); var x = Welt(O, g); x.lage(lage(w, t), true); x.plane(s); return O.startRendering(); }, _stand: function () { return { an: an, laeuft: !!uhr, z: A ? A.state : "" }; } };
+})();

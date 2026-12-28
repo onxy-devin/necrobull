@@ -1,14 +1,14 @@
 """NecroBull: Startseite "Heute". Laeuft bei GitHub als Letztes und fasst zusammen, was die anderen Programme gerade geschrieben haben.
 Aufruf: python bot/heute.py public
 Liest daten.json, muenzen.json, aktien.json, reisen.json, reisen/hotels.json und reisen/verlauf.json. Fehlt etwas, fehlt nur dieser Teil.
-Schreibt index.html (die Startseite, ohne 3D, darum schnell), app.html (als App aufs Handy holen), abstimmung.html (die Seite hinter dem Link der Familien-Abstimmung) und heute.json. Die Krypto-Seite liegt daneben als krypto.html."""
+Schreibt index.html (die Startseite, ohne 3D, darum schnell), app.html (als App aufs Handy holen), abstimmung.html (die Seite hinter dem Link der Familien-Abstimmung), spiel.html (das Mini-Spiel) und heute.json. Die Krypto-Seite liegt daneben als krypto.html."""
 import hashlib, json, math, sys, time, traceback
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 WEB = Path(__file__).resolve().parent / "web"; BERLIN = ZoneInfo("Europe/Berlin")
-DATEIEN = ("heute.html", "seite.css", "heute.css", "hell.css", "konto.css", "himmel.css", "handy.js", "himmel.js", "konto.js", "heute.js", "app.html")
+DATEIEN = ("heute.html", "seite.css", "heute.css", "hell.css", "konto.css", "himmel.css", "handy.js", "himmel.js", "klang.js", "konto.js", "eigener.js", "heute.js", "app.html")
 MON = "Januar Februar März April Mai Juni Juli August September Oktober November Dezember".split()
 TAG = "Montag Dienstag Mittwoch Donnerstag Freitag Samstag Sonntag".split()
 
@@ -221,7 +221,7 @@ def daten(ordner, jetzt=None):
 def html(o):
     import seite as SE
     lies_ = lambda n: (WEB / n).read_text(encoding="utf-8"); css = "\n".join(lies_(n) for n in ("seite.css", "heute.css", "hell.css", "konto.css", "himmel.css")).replace("__SCHRIFT_TAFEL__", SE._b64("tafel.woff2")).replace("__SCHRIFT_TEXT__", SE._b64("text.woff2"))
-    return lies_("heute.html").replace("/*CSS*/", css).replace("/*HANDY*/", SE.handy()).replace("/*APP*/", lies_("heute.js")).replace("__DATEN__", json.dumps(o, separators=(",", ":"), ensure_ascii=False).replace("</", "<\\/"))
+    return lies_("heute.html").replace("/*CSS*/", css).replace("/*HANDY*/", SE.handy()).replace("/*APP*/", lies_("eigener.js") + "\n" + lies_("heute.js")).replace("__DATEN__", json.dumps(o, separators=(",", ":"), ensure_ascii=False).replace("</", "<\\/"))
 
 
 def html_app():
@@ -238,7 +238,14 @@ def html_wahl():
     return lies_("abstimmung.html").replace("/*CSS*/", css).replace("/*HANDY*/", SE.handy()).replace("/*WAHL*/", lies_("wahl.js"))
 
 
+def html_spiel():
+    """spiel.html: das Mini-Spiel "Bullenlauf" mit der eigenen Figur auf dem Bullen. Die 3D-Bausteine sind dieselben wie im Krypto-Haus."""
+    import seite as SE
+    lies_ = lambda n: (WEB / n).read_text(encoding="utf-8"); css = "\n".join(lies_(n) for n in ("seite.css", "hell.css", "konto.css", "himmel.css", "spiel.css")).replace("__SCHRIFT_TAFEL__", SE._b64("tafel.woff2")).replace("__SCHRIFT_TEXT__", SE._b64("text.woff2"))
+    return lies_("spiel.html").replace("/*CSS*/", css).replace("/*HANDY*/", SE.handy()).replace("/*THREE*/", lies_("three.min.js")).replace("/*APP*/", "\n".join(lies_(n) for n in ("haus.js", "feste.js", "figur.js", "spiel_kern.js", "spiel.js")))
+
+
 if __name__ == "__main__":
     p = Path(sys.argv[1] if len(sys.argv) > 1 else "public"); o = daten(p)
-    (p / "heute.json").write_text(json.dumps(o, separators=(",", ":"), ensure_ascii=False), encoding="utf-8"); s = html(o); (p / "index.html").write_text(s, encoding="utf-8"); (p / "app.html").write_text(html_app(), encoding="utf-8"); (p / "abstimmung.html").write_text(html_wahl(), encoding="utf-8")
+    (p / "heute.json").write_text(json.dumps(o, separators=(",", ":"), ensure_ascii=False), encoding="utf-8"); s = html(o); (p / "index.html").write_text(s, encoding="utf-8"); (p / "app.html").write_text(html_app(), encoding="utf-8"); (p / "abstimmung.html").write_text(html_wahl(), encoding="utf-8"); (p / "spiel.html").write_text(html_spiel(), encoding="utf-8")
     print("Heute: Startseite mit %d KB, %d Zeilen" % (len(s) // 1024, sum(len((o[k] or {}).get("z") or []) for k in ("krypto", "aktien", "reisen"))))
