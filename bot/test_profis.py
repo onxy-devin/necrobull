@@ -75,6 +75,16 @@ def test_indikatoren():
     assert P.buendeln([(0, 1, 5, 1, 2), (14400, 2, 9, 2, 3), (86400, 3, 4, 1, 1)], 86400) == [[0, 1, 9, 1, 3], [86400, 3, 4, 1, 1]]
 
 
+def test_monate():
+    """Pokal des Monats: Anfang und Ende je Kalendermonat nach deutscher Zeit, Trades zaehlen im Monat, in dem sie enden."""
+    from datetime import datetime
+    t = lambda *a: datetime(*a, tzinfo=P.BERLIN).timestamp()
+    class K: kurve = [(t(2026, 12, 5), 1000.0), (t(2026, 12, 31, 23, 59), 1040.0), (t(2027, 1, 1, 0, 0), 1040.0), (t(2027, 1, 20), 936.0), (t(2027, 2, 1, 0, 5), 990.0)]; trades = [{"t_aus": t(2026, 12, 31, 23, 30)}, {"t_aus": t(2027, 1, 1, 0, 30)}, {"t_aus": t(2027, 1, 9)}]
+    assert P._monate(K) == [[202612, 1000.0, 1040.0, 1], [202701, 1040.0, 936.0, 2], [202702, 936.0, 990.0, 0]], P._monate(K)
+    class L: kurve = []; trades = []
+    assert P._monate(L) == []
+
+
 if __name__ == "__main__":
     for n, f in sorted(globals().items()):
         if n.startswith("test_"): f(); print("ok  ", n)

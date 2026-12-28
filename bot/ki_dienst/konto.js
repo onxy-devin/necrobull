@@ -4,13 +4,13 @@
 // Passwort: Der Browser macht daraus mit 600.000 Runden PBKDF2 und einem Zufallswert je Konto einen Schluessel. Hier kommt nur dieser Schluessel an, und gespeichert wird davon nur ein Fingerabdruck.
 // E-Mail:   Sie dient nur zum Einloggen. Gespeichert wird nur ein Fingerabdruck, niemand kann daraus die Adresse ablesen. Mails verschickt der Dienst nicht.
 // Vergessen: Beim Registrieren gibt es einmal einen Notfall-Code. Damit setzt man ein neues Passwort.
-// Abstimmung: Wer den Code aus dem Link kennt (59 Bit Zufall), darf die Haeuser sehen und Sterne geben. Haeuser hineintun darf nur, wer eingeloggt ist.
+// Abstimmung: Wer den Code aus dem Link kennt (59 Bit Zufall), darf die Haeuser sehen, Sterne geben, einen Satz dazu schreiben und sagen, wann er Zeit hat. Haeuser hineintun darf nur, wer eingeloggt ist.
 //
-// POST /konto {tu: neu | salz | rein | ich | raus | passwort | not | weg, ...}
-// POST /wahl  {tu: lies | gast | stern | dabei | neu | haus | hausweg | name | loeschen | raus, ...}
+// POST /konto {tu: neu | salz | rein | ich | raus | passwort | not | figur | weg, ...}
+// POST /wahl  {tu: lies | gast | stern | satz | satzweg | tage | figur | dabei | neu | haus | hausweg | frist | name | loeschen | raus, ...}
 import { DurableObject } from "cloudflare:workers";
 
-const TAG = 86400000, SITZUNG = 180 * TAG, WAHL_ALT = 400 * TAG, MAX_KONTEN = 2000, MAX_WAHLEN = 20, MAX_HAEUSER = 24, MAX_LEUTE = 40, VERSUCHE = 8, SPERRE = 10 * 60000;
+const TAG = 86400000, SITZUNG = 180 * TAG, WAHL_ALT = 400 * TAG, MAX_KONTEN = 2000, MAX_WAHLEN = 20, MAX_HAEUSER = 24, MAX_LEUTE = 40, MAX_SAETZE = 240, MAX_JE = 5, MAX_TAGE = 62, FIGUREN = 24, VERSUCHE = 8, SPERRE = 10 * 60000;
 const ZEICHEN = "abcdefghjkmnpqrstuvwxyz23456789";                            // ohne 0, o, 1, l, i: die verwechselt man beim Abschreiben
 const CODE = /^[a-z2-9]{12}$/, B64 = /^[A-Za-z0-9_-]+$/;
 
@@ -34,6 +34,7 @@ export class Konten extends DurableObject {
     this.sql.exec("CREATE INDEX IF NOT EXISTS sitzung_id ON sitzung (id)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS wahl (id TEXT NOT NULL, code TEXT NOT NULL, name TEXT NOT NULL, chef INTEGER NOT NULL, t INTEGER NOT NULL, PRIMARY KEY (id, code))");
     this.sql.exec("CREATE TABLE IF NOT EXISTS merk (k TEXT PRIMARY KEY, v TEXT NOT NULL)");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS figur (id TEXT PRIMARY KEY, f INTEGER NOT NULL)");      // welche Figur jemand als Profilbild hat
   }
   eins(q, ...w) { return this.sql.exec(q, ...w).toArray()[0] || null; }
   geheim() {                                                                  // eigener Zufallsschluessel des Dienstes, entsteht beim ersten Mal und verlaesst ihn nie
@@ -55,9 +56,13 @@ export class Konten extends DurableObject {
     this.sql.exec("INSERT INTO sitzung (h, id, bis) VALUES (?, ?, ?)", await sha(s), id, jetzt + SITZUNG); return s;
   }
   async wer(s) {                                                              // {id, name} zu einer Sitzung oder null
-    if (!schluessel(s)) return null; const h = await sha(s), x = this.eins("SELECT s.bis, k.id, k.name, k.t FROM sitzung s JOIN konto k ON k.id = s.id WHERE s.h = ?", h), jetzt = Date.now();
+    if (!schluessel(s)) return null; const h = await sha(s), x = this.eins("SELECT s.bis, k.id, k.name, k.t, f.f FROM sitzung s JOIN konto k ON k.id = s.id LEFT JOIN figur f ON f.id = s.id WHERE s.h = ?", h), jetzt = Date.now();
     if (!x || x.bis < jetzt) return null; if (x.bis < jetzt + SITZUNG - 20 * TAG) this.sql.exec("UPDATE sitzung SET bis = ? WHERE h = ?", jetzt + SITZUNG, h);
-    return { id: x.id, name: x.name, t: x.t };
+    return { id: x.id, name: x.name, t: x.t, ...(x.f === null ? {} : { f: x.f }) };
+  }
+  gestalt(id) { const x = this.eins("SELECT f FROM figur WHERE id = ?", id); return x ? { f: x.f } : {}; }
+  async figur(a) {                                                            // Rueckgabe: auch die Abstimmungen, dort zeigt der Dienst danach dieselbe Figur
+    const w = await this.wer(a.s), f = figurNr(a.f); if (!w) return { fehler: "raus" }; if (f < 0) return { fehler: "anfrage" }; this.sql.exec("INSERT INTO figur (id, f) VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET f = excluded.f", w.id, f); return { ok: 1, f, id: w.id, l: this.wahlen(w.id) };
   }
   async da() { return this.eins("SELECT COUNT(*) AS n FROM konto").n >= 0; }
 
@@ -82,15 +87,15 @@ export class Konten extends DurableObject {
   gut(k) { if (k.fehl || k.sperre) this.sql.exec("UPDATE konto SET fehl = 0, sperre = 0 WHERE id = ?", k.id); }
   async rein(a) {
     const k = await this.suche(a.wer), f = await this.finger("pw:" + (k ? k.id : "niemand"), schluessel(a.pw) ? a.pw : ""); if (!k) return { fehler: "falsch" }; const z = this.gesperrt(k); if (z) return z;
-    if (f !== k.pw) return this.falsch(k); this.gut(k); return { s: await this.sitzung(k.id), id: k.id, name: k.name };
+    if (f !== k.pw) return this.falsch(k); this.gut(k); return { s: await this.sitzung(k.id), id: k.id, name: k.name, ...this.gestalt(k.id) };
   }
   async not(a) {
     const k = await this.suche(a.wer), c = klein(typeof a.code === "string" ? a.code : "").replace(/[^a-z0-9]/g, ""); if (!salzOk(a.salz) || !schluessel(a.neu)) return { fehler: "anfrage" }; if (!k) return { fehler: "falsch" }; const z = this.gesperrt(k); if (z) return z;
     if ((await this.finger("not:" + k.id, c)) !== k.notc) return this.falsch(k); const code = wort(16);
     this.sql.exec("UPDATE konto SET salz = ?, pw = ?, notc = ?, fehl = 0, sperre = 0 WHERE id = ?", a.salz, await this.finger("pw:" + k.id, a.neu), await this.finger("not:" + k.id, code), k.id);
-    this.sql.exec("DELETE FROM sitzung WHERE id = ?", k.id); return { s: await this.sitzung(k.id), id: k.id, name: k.name, not: code };
+    this.sql.exec("DELETE FROM sitzung WHERE id = ?", k.id); return { s: await this.sitzung(k.id), id: k.id, name: k.name, not: code, ...this.gestalt(k.id) };
   }
-  async ich(a) { const w = await this.wer(a.s); return w ? { id: w.id, name: w.name, seit: w.t, l: this.wahlen(w.id) } : { fehler: "raus" }; }
+  async ich(a) { const w = await this.wer(a.s); return w ? { id: w.id, name: w.name, seit: w.t, ...(w.f === undefined ? {} : { f: w.f }), l: this.wahlen(w.id) } : { fehler: "raus" }; }
   async raus(a) { const w = await this.wer(a.s); if (w) { if (a.alle) this.sql.exec("DELETE FROM sitzung WHERE id = ?", w.id); else this.sql.exec("DELETE FROM sitzung WHERE h = ?", await sha(a.s)); } return { ok: 1 }; }
   async pruefe(a, pw) {                                                       // eingeloggt und das Passwort noch einmal eingegeben
     const w = await this.wer(a.s); if (!w) return { f: { fehler: "raus" } }; const k = this.eins("SELECT * FROM konto WHERE id = ?", w.id), z = this.gesperrt(k); if (z) return { f: z };
@@ -102,7 +107,7 @@ export class Konten extends DurableObject {
   }
   async neuerCode(a) { const { k, f } = await this.pruefe(a, a.pw); if (f) return f; const code = wort(16); this.sql.exec("UPDATE konto SET notc = ? WHERE id = ?", await this.finger("not:" + k.id, code), k.id); return { not: code }; }
   async weg(a) {                                                              // loescht das Konto ganz. Rueckgabe: die Abstimmungen, um die sich der Dienst danach kuemmert
-    const { k, f } = await this.pruefe(a, a.pw); if (f) return f; const l = this.wahlen(k.id); for (const t of ["sitzung", "wahl", "konto"]) this.sql.exec("DELETE FROM " + t + " WHERE id = ?", k.id); return { ok: 1, id: k.id, l };
+    const { k, f } = await this.pruefe(a, a.pw); if (f) return f; const l = this.wahlen(k.id); for (const t of ["sitzung", "wahl", "figur", "konto"]) this.sql.exec("DELETE FROM " + t + " WHERE id = ?", k.id); return { ok: 1, id: k.id, l };
   }
   // ---------------------------------------------------------------- welche Abstimmungen zu einem Konto gehoeren
   wahlen(id) { return this.sql.exec("SELECT code AS c, name AS n, chef, t FROM wahl WHERE id = ? ORDER BY t DESC", id).toArray(); }
@@ -124,6 +129,7 @@ export function haus(x) {                                                     //
   if (x.t === "h") { if (!/^\d{3,9}$/.test(i) || !/^g\d{3,9}-d\d{3,9}$/.test(x.u || "")) return null; o.u = x.u; } else if (x.t === "b") { if (!/^\d{3,20}$/.test(i)) return null; } else { if (!/^[a-z0-9]{1,16}$/.test(i)) return null; o.u = netz(x.u); }
   if (BILD[x.t] && BILD[x.t].test(x.b || "") && !x.b.includes("..")) o.b = x.b; o.k = o.t + o.i; return o;
 }
+const figurNr = (v) => (Number.isInteger(v) && v >= 0 && v < FIGUREN ? v : -1), tagNr = (t) => Math.round(Date.parse(t + "T00:00:00Z") / TAG);
 const reisezeit = (a) => ({ von: DATUM.test(a.von || "") ? a.von : "", nn: Math.max(0, Math.min(60, Math.floor(Number(a.nn)) || 0)), pers: Math.max(0, Math.min(30, Math.floor(Number(a.pers)) || 0)) });
 
 export class Wahl extends DurableObject {
@@ -134,7 +140,7 @@ export class Wahl extends DurableObject {
   }
   async leer() { this.z = null; await this.ctx.storage.deleteAlarm(); await this.ctx.storage.deleteAll(); }
   async alarm() { this.z = null; await this.ctx.storage.deleteAll(); }                       // gut ein Jahr nichts mehr passiert: alles weg
-  zeig(w, ich) { return { v: w.v, n: w.n, von: w.von, nn: w.nn, pers: w.pers, chef: w.chef, cn: w.cn, h: w.h, p: Object.entries(w.p).map(([i, q]) => ({ i, n: q.n, s: q.s, t: q.t })), ...(ich ? { ich } : {}) }; }
+  zeig(w, ich) { return { v: w.v, n: w.n, von: w.von, nn: w.nn, pers: w.pers, chef: w.chef, cn: w.cn, h: w.h, k: w.k || [], ...(w.z ? { z: w.z } : {}), p: Object.entries(w.p).map(([i, q]) => ({ i, n: q.n, s: q.s, t: q.t, ...(q.f === undefined ? {} : { f: q.f }), ...(q.d ? { d: q.d } : {}) })), ...(ich ? { ich } : {}) }; }
   async werda(w, a) {                                                         // die Person hinter der Anfrage: eingeloggt (a.ki, vom Dienst geprueft) oder Gast mit eigenem Schluessel
     if (a.ki) return w.p["k" + a.ki] ? "k" + a.ki : ""; if (!schluessel(a.g)) return ""; const h = await sha(a.g); return (Object.entries(w.p).find(([, q]) => q.g === h) || [""])[0];
   }
@@ -142,17 +148,17 @@ export class Wahl extends DurableObject {
 
   async neu(a) {
     if (this.w()) return { fehler: "gibt" }; const h = []; for (const x of (Array.isArray(a.h) ? a.h : []).slice(0, MAX_HAEUSER)) { const o = haus(x); if (o && !h.some((y) => y.k === o.k)) h.push({ ...o, vi: "k" + a.ki, vn: a.kn, a: Date.now() }); }
-    const w = { v: 0, t: Date.now(), n: glatt(a.n, 40) || "Unser Urlaub", ...reisezeit(a), chef: "k" + a.ki, cn: a.kn, h, p: { ["k" + a.ki]: { n: a.kn, t: Date.now(), s: {} } } }; await this.merke(w); return this.zeig(w, "k" + a.ki);
+    const w = { v: 0, t: Date.now(), n: glatt(a.n, 40) || "Unser Urlaub", ...reisezeit(a), chef: "k" + a.ki, cn: a.kn, h, p: { ["k" + a.ki]: { n: a.kn, t: Date.now(), s: {}, ...(a.kf === undefined ? {} : { f: a.kf }) } } }; await this.merke(w); return this.zeig(w, "k" + a.ki);
   }
   async lies(a) { const w = this.w(); if (!w) return { fehler: "weg" }; if (a.v === w.v) return { v: w.v, gleich: 1 }; return this.zeig(w, await this.werda(w, a)); }
   async gast(a) {                                                             // Mitmachen ohne Konto: Name, und das Geraet bekommt einen Schluessel, damit niemand anders diese Sterne aendert
     const g = b64(zufall(32)), h = await sha(g), i = "g" + wort(8), w = this.w(); if (!w) return { fehler: "weg" }; const n = glatt(a.n, 24); if (!n) return { fehler: "nameform" }; if (!this.frei(w, n)) return { fehler: "name" }; if (Object.keys(w.p).length >= MAX_LEUTE) return { fehler: "voll" };
-    w.p[i] = { n, t: Date.now(), g: h, s: {} }; this.stimme(w, i, a); await this.merke(w); return { ...this.zeig(w, i), g };
+    const f = figurNr(a.f); w.p[i] = { n, t: Date.now(), g: h, s: {}, ...(f < 0 ? {} : { f }) }; this.stimme(w, i, a); if (a.x) this.schreib(w, i, a); if (a.d) this.kreuze(w, i, a); await this.merke(w); return { ...this.zeig(w, i), g };          // das Erste, was jemand angetippt hat, kommt gleich mit
   }
   stimme(w, i, a) { if (typeof a.k !== "string" || !w.h.some((x) => x.k === a.k)) return false; const p = Math.floor(Number(a.p)); if (p >= 1 && p <= 5) w.p[i].s[a.k] = p; else delete w.p[i].s[a.k]; w.p[i].t = Date.now(); return true; }
   einsteigen(w, a, h) {                                                       // mit Konto mitmachen. Hat das Geraet vorher als Gast abgestimmt (h = Fingerabdruck seines Schluessels), ziehen die Sterne um. Rueckgabe: 0 = war schon dabei, 1 = neu, -1 = voll
-    const i = "k" + a.ki; let neu = 0; if (!w.p[i]) { if (Object.keys(w.p).length >= MAX_LEUTE) return -1; w.p[i] = { n: a.kn, t: Date.now(), s: {} }; neu = 1; }
-    const alt = h && Object.keys(w.p).find((x) => w.p[x].g === h); if (alt) { w.p[i].s = { ...w.p[alt].s, ...w.p[i].s }; delete w.p[alt]; neu = 1; }
+    const i = "k" + a.ki; let neu = 0; if (!w.p[i]) { if (Object.keys(w.p).length >= MAX_LEUTE) return -1; w.p[i] = { n: a.kn, t: Date.now(), s: {}, ...(a.kf === undefined ? {} : { f: a.kf }) }; neu = 1; }
+    const alt = h && Object.keys(w.p).find((x) => w.p[x].g === h); if (alt) { const q = w.p[alt], m = w.p[i]; m.s = { ...q.s, ...m.s }; if (!m.d && q.d) m.d = q.d; if (m.f === undefined && q.f !== undefined) m.f = q.f; for (const x of w.k || []) if (x.p === alt) x.p = i; delete w.p[alt]; neu = 1; }
     if (!this.frei(w, w.p[i].n, i)) { let z = 2; while (!this.frei(w, a.kn + " " + z, i)) z++; w.p[i].n = a.kn + " " + z; }                  // ein Gast heisst schon so
     return neu;
   }
@@ -163,21 +169,50 @@ export class Wahl extends DurableObject {
     const h = schluessel(a.g) ? await sha(a.g) : "", w = this.w(); if (!w) return { fehler: "weg" }; if (!w.h.some((x) => x.k === a.k)) return { fehler: "haus" }; let i = a.ki ? "k" + a.ki : h && Object.keys(w.p).find((x) => w.p[x].g === h), neu = 0; if (!i) return { fehler: "wer" };
     if (a.ki && (neu = this.einsteigen(w, a, h)) < 0) return { fehler: "voll" }; this.stimme(w, i, a); await this.merke(w); return { ...this.zeig(w, i), ...(neu ? { neu } : {}) };
   }
+  async dran(a, pruef) {                                                      // wer handelt hier? Eingeloggte steigen dabei von allein ein, Gaeste haben einen Schluessel
+    const h = schluessel(a.g) ? await sha(a.g) : "", w = this.w(); if (!w) return { fehler: "weg" }; const f = pruef(w); if (f) return { fehler: f };
+    if (a.ki) { const neu = this.einsteigen(w, a, h); return neu < 0 ? { fehler: "voll" } : { w, i: "k" + a.ki, neu }; } const i = h && Object.keys(w.p).find((x) => w.p[x].g === h); return i ? { w, i, neu: 0 } : { fehler: "wer" };
+  }
+  async fertig({ w, i, neu }) { await this.merke(w); return { ...this.zeig(w, i), ...(neu ? { neu } : {}) }; }
+
+  // ---------------------------------------------------------------- ein Satz zu einem Haus
+  schreib(w, i, a) {
+    const x = glatt(a.x, 200), l = w.k || (w.k = []); if (!x || !w.h.some((y) => y.k === a.k)) return "anfrage"; if (l.length >= MAX_SAETZE || l.filter((y) => y.p === i && y.h === a.k).length >= MAX_JE) return "vielk"; l.push({ i: wort(8), p: i, h: a.k, x, t: Date.now() }); return "";
+  }
+  async satz(a) { const d = await this.dran(a, (w) => (!w.h.some((x) => x.k === a.k) ? "haus" : !glatt(a.x, 200) ? "leer" : "")); if (d.fehler) return d; const f = this.schreib(d.w, d.i, a); if (f && !d.neu) return { fehler: f }; const r = await this.fertig(d); return f ? { ...r, fehler: f } : r; }
+  async satzweg(a) {                                                          // den eigenen, der Chef jeden
+    const d = await this.dran(a, () => ""); if (d.fehler) return d; const x = (d.w.k || []).find((y) => y.i === a.i); if (!x) return this.zeig(d.w, d.i); if (x.p !== d.i && d.w.chef !== d.i) return { fehler: "darf" }; d.w.k = d.w.k.filter((y) => y !== x); return this.fertig(d);
+  }
+
+  // ---------------------------------------------------------------- wann haben alle Zeit? Der Chef legt den Zeitraum fest, jeder tippt seine Tage an ("0110...", ein Zeichen je Tag)
+  kreuze(w, i, a) { if (!w.z || typeof a.d !== "string" || a.d.length !== w.z.n || !/^[01]+$/.test(a.d)) return false; if (a.d.includes("1")) w.p[i].d = a.d; else delete w.p[i].d; w.p[i].t = Date.now(); return true; }
+  async tage(a) { const d = await this.dran(a, (w) => (!w.z ? "keinefrist" : typeof a.d !== "string" || a.d.length !== w.z.n || !/^[01]+$/.test(a.d) ? "anfrage" : "")); if (d.fehler) return d; this.kreuze(d.w, d.i, a); return this.fertig(d); }
+  async frist(a) {
+    const w = this.w(); if (!w) return { fehler: "weg" }; const i = "k" + a.ki; if (w.chef !== i) return { fehler: "darf" }; const n = Math.floor(Number(a.n)) || 0;
+    if (!n) { delete w.z; for (const q of Object.values(w.p)) delete q.d; } else {
+      if (!DATUM.test(a.von || "") || n < 1 || n > MAX_TAGE) return { fehler: "anfrage" }; const alt = w.z, ab = alt ? tagNr(a.von) - tagNr(alt.von) : 0; w.z = { von: a.von, n, nn: Math.max(0, Math.min(n - 1, Math.floor(Number(a.nn)) || 0)) };
+      for (const q of Object.values(w.p)) if (q.d) { let m = ""; for (let j = 0; j < n; j++) m += q.d[j + ab] === "1" ? "1" : "0"; if (m.includes("1")) q.d = m; else delete q.d; }          // der Zeitraum wandert, die schon angetippten Tage bleiben
+    } return this.fertig({ w, i, neu: 0 });
+  }
+  async figur(a) {                                                            // Gaeste waehlen selbst (g), bei Konten meldet es der Dienst (ki)
+    const f = figurNr(a.f), h = schluessel(a.g) ? await sha(a.g) : "", w = this.w(); if (!w) return { fehler: "weg" }; if (f < 0) return { fehler: "anfrage" }; const i = a.ki ? "k" + a.ki : h && Object.keys(w.p).find((x) => w.p[x].g === h); if (!i || !w.p[i]) return { fehler: "wer" }; if (w.p[i].f !== f) { w.p[i].f = f; await this.merke(w); } return this.zeig(w, i);
+  }
+
   async haus(a) {
     const w = this.w(); if (!w) return { fehler: "weg" }; const o = haus(a.h), i = "k" + a.ki; if (!w.p[i]) return { fehler: "wer" }; if (!o) return { fehler: "haus" }; if (w.h.some((x) => x.k === o.k)) return { ...this.zeig(w, i), schon: 1 }; if (w.h.length >= MAX_HAEUSER) return { fehler: "vieleh" };
     w.h.push({ ...o, vi: i, vn: w.p[i].n, a: Date.now() }); if (!w.von && a.von) Object.assign(w, reisezeit(a)); await this.merke(w); return this.zeig(w, i);
   }
   async hausweg(a) {
     const w = this.w(); if (!w) return { fehler: "weg" }; const i = "k" + a.ki, x = w.h.find((y) => y.k === a.k); if (!w.p[i]) return { fehler: "wer" }; if (!x) return this.zeig(w, i); if (x.vi !== i && w.chef !== i) return { fehler: "darf" };
-    w.h = w.h.filter((y) => y !== x); for (const q of Object.values(w.p)) delete q.s[x.k]; await this.merke(w); return this.zeig(w, i);
+    w.h = w.h.filter((y) => y !== x); for (const q of Object.values(w.p)) delete q.s[x.k]; if (w.k) w.k = w.k.filter((y) => y.h !== x.k); await this.merke(w); return this.zeig(w, i);
   }
   async tauf(a) { const w = this.w(); if (!w) return { fehler: "weg" }; if (w.chef !== "k" + a.ki) return { fehler: "darf" }; const n = glatt(a.n, 40); if (!n) return { fehler: "nameform" }; w.n = n; if (a.von !== undefined) Object.assign(w, reisezeit(a)); await this.merke(w); return this.zeig(w, w.chef); }
   async person(a) {                                                           // der Chef nimmt jemanden heraus, zum Beispiel einen doppelten Gast
-    const w = this.w(); if (!w) return { fehler: "weg" }; if (w.chef !== "k" + a.ki) return { fehler: "darf" }; if (a.i === w.chef || !w.p[a.i]) return this.zeig(w, w.chef); delete w.p[a.i]; await this.merke(w); return this.zeig(w, w.chef);
+    const w = this.w(); if (!w) return { fehler: "weg" }; if (w.chef !== "k" + a.ki) return { fehler: "darf" }; if (a.i === w.chef || !w.p[a.i]) return this.zeig(w, w.chef); delete w.p[a.i]; if (w.k) w.k = w.k.filter((y) => y.p !== a.i); await this.merke(w); return this.zeig(w, w.chef);
   }
   async loeschen(a) { const w = this.w(); if (!w) return { ok: 1 }; if (w.chef !== "k" + a.ki) return { fehler: "darf" }; await this.leer(); return { ok: 1 }; }
   async raus(a) {                                                             // aussteigen. Geht der Chef, uebernimmt der naechste mit Konto, sonst ist Schluss
-    const w = this.w(), i = "k" + a.ki; if (!w || !w.p[i]) return { ok: 1 }; delete w.p[i]; if (w.chef === i) { const n = Object.keys(w.p).find((x) => x[0] === "k"); if (!n) { await this.leer(); return { ok: 1, fort: 1 }; } w.chef = n; w.cn = w.p[n].n; } await this.merke(w); return { ok: 1 };
+    const w = this.w(), i = "k" + a.ki; if (!w || !w.p[i]) return { ok: 1 }; delete w.p[i]; if (w.k) w.k = w.k.filter((y) => y.p !== i); if (w.chef === i) { const n = Object.keys(w.p).find((x) => x[0] === "k"); if (!n) { await this.leer(); return { ok: 1, fort: 1 }; } w.chef = n; w.cn = w.p[n].n; } await this.merke(w); return { ok: 1 };
   }
 }
 
@@ -192,28 +227,30 @@ export async function konto(req, env, pfad, json) {
   const wer = req.headers.get("CF-Connecting-IP") || "unbekannt", bremse = pfad === "/konto" ? env.BREMSE_KONTO : env.BREMSE_WAHL;
   if (!env.KONTEN || !env.WAHLEN) return json(503, { fehler: "dienst" }); if (bremse && !(await bremse.limit({ key: wer })).success) return json(429, { fehler: "bremse" });
   let a; try { const roh = await req.text(); if (roh.length > 24000) return json(413, { fehler: "zulang" }); a = JSON.parse(roh); } catch { return json(400, { fehler: "anfrage" }); }
-  if (!a || typeof a !== "object" || Array.isArray(a) || typeof a.tu !== "string") return json(400, { fehler: "anfrage" }); for (const k of ["ki", "kn"]) delete a[k];                      // wer jemand ist, sagt nur der Speicher, nie die Anfrage
+  if (!a || typeof a !== "object" || Array.isArray(a) || typeof a.tu !== "string") return json(400, { fehler: "anfrage" }); for (const k of ["ki", "kn", "kf"]) delete a[k];                      // wer jemand ist, sagt nur der Speicher, nie die Anfrage
   try { const r = await (pfad === "/konto" ? kontoTu(env, a) : wahlTu(env, a)); return json(r && r.fehler ? STATUS[r.fehler] || 400 : 200, r || { fehler: "anfrage" }); }
   catch (e) { console.log("Konto:", a.tu, String((e && e.message) || e).slice(0, 160)); return json(503, { fehler: "dienst" }); }
 }
 async function kontoTu(env, a) {
   const K = konten(env); if (["neu", "salz", "rein", "not", "ich", "raus", "passwort", "neuerCode"].includes(a.tu)) return K[a.tu](a);
+  if (a.tu === "figur") { const r = await K.figur(a); if (r.ok) for (const x of r.l) try { await wahl(env, x.c).figur({ ki: r.id, f: r.f }); } catch (e) { console.log("Figur:", String(e).slice(0, 80)); } return r.ok ? { ok: 1, f: r.f } : r; }
   if (a.tu === "weg") { const r = await K.weg(a); if (r.ok) for (const x of r.l) { try { const q = await wahl(env, x.c).raus({ ki: r.id }); if (q.fort) await K.wahlFort(x.c); } catch (e) { console.log("Aussteigen:", String(e).slice(0, 80)); } } return r.ok ? { ok: 1 } : r; }
   return { fehler: "anfrage" };
 }
 async function wahlTu(env, a) {
   if (a.tu !== "neu" && !CODE.test(a.c || "")) return { fehler: "weg" };
   if (a.tu === "gast") return wahl(env, a.c).gast(a);
-  const K = konten(env), ich = a.s ? await K.wer(a.s) : null; if (a.s && !ich && a.tu !== "lies") return { fehler: "raus" }; if (ich) { a.ki = ich.id; a.kn = ich.name; }
+  const K = konten(env), ich = a.s ? await K.wer(a.s) : null; if (a.s && !ich && a.tu !== "lies") return { fehler: "raus" }; if (ich) { a.ki = ich.id; a.kn = ich.name; a.kf = ich.f; }
   const fort = async (r) => { if (ich && r.fehler === "weg") await K.wahlWeg(ich.id, a.c); return r; };      // gibt es nicht mehr: auch aus der Liste des Kontos nehmen
-  if (a.tu === "lies" || a.tu === "stern") { const r = await fort(await wahl(env, a.c)[a.tu](a)); if (r.neu && ich) await K.wahlDazu(ich.id, a.c, r.n, r.chef === "k" + ich.id); return r; }
+  if (a.tu === "figur" && !ich) return wahl(env, a.c).figur(a);               // mit Konto geht das ueber /konto, dann gilt es ueberall
+  if (["lies", "stern", "satz", "satzweg", "tage"].includes(a.tu)) { const r = await fort(await wahl(env, a.c)[a.tu](a)); if (r.neu && ich) await K.wahlDazu(ich.id, a.c, r.n, r.chef === "k" + ich.id); return r; }
   if (!ich) return { fehler: "raus" };                                        // ab hier nur eingeloggt
   if (a.tu === "neu") {
     if ((await K.wahlen(ich.id)).length >= MAX_WAHLEN) return { fehler: "vielew" }; const c = wort(12), r = await wahl(env, c).neu(a); if (r.fehler) return r; await K.wahlDazu(ich.id, c, r.n, true); return { ...r, c };
   }
   const W = wahl(env, a.c);
   if (a.tu === "dabei") { const r = await fort(await W.dabei(a)); if (!r.fehler && !(await K.wahlDazu(ich.id, a.c, r.n, r.chef === "k" + ich.id))) r.vielew = 1; return r; }
-  if (a.tu === "haus" || a.tu === "hausweg" || a.tu === "person") return fort(await W[a.tu](a));
+  if (["haus", "hausweg", "person", "frist"].includes(a.tu)) return fort(await W[a.tu](a));
   if (a.tu === "name") { const r = await W.tauf(a); if (!r.fehler) await K.wahlName(a.c, r.n); return r; }
   if (a.tu === "loeschen") { const r = await W.loeschen(a); if (!r.fehler) await K.wahlFort(a.c); return r; }
   if (a.tu === "raus") { const r = await W.raus(a); if (!r.fehler) { if (r.fort) await K.wahlFort(a.c); else await K.wahlWeg(ich.id, a.c); } return r; }

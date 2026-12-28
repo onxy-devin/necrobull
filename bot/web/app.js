@@ -96,6 +96,23 @@
   }
   var GRUND = { "Stop": "Stop erreicht", "Ziel": "Ziel erreicht", "Gewinn gesichert": "Gewinn mit nachgezogenem Stop gesichert", "Grid-Gewinn": "Stufe mit Gewinn verkauft", "alle Modelle raus": "alle Modelle ausgestiegen", "zurück an der Mittellinie": "Kurs zurück an der Mittellinie", "Trend gebrochen": "Trend gebrochen, alles geschlossen" };
 
+  // Pokal des Monats: Wer legt in einem Kalendermonat am meisten zu? Der Muenzwurf macht nicht mit, wer nicht gehandelt hat auch nicht. Neuester Monat zuerst
+  var MONAT = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
+  function pokale() {
+    var M = {}, lauf = 0; D.bots.forEach(function (b) { (b.mo || []).forEach(function (q) { lauf = Math.max(lauf, q[0]); }); }); if (!lauf) return [];
+    D.bots.forEach(function (b) { if (b.g === "kontrolle") return; (b.mo || []).forEach(function (q) { var e = q[0] === lauf ? konto(b) : q[2]; if (q[1] && (q[3] || Math.abs(e - q[1]) > .004)) (M[q[0]] = M[q[0]] || []).push({ b: b, n: b.n.replace(/ \(.*/, ""), w: 100 * (e / q[1] - 1) }); }); });
+    return Object.keys(M).map(Number).sort(function (a, b) { return b - a; }).map(function (k) { return { k: k, name: MONAT[k % 100 - 1], jahr: Math.floor(k / 100), offen: k === lauf, l: M[k].sort(function (a, b) { return b.w - a.w; }) }; });
+  }
+  function siege(id) { return pokale().filter(function (m) { return !m.offen && m.l[0].b.id === id; }); }
+  function monatRest(k) { var t = dat(jetzt(), { year: "numeric", month: "numeric", day: "numeric" }).split("."), j = Math.floor(k / 100), m = k % 100; if (+t[2] * 100 + +t[1] !== k) return 0; return new Date(j, m, 0).getDate() - +t[0]; }
+  var CUP = '<svg viewBox="0 0 64 72" aria-hidden="true"><path class="h" d="M15 14H6c0 13 4 20 13 22M49 14h9c0 13-4 20-13 22"/><path class="k" d="M14 8h36v14c0 13-7 21-18 21S14 35 14 22z"/><path class="g" d="M20 13h5v11c0 6 2 10 5 13-6-2-10-8-10-15z"/><path class="f" d="M28 42h8l2 12H26z"/><path class="s" d="M19 54h26v10H19z"/></svg>';
+  function pokalHtml() {
+    var L = pokale(), a = L[0]; if (!a) return ""; var rest = a.offen ? monatRest(a.k) : 0, fertig = L.filter(function (m) { return !m.offen; });
+    return '<section id="pokale"><h3>Pokal des Monats</h3><p class="leise">Wer in einem Monat am meisten zulegt, bekommt den Pokal. Der Münzwurf macht nicht mit.</p><ul class="vitrine">' + L.map(function (m) {
+      var x = m.l[0]; return '<li class="' + (m.offen ? "offen" : "gold") + '">' + CUP + "<p><b>" + m.name + (m.jahr !== a.jahr || m === a ? " " + m.jahr : "") + "</b>" + (m.offen ? "<span>" + (rest > 1 ? "Noch " + rest + " Tage" : rest === 1 ? "Noch 1 Tag" : "Der letzte Tag") + ", vorn liegt</span>" : "") + '<a href="#bots/' + x.b.id + '">' + esc(x.n) + '</a><span class="' + farbig(x.w, 1) + '">' + pz(x.w) + "</span></p></li>";
+    }).join("") + "</ul>" + (a.l.length > 1 ? "<p class='klein'>" + (a.offen ? "Dahinter: " : "Danach kamen: ") + a.l.slice(1, 3).map(function (x) { return esc(x.n) + " mit " + pz(x.w); }).join(" und ") + "." + (fertig.length ? "" : " Den ersten Pokal gibt es am Ersten des nächsten Monats.") + "</p>" : "") + "</section>";
+  }
+
   // ================================================================ Schilder im Haus und Saetze fuer den Wegweiser
   function schilder() {
     var o = offene(), t = grosse()[0], g = gesamt(), s = stimmen(), r = o.reduce(function (a, x) { return a + x.risiko; }, 0), n = neu24().length;
@@ -231,12 +248,12 @@
     inhalt: function () {
       if (Z.konten === "test") return "<section>" + wahl("konten", [["start", "Seit " + datum(D.reset)], ["test", "10-Jahre-Test"]], Z.konten) + "<p style='margin-top:18px'>So hätten die gleichen Regeln mit echten Kursen von 2017 bis Anfang Dezember 2026 abgeschnitten, Gebühren sind abgezogen. Rückgang heißt: So tief lag das Konto zwischendurch unter seinem Höchststand.</p>" + lebt("rang") +
         "<p class='klein'>Das ist keine Garantie. Die Regeln wurden mit Blick auf diese Jahre ausgesucht, in Zukunft fällt das Ergebnis meist schwächer aus. Für Arbitrage gibt es keine langen Funding-Daten, darum fehlt sie hier.</p></section>";
-      return "<section>" + (hatTest() ? wahl("konten", [["start", "Seit " + datum(D.reset)], ["test", "10-Jahre-Test"]], Z.konten) : "") + '<div class="bild" data-bild="gesamt"></div></section><section id="rennen"><h3>Bot-Rennen</h3><p class="leise">Wer weiter rechts läuft, hat mehr Geld auf dem Konto.</p><div class="bild" data-bild="rennen"></div></section><section><h3>Rangliste</h3>' + lebt("rang") + "<p class='klein'>Der Münzwurf ist die Kontrollgruppe: Bei ihm entscheidet der Zufall. Ein guter Bot muss ihn auf Dauer schlagen. Die ersten Wochen sagen noch wenig aus." + (hatTest() ? "" : " Einen langen Test über 10 Jahre gibt es bisher nur für Bitcoin.") + "</p></section>";
+      return "<section>" + (hatTest() ? wahl("konten", [["start", "Seit " + datum(D.reset)], ["test", "10-Jahre-Test"]], Z.konten) : "") + '<div class="bild" data-bild="gesamt"></div></section>' + pokalHtml() + '<section id="rennen"><h3>Bot-Rennen</h3><p class="leise">Wer weiter rechts läuft, hat mehr Geld auf dem Konto.</p><div class="bild" data-bild="rennen"></div></section><section><h3>Rangliste</h3>' + lebt("rang") + "<p class='klein'>Der Münzwurf ist die Kontrollgruppe: Bei ihm entscheidet der Zufall. Ein guter Bot muss ihn auf Dauer schlagen. Die ersten Wochen sagen noch wenig aus." + (hatTest() ? "" : " Einen langen Test über 10 Jahre gibt es bisher nur für Bitcoin.") + "</p></section>";
     }
   };
   function botDetail(b) {
     var o = b.off.length, l = b.lz, T = geschlossen().filter(function (t) { return t.bot.id === b.id; }), nx = naechste().filter(function (n) { return n.bot.id === b.id; });
-    return "<section><h3>" + (o ? "Offener Trade" : "Gerade kein Trade offen") + "</h3>" + (o ? lebt("botoffen") : "") + (nx.length ? "<p style='margin-top:10px'>" + nx.map(function (n) { return gross(satzNaechster(n)) + "."; }).join(" ") + "</p>" : o ? "" : "<p style='margin-top:10px'>Er wartet auf sein nächstes Signal.</p>") + "</section>" +
+    return (siege(b.id).length ? "<section class='gewonnen'>" + CUP + "<p>Pokal des Monats: " + siege(b.id).map(function (m) { return m.name + " " + m.jahr; }).join(", ") + "</p></section>" : "") + "<section><h3>" + (o ? "Offener Trade" : "Gerade kein Trade offen") + "</h3>" + (o ? lebt("botoffen") : "") + (nx.length ? "<p style='margin-top:10px'>" + nx.map(function (n) { return gross(satzNaechster(n)) + "."; }).join(" ") + "</p>" : o ? "" : "<p style='margin-top:10px'>Er wartet auf sein nächstes Signal.</p>") + "</section>" +
       '<section><h3>Konto</h3><div class="bild" data-bild="konto"></div></section>' +
       "<section><h3>So handelt er</h3><ul class='liste regeln'><li><b>Einstieg</b><span>" + esc(b.ein) + "</span></li><li><b>Ausstieg</b><span>" + esc(b.aus) + "</span></li><li><b>Risiko</b><span>" + esc(b.ri) + "</span></li></ul>" + (b.q ? "<p class='klein'><a href='" + esc(b.q) + "' target='_blank' rel='noopener noreferrer'>Quelle der Regel ansehen</a></p>" : "") + "</section>" +
       (l ? "<section><h3>10-Jahre-Test</h3><p class='leise'>Echte Kurse von 2017 bis Anfang Dezember 2026, nach Gebühren.</p><dl class='zahlen vier'><div><dt>im Jahr, im Schnitt</dt><dd class='" + farbig(l.pa, 1) + "'>" + pz(l.pa) + "</dd></div><div><dt>größter Rückgang</dt><dd>" + pct(l.dd, 0) + "</dd></div><div><dt>Trades mit Gewinn</dt><dd>" + pct(l.wr, 0) + "</dd></div><div><dt>so weit läuft der Kurs bei einem Gewinn</dt><dd>" + pct(l.gw) + "</dd></div></dl>" + jahre(l) + "<p class='klein'>Ergebnis je Jahr in Prozent. Das ist keine Garantie für die Zukunft.</p></section>" : "") +
@@ -344,7 +361,7 @@
         (UE ? "<section><h3>Bitcoin, Ethereum und Solana</h3><p style='margin-top:8px'>Die gleichen Bots handeln alle drei Münzen, jede mit eigenen Konten und je 1.000" + NB + "$ Spielgeld. Umschalten kannst du auf der Startseite und in jedem Stockwerk. Ethereum und Solana sind seit dem 27. Dezember 2026 dabei, einen langen Test gibt es bisher nur für Bitcoin.</p></section>" : "") +
         "<section><h3>Woher die Daten kommen</h3><p style='margin-top:8px'>Kurse, Funding und offene Positionen von OKX. Börsen und Zinsen von Yahoo Finance und der US-Notenbank. Angst und Gier von alternative.me, der Kryptomarkt von CoinGecko. Termine von bls.gov, federalreserve.gov und Forex Factory. Nachrichten von Cointelegraph, BTC-ECHO, Blocktrainer und der US-Notenbank.</p></section>" +
         (D.ki ? "<section><h3>KI fragen</h3><p style='margin-top:8px'>Die KI läuft bei Cloudflare und bekommt bei jeder Frage die aktuellen Zahlen dieser Seite. Cloudflare hebt die Fragen laut eigener Angabe nicht auf und trainiert nicht damit. Schreib trotzdem nichts Privates hinein. Es gibt ein kostenloses Tageslimit, danach geht es am nächsten Tag weiter. Sprichst du deine Frage ins Mikrofon, macht dein Browser daraus Text. Dafür schickt er die Aufnahme meistens an Apple oder Google.</p></section>" : "") +
-        (window.NBAPP ? NBAPP.info() : "") + "<section><h3>Wichtig</h3><p style='margin-top:8px'>Ein guter Test und ein gutes Papierkonto sind keine Garantie für echte Gewinne. Mit echtem Geld könnt ihr alles verlieren, was ihr einsetzt.</p></section>";
+        (window.NBHimmel ? NBHimmel.info() : "") + (window.NBAPP ? NBAPP.info() : "") + "<section><h3>Wichtig</h3><p style='margin-top:8px'>Ein guter Test und ein gutes Papierkonto sind keine Garantie für echte Gewinne. Mit echtem Geld könnt ihr alles verlieren, was ihr einsetzt.</p></section>";
     }
   };
 
@@ -478,7 +495,7 @@
       if (!war) { opener = document.activeElement; if (!breit()) scrollTo(0, 0); }
       if (a.e !== alt) { Z.mehr = 12; } fuelle(); maleAufzug(); T.hidden = false; document.body.classList.add("offen"); if (a.e !== alt || a.b !== altb) R.scrollTop = war && !breit() && R.scrollTop > innerHeight * .33 ? Math.round(innerHeight * .33) : 0; $("#start").setAttribute("inert", "");
       if (a.e !== alt || a.b !== altb) { var ti = $("#titel"); if (ti && !sofort) ti.focus({ preventScroll: true }); }
-      if (weg === "bots/rennen" && $("#rennen")) { var zumRennen = function () { var r = $("#rennen"); if (r && weg === "bots/rennen") R.scrollTop += r.getBoundingClientRect().top - R.getBoundingClientRect().top - (breit() ? 24 : 96); }; zumRennen(); setTimeout(zumRennen, 60); }
+      if ((weg === "bots/rennen" || weg === "bots/pokale") && $("#" + weg.slice(5))) { var wohin = weg, zumRennen = function () { var r = $("#" + wohin.slice(5)); if (r && weg === wohin) R.scrollTop += r.getBoundingClientRect().top - R.getBoundingClientRect().top - (breit() ? 24 : 96); }; zumRennen(); setTimeout(zumRennen, 60); }
     } else { T.hidden = true; document.body.classList.remove("offen"); $("#start").removeAttribute("inert"); schild(null); if (war) { maleStart(); maleWegweiser(); } if (war && opener && opener.focus && document.contains(opener)) opener.focus({ preventScroll: true }); }
     if (window.NBKI) NBKI.ort(); titel(); kamera(sofort); pausePruefen(); if (haus && a.e) schild(a.e === "trades" ? a.b : null);
   }
@@ -499,22 +516,39 @@
   function kalender() { var n = jetzt(), p = dat(n, { year: "numeric", month: "numeric", day: "numeric" }).split("."), m = +p[1] - 1, j = +p[2]; return { jahr: j, monat: m, name: dat(n, { month: "long", year: "numeric" }), heute: +p[0], termine: grosse().map(function (x) { return dat(x.t, { year: "numeric", month: "numeric", day: "numeric" }).split("."); }).filter(function (q) { return +q[1] - 1 === m && +q[2] === j; }).map(function (q) { return +q[0]; }) }; }
   function hausDaten() {
     var o = offene(), r = Math.abs(o.reduce(function (a, x) { return a + x.risiko; }, 0)), echte = D.bots.filter(function (b) { return b.g !== "kontrolle"; }).sort(function (a, b) { return aktiv(b) - aktiv(a) || konto(b) - konto(a); });
-    return { werte: schilder(), podest: echte.slice(0, 3).map(function (b) { return b.n.replace(/ \(.*/, ""); }), chart: D.k4, ticker: news().slice(0, 3).map(function (n) { return n.ti; }).join("  +++  ") || "Gerade keine neuen Meldungen", kalender: kalender(), ki: !!D.ki, ampel: stimmen().ampel, zeiger: Math.min(1, r / (D.bots.length * D.regel.start * D.regel.risiko / 100)), bots: D.bots.map(function (b) { return { id: b.id, r: b.off.length ? b.off[0].d : null }; }) };
+    return { werte: schilder(), pokale: pokale().filter(function (m) { return !m.offen; }).length, podest: echte.slice(0, 3).map(function (b) { return b.n.replace(/ \(.*/, ""); }), chart: D.k4, ticker: news().slice(0, 3).map(function (n) { return n.ti; }).join("  +++  ") || "Gerade keine neuen Meldungen", kalender: kalender(), ki: !!D.ki, ampel: stimmen().ampel, zeiger: Math.min(1, r / (D.bots.length * D.regel.start * D.regel.risiko / 100)), bots: D.bots.map(function (b) { return { id: b.id, r: b.off.length ? b.off[0].d : null }; }) };
   }
   function baueHaus() {
     var c = $("#haus"); try { if (!window.WebGL2RenderingContext || window.NB_OHNE3D) throw 0; } catch (e) { return ohne(); }
-    try { if (!Haus.start({ canvas: c, ruhig: ruhig, etagen: ETAGEN.map(function (e) { return { id: e.id, nr: e.nr, name: e.name, wert: schilder()[e.id], farbe: e.farbe }; }), daten: hausDaten(), nachBild: function () { if (!vorspann && mitVorspann && Haus.fahrt() > .8) textZeigen(); richteWegweiser(); setzeSchild(); } })) return ohne(); } catch (e) { if (window.console) console.error(e); return ohne(); }
+    try { if (!Haus.start({ canvas: c, ruhig: ruhig, etagen: ETAGEN.map(function (e) { return { id: e.id, nr: e.nr, name: e.name, wert: schilder()[e.id], farbe: e.farbe }; }), daten: hausDaten(), nachBild: function () { if (himmel && !hoehe0 && !Z.e && !vorspann && Haus.fahrt() >= 1) himmel.male(); if (!vorspann && mitVorspann && Haus.fahrt() > .8) textZeigen(); richteWegweiser(); setzeSchild(); } })) return ohne(); } catch (e) { if (window.console) console.error(e); return ohne(); }
     haus = true;
     if (mitVorspann && !Z.e && !document.hidden) {
       vorspann = true; Haus.geheZu("logo", { x: 0, y: 0, w: innerWidth, h: innerHeight }, true); var zu = function (kurz) { if (!vorspann) return; vorspann = false; Haus.geheZu(Z.e || null, flaeche(), false, kurz === 1 ? 700 : 2100); ["pointerdown", "keydown", "wheel"].forEach(function (n) { removeEventListener(n, eilig); }); }, eilig = function () { zu(1); }; ["pointerdown", "keydown", "wheel"].forEach(function (n) { addEventListener(n, eilig); }); setTimeout(zu, 1100);
     } else { textZeigen(); kamera(true); }
-    Haus.einzel(.02, 1); document.body.classList.add("bereit"); if (ruhig) { Haus.pause(true); } Haus.lauf(); if (Z.e === "trades" && Z.b) schild(Z.b);
+    Haus.einzel(.02, 1); document.body.classList.add("bereit"); if (ruhig) { Haus.pause(true); } Haus.lauf(); lebe(); if (Z.e === "trades" && Z.b) schild(Z.b);
+  }
+  // Himmel wie draussen, Wetter vor dem Haus und Figuren, die erzaehlen, was gerade los ist
+  var himmel = null, rede = null, hoehe0 = 0, turm0 = null;
+  function lebe() {
+    if (himmel || !window.NBHimmel) return; var c = $("#haus"), h = document.createElement("div"), d = document.createElement("canvas"); c.parentNode.insertBefore(h, c); c.parentNode.insertBefore(d, c.nextSibling); var frei = function () { return !Z.e && !vorspann && Haus.fahrt() >= 1; };
+    himmel = NBHimmel.hinter(h, { masse: function (w, hh) { if (frei() || !turm0) { hoehe0 = frei() ? Haus.boden() : 0; turm0 = Haus.turm(); } var t = turm0; return { hz: hoehe0 || hh * .9, licht: breit() ? [Math.max(.3, (t.x0 - 46) / w), .15] : [.71, Math.max(.1, (t.y0 - 42) / hh)], r: breit() ? 19 : 13, wolken: .42 }; } });
+    NBHimmel.davor(d, { zu: function () { return !!Z.e || !breit() && scrollY > innerHeight * .8; } }); NBHimmel.wache(function () { return !Z.e && !(window.NBKI && NBKI.offen && NBKI.offen()); });
+    rede = NBHimmel.reden({ nach: d, start: mitVorspann ? 5200 : 2600, ort: Haus.figur, redet: Haus.redet, saetze: redeSaetze, zu: function () { return !!Z.e || vorspann || !breit() && scrollY > innerHeight * .4; }, rahmen: function () { var f = flaeche(); return { x: f.x, w: f.w, oben: 8 }; } });
+  }
+  function redeSaetze() {
+    var L = [], o = offene(), n = neu24(), t = grosse()[0], q = geschlossen()[0], s = stimmen(), a, gr = NBHimmel.gruss(), geld = function (v) { return usd(Math.abs(v), Math.abs(v) < 10 ? 2 : 0); };
+    if (gr) L.push(["bots5", gr]); if (n[0]) L.push(["news1", NBHimmel.kurz((n.filter(function (x) { return x.w; })[0] || n[0]).ti), "#news"]); a = o.filter(function (x) { return x.d; }); if (a.length && a[0].p > .5) L.push(["b" + a[0].bot.id, "Mein Trade liegt " + geld(a[0].p) + " im Plus.", "#trades/" + a[0].bot.id]);
+    L.push(["chart1", MN() + " steht bei " + pr(px()) + ". In 24 Stunden " + pz(chg()) + ".", "#chart"]); if (t) L.push(["termine1", t.ti + ": " + tag(t.t) + " um " + uhr(t.t) + ".", "#termine"]); if (q && jetzt() - q.ta < 86400) L.push(["b" + q.bot.id, "Ich habe " + seit(q.ta) + " mit " + geld(q.p) + (q.p < 0 ? " Verlust" : " Gewinn") + " beendet.", "#trades/" + q.bot.id]);
+    if (a.length > 1 && a[a.length - 1].p < -.5) { var v = a[a.length - 1]; L.push(["b" + v.bot.id, "Mein Trade liegt " + geld(v.p) + " im Minus." + (v.s ? " Bei " + pr(v.s) + " steige ich aus." : ""), "#trades/" + v.bot.id]); }
+    var r = a.slice().sort(function (x, y) { return y.t - x.t; })[0]; if (r && jetzt() - r.t < 86400) L.push(["b" + r.bot.id, "Ich bin " + seit(r.t) + " bei " + pr(r.e) + (r.d > 0 ? " eingestiegen und setze auf steigende Kurse." : " eingestiegen und setze auf fallende Kurse."), "#trades/" + r.bot.id]);
+    if (s.alle.length) L.push(["welt1", s.fuer.length + " Zeichen sprechen gerade für " + MN() + ", " + s.gegen.length + " dagegen.", "#welt"]); var pk = pokale(), p0 = pk[0], p1 = pk[1]; if (p1 && +dat(jetzt(), { day: "numeric" }).replace(/\D/g, "") < 6) L.splice(gr ? 1 : 0, 0, ["bots5", "Der Pokal für " + p1.name + " geht an " + p1.l[0].n + "!", "#bots/pokale"]); else if (p0 && p0.offen) L.push(["bots4", "Beim Pokal für " + p0.name + " liegt gerade " + p0.l[0].n + " vorn.", "#bots/pokale"]);
+    var w = NBHimmel.gerade(); if (w) L.push(["welt3", w]); return L;
   }
   function textZeigen() { mitVorspann = false; document.body.classList.remove("vorspann"); }
   function ohne() { textZeigen(); document.body.classList.add("ohne3d"); $("#wegweiser").classList.add("nur"); }
 
   // ================================================================ Bedienung
-  function setzeGroesse() { alle("#wichtig li").forEach(function (x) { x.hidden = false; }); passe(); if (haus) { Haus.groesse(); kamera(true); } if (Z.e) bilder(); pausePruefen(); }
+  function setzeGroesse() { alle("#wichtig li").forEach(function (x) { x.hidden = false; }); passe(); if (haus) { Haus.groesse(); kamera(true); if (himmel) { hoehe0 = 0; himmel.male(); } } if (Z.e) bilder(); pausePruefen(); }
   var rt; addEventListener("resize", function () { clearTimeout(rt); rt = setTimeout(setzeGroesse, 120); });
   addEventListener("hashchange", vonAussen); addEventListener("popstate", vonAussen);
   document.addEventListener("click", function (ev) {
@@ -567,7 +601,7 @@
   }
   function wartet(an) { document.body.classList.toggle("wartet", an); }
   function setzeMuenze(m, N, still) {
-    if (MU === "btc") BTC = D; if (!N.archiv || !N.archiv.length) N.archiv = BTC.archiv; MU = m; laedt = null; D = window.D = N; LIVE.px = null; LIVE.t = 0; LIVE.an = false; LIVE.o24 = LIVE.h24 = LIVE.l24 = null; letzterPreis = 0;
+    if (MU === "btc") BTC = D; if (!N.archiv || !N.archiv.length) N.archiv = BTC.archiv; MU = m; laedt = null; D = window.D = N; LIVE.px = null; LIVE.t = 0; LIVE.an = false; LIVE.o24 = LIVE.h24 = LIVE.l24 = null; letzterPreis = 0; if (rede) rede.neu();
     var alt = ws; ws = null; versuch = 0; clearInterval(ping); if (alt) try { alt.close(); } catch (e) { } verbinde();
     RN.d = null; RN.m = "start"; RN.t = ruhig ? 1 : 0; RN.an = false; RN.lo = null; RN.y = {}; RN.pop = []; if (!hatTest()) Z.konten = "start"; Z.mehr = 12;
     if (!still) try { history.pushState("", "", location.pathname + (m === "btc" ? location.search.replace(/([?&])m=(eth|sol)(&|$)/, function (x, a, b, c) { return c ? a : ""; }) : "?m=" + m) + (weg ? "#" + weg : "")); } catch (e) { }

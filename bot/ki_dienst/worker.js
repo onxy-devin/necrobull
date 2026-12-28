@@ -179,7 +179,7 @@ async function lies(req, env) {
     const p = await gemerkt(env, "p:" + s + ":" + w); return json(200, p || { leer: 1 });
   }
   if (u.pathname === "/hotelpreise" || u.pathname === "/hoteltage") return hotels(req, env, u);
-  return json(200, { dienst: "necrobull-ki", ok: true, fassung: 5, kann: [...Object.keys(WISSEN), "tief", "preise", ...((await kontoGeht(env)) ? ["konto", "wahl"] : [])], speicher: !!speicher(env) });
+  return json(200, { dienst: "necrobull-ki", ok: true, fassung: 6, kann: [...Object.keys(WISSEN), "tief", "preise", ...((await kontoGeht(env)) ? ["konto", "wahl", "familie"] : [])], speicher: !!speicher(env) });
 }
 
 // ---------------------------------------------------------------- Reisen: Hotelpreise. Die Schnittstelle von Xotelo ist offen, erlaubt aber keine Abfrage direkt aus dem Browser, darum geht sie hier durch.

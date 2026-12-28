@@ -71,7 +71,7 @@ def _b64(name): return base64.b64encode((WEB / name).read_bytes()).decode("ascii
 def bau():
     """Kennung der Website-Dateien: Aendert sie sich, laden offene Seiten sich einmal neu."""
     h = hashlib.sha1()
-    for n in ("seite.html", "seite.css", "hell.css", "konto.css", "himmel.css", "handy.js", "himmel.js", "konto.js", "app.js", "haus.js", "ki.js"): h.update((WEB / n).read_bytes())
+    for n in ("seite.html", "seite.css", "hell.css", "konto.css", "himmel.css", "handy.js", "himmel.js", "konto.js", "app.js", "haus.js", "feste.js", "ki.js"): h.update((WEB / n).read_bytes())
     return h.hexdigest()[:10]
 
 
@@ -86,7 +86,7 @@ def html(D):
     lies = lambda n: (WEB / n).read_text(encoding="utf-8")
     s = lies("seite.html").replace("/*CSS*/", (lies("seite.css") + lies("hell.css") + lies("konto.css") + lies("himmel.css")).replace("__SCHRIFT_TAFEL__", _b64("tafel.woff2")).replace("__SCHRIFT_TEXT__", _b64("text.woff2")))
     js = json.dumps(D, separators=(",", ":"), ensure_ascii=False).replace("</", "<\\/")
-    return s.replace("/*HANDY*/", handy()).replace("/*THREE*/", lies("three.min.js")).replace("/*HAUS*/", lies("haus.js")).replace("/*APP*/", lies("app.js")).replace("/*KI*/", lies("ki.js")).replace("__DATEN__", js)
+    return s.replace("/*HANDY*/", handy()).replace("/*THREE*/", lies("three.min.js")).replace("/*HAUS*/", lies("haus.js") + "\n" + lies("feste.js")).replace("/*APP*/", lies("app.js")).replace("/*KI*/", lies("ki.js")).replace("__DATEN__", js)
 
 
 def schreibe(D, ordner, mit_json=False):

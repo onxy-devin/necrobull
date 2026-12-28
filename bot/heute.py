@@ -3,7 +3,7 @@ Aufruf: python bot/heute.py public
 Liest daten.json, muenzen.json, aktien.json, reisen.json, reisen/hotels.json, reisen/verlauf.json, reisen/auto.json und berge/. Fehlt etwas, fehlt nur dieser Teil.
 Schreibt index.html (die Startseite, ohne 3D, darum schnell), app.html (als App aufs Handy holen), abstimmung.html (die Seite hinter dem Link der Familien-Abstimmung) und heute.json. Die Krypto-Seite liegt daneben als krypto.html."""
 import hashlib, json, sys, time, traceback
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -32,6 +32,10 @@ def krypto(p, jetzt):
     if b.get("eq") and b.get("st"):
         r = 100 * (b["eq"] / b["st"] - 1); v = b.get("vorn"); o["vorn"] = v[0] if v else ""; o["z"].append(["krypto.html#bots", "Alle Bots zusammen: %s" % pz(r), "Spielgeld, %s $ von %s $.%s" % (zahl(b["eq"]), zahl(b["st"]), (" Vorn liegt %s, gerade etwa bei null." % v[0] if abs(v[1]) < .05 else " Vorn liegt %s mit %s." % (v[0], pz(v[1]))) if v and v[1] is not None else "")])
     if not D: return o if o["m"] else None
+    if datetime.fromtimestamp(jetzt, BERLIN).day <= 3:                                     # am Monatsanfang: Wer hat den Pokal gewonnen?
+        import ki as KI
+        s = next((x for x in KI.pokale(D) if not x[1]), None) if D.get("bots") else None
+        if s: o["pokal"] = s[2][0][0]; o["z"].insert(1, ["krypto.html#bots/pokale", "Der Pokal für %s geht an %s" % (s[0].split()[0], s[2][0][0]), "%s in einem Monat, mehr als jeder andere Bot." % pz(s[2][0][1])])
     W = D.get("welt") or {}; f = next((x for x in W.get("lage") or [] if x.get("id") == "fng"), None)
     n = next((x for x in sorted(W.get("news") or [], key=lambda x: (-x.get("w", 0), -x["t"])) if jetzt - x["t"] < 86400), None)
     if n: o["z"].append(["krypto.html#news", n["ti"], n["q"]])
@@ -116,6 +120,60 @@ def preise(l):
     w.sort(); return w[len(w) // 2], P[-1][1]
 
 
+def _vor(kerzen, t, laenge):
+    """Schlusskurs der letzten Kerze, die zum Zeitpunkt t schon fertig war"""
+    w = None
+    for k in kerzen or []:
+        if k[0] + laenge > t: break
+        w = k[4]
+    return w
+
+
+def woche(p, jetzt):
+    """Wochenrueckblick fuer die Startseite, von Montag bis Sonntag. Es gibt ihn am Sonntag und noch am Montagvormittag, sonst None. Das Wetter der Woche und die Abstimmung holt die Seite selbst."""
+    d = datetime.fromtimestamp(jetzt, BERLIN)
+    if d.weekday() != 6 and (d.weekday() or d.hour >= 12): return None
+    so = d.date() - timedelta(days=(d.weekday() + 1) % 7); mo = so - timedelta(days=6); o = {"von": mo.isoformat(), "bis": so.isoformat()}; ab = jetzt - 7 * 86400
+    D, A, V = lies(p, "daten.json"), lies(p, "aktien.json"), lies(p, "reisen/verlauf.json")
+    if D and D.get("bots"):
+        k = o["krypto"] = {"m": [], "t": []}; B = [b for b in D["bots"] if b.get("d7") is not None]; X = sorted((b for b in B if b["g"] != "kontrolle"), key=lambda b: -b["d7"])
+        if B: k["summe"] = round(sum(b["d7"] for b in B), 2); k["n"] = len(B)
+        if X and X[0]["d7"] - X[-1]["d7"] > .05: k["best"], k["schwach"] = ([b["n"].split(" (")[0], b["d7"], b["id"]] for b in (X[0], X[-1]))
+        T = [t for b in D["bots"] for t in b.get("tr") or [] if t[4] > ab]; k["trades"] = [len(T), sum(t[6] > 0 for t in T)]
+        for f, n in (("daten.json", "Bitcoin"), ("daten-eth.json", "Ethereum"), ("daten-sol.json", "Solana")):
+            E = lies(p, f) or {}; w = _vor(E.get("k4"), E.get("kurs_ts", 0) - 7 * 86400, 14400)
+            if w and E.get("px"): k["m"].append([n, round(100 * (E["px"] / w - 1), 2)])
+        for i in range(7):                                                                 # Bitcoin Tag fuer Tag, deutsche Zeit
+            t0 = datetime.combine(mo + timedelta(days=i), datetime.min.time(), BERLIN).timestamp(); a, e = _vor(D.get("k4"), t0, 14400), _vor(D.get("k4"), min(t0 + 86400, D["kurs_ts"]), 14400)
+            if t0 + 86400 >= D["kurs_ts"] and t0 < D["kurs_ts"]: e = D["px"]
+            k["t"].append(round(100 * (e / a - 1), 2) if a and e and t0 < D["kurs_ts"] else None)
+    if A and A.get("sp"):
+        w = dict(zip(A["sp"], A["w"])); S = {}; G = []
+        for i, m in enumerate(w["m"]):
+            x = w["r5"][i]
+            if x is None or not m & 8 or m & (32 | 64 | 128): continue                      # gut handelbar, keine alten Kurse, keine zweite Notierung, keine Fonds (siehe aktien.py)
+            S.setdefault(w["sek"][i], []).append(x)
+            if m & 1 and (w["kap"][i] or 0) >= 40: G.append((x, w["n"][i], w["s"][i]))
+        l = sorted(((A["sektoren"][k], round(100 * sum(v) / len(v), 2)) for k, v in S.items() if len(v) >= 15 and A["sektoren"][k] != "Sonstige"), key=lambda q: -q[1]); G.sort()
+        if len(l) > 3: o["aktien"] = {"s": l, "hoch": [G[-1][1], round(100 * G[-1][0], 1), G[-1][2]] if G else None, "tief": [G[0][1], round(100 * G[0][0], 1), G[0][2]] if G else None}
+    H = [preis_woche(l) for _, l in ((V or {}).get("w") or {}).values()]; H = [x for x in H if x]
+    if len(H) >= 30: o["hotels"] = [sum(x < -.03 for x in H), sum(x > .03 for x in H), len(H)]
+    N = {}
+    for t, n in [(x["t"], x["ti"]) for x in ((D or {}).get("welt") or {}).get("termine") or [] if x.get("w")] + [(x[0], x[1]) for x in (A or {}).get("termine") or []]:
+        if jetzt < t < jetzt + 7.5 * 86400: N.setdefault(datetime.fromtimestamp(t, BERLIN).date().isoformat(), [t, n])
+    o["bald"] = sorted(N.values())[:3]
+    return o
+
+
+def preis_woche(l):
+    """Um wie viel hat sich ein Hotelpreis in den letzten sieben Tagen veraendert? l wie bei preise()."""
+    if len(l) < 4 or not l[-1]: return None
+    t, P = 0, []
+    for i in range(0, len(l), 2): t += l[i]; P.append((t, l[i + 1]))
+    a = [v for d, v in P if d <= P[-1][0] - 7]
+    return P[-1][1] / a[-1] - 1 if a and a[-1] else None
+
+
 def bau():
     h = hashlib.sha1()
     for n in DATEIEN: h.update((WEB / n).read_bytes())
@@ -127,7 +185,7 @@ def daten(ordner, jetzt=None):
     for k, f in (("krypto", krypto), ("aktien", aktien), ("reisen", reisen)):
         try: o[k] = f(p, jetzt)
         except Exception as e: o[k] = None; print("Heute: %s fehlt (%s)" % (k, e)); traceback.print_exc(limit=2, file=sys.stdout)
-    for k, f in (("haus", lambda: haus_des_tages(p, jetzt)), ("urlaub", lambda: urlaub(p))):
+    for k, f in (("haus", lambda: haus_des_tages(p, jetzt)), ("urlaub", lambda: urlaub(p)), ("woche", lambda: woche(p, jetzt))):
         try: o[k] = f()
         except Exception as e: o[k] = None; print("Heute: %s fehlt (%s)" % (k, e)); traceback.print_exc(limit=2, file=sys.stdout)
     return o

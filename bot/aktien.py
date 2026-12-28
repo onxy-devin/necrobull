@@ -341,7 +341,7 @@ def ergaenze(X, S, genug, jetzt):
     for s, x in X.items():
         with T.einzeln(s, fehl):
             f, k = x["f"], x["k"]; sec = S.get("sec", {}).get(s) or {}; z = sec.get("z") or [q for q in k.get("zt") or [] if q <= jetzt]
-            n = [q + ["FinanzNachrichten.de"] for q in S.get("n", {}).get(x["isin"], [])] if x["isin"] else []; da = {q[1] for q in n}
+            n = [q + ["FinanzNachrichten.de"] for q in S.get("n", {}).get(x["isin"], []) if not Q.nebensache(q[1])] if x["isin"] else []; da = {q[1] for q in n}
             x["news"] = sorted(n + [q for q in (S.get("ym", {}).get(s) or {}).get("z", []) if q[1] not in da and Q.passt(q[1], f.name, s)], key=lambda q: -q[0])[:14]
             x["ana"], x["sec"] = S.get("ana", {}).get(x["isin"], []) if x["isin"] else [], {**sec, "m": Q.pflicht(sec.get("m"))}; x["naechste"] = min([q for q in k.get("zt") or [] if q > jetzt - 2 * TAG], default=None) or Q.naechste_zahlen(z, jetzt); x["reakt"] = Q.reaktionen(z, k["d"], k["c"])
             x["zahlen"] = {} if x["fremd"] else T.zahlen(S.get("fz", {}).get(s), fx, Q.firmenzahlen(fr, f.cik, jetzt, x["branche"] is not None and x["branche"][2] in T.FINANZ) if f.cik and fr else None, (k["dv"], heute, k["c"][-1]) if k.get("dv") is not None else None, x["kap"] * 1e9 / usd if x["kap"] and x["kap"] > 0 else None)
@@ -435,7 +435,7 @@ def schreibe(ordner, S, firmen, X, br, se, branchen, sektoren, B, jetzt):
     except Exception: dividende = None; print("Aktien: Dividenden-Liste ging diesmal nicht\n" + traceback.format_exc()[-700:])
     for x in X.values():
         if x.get("eins") is not None and x.get("div"): x["eins"]["div"] = {**x["div"], "l": [[a, r3(b)] for a, b in (x["k"].get("dv") or [])[-9:]], "cur": x["cur"]}
-    nach = {x["isin"]: s for s, x in X.items() if x["isin"]}; news = sorted([[n[0], nach[i], n[1], n[2], "FinanzNachrichten.de"] for i, l in S.get("n", {}).items() if i in nach for n in l], reverse=True)[:40]; ana = sorted([[a[0], nach[i]] + a[1:] for i, l in S.get("ana", {}).items() if i in nach for a in l], reverse=True)[:40]
+    nach = {x["isin"]: s for s, x in X.items() if x["isin"]}; news = sorted([[n[0], nach[i], n[1], n[2], "FinanzNachrichten.de"] for i, l in S.get("n", {}).items() if i in nach for n in l if not Q.nebensache(n[1])], reverse=True)[:40]; ana = sorted([[a[0], nach[i]] + a[1:] for i, l in S.get("ana", {}).items() if i in nach for a in l], reverse=True)[:40]
     g = lambda G: sorted([[b["n"], b["z"], r3(b["r21"]), r3(b["r126"]), r3(b["r252"]), r3(b["ueber"])] for b in G.values() if b["n"] != "Sonstige"], key=lambda y: -y[3]); spalte = lambda L: [list(q) for q in zip(*L)] if L else [[] for _ in SPALTEN]
     fertig = [z for z in B["z"] if z["r"] == "k" and "21" in z["e"]]; test = {"pruefung": json.loads((FEST / "pruefung.json").read_text(encoding="utf-8")), "rueckblick": json.loads((FEST / "rueckblick.json").read_text(encoding="utf-8"))}
     D = {"v": 2, "ts": int(jetzt), "kt": max((x["k"]["kt"] for x in X.values()), default=0), "ki": KI.adresse(), "kiab": (S.get("ki_ab") or [0, 0])[1], "usd": S["fx"]["USD"], "laender": laender, "waehrungen": waehr, "branchen": branchen, "sektoren": sektoren, "sp": SPALTEN, "w": spalte(haupt), "anz": {"alle": len(haupt) + len(rest), "tr": sum(1 for z in haupt + rest if z[10] & BEI_TR), "mehr": len(rest)},
@@ -445,7 +445,7 @@ def schreibe(ordner, S, firmen, X, br, se, branchen, sektoren, B, jetzt):
 
 
 # ================================================================ Die Seite selbst
-DATEIEN = ("aktien.html", "seite.css", "aktien.css", "hell.css", "konto.css", "himmel.css", "handy.js", "himmel.js", "konto.js", "haus.js", "firma.js", "aktien.js", "ki.js")
+DATEIEN = ("aktien.html", "seite.css", "aktien.css", "hell.css", "konto.css", "himmel.css", "handy.js", "himmel.js", "konto.js", "haus.js", "feste.js", "firma.js", "aktien.js", "ki.js")
 def bau():
     h = hashlib.sha1()
     for n in DATEIEN: h.update((WEB / n).read_bytes())
@@ -458,7 +458,7 @@ def html_seite(kennung):
     css = (lies("seite.css") + "\n" + lies("aktien.css") + lies("hell.css") + lies("konto.css") + lies("himmel.css")).replace("__SCHRIFT_TAFEL__", SE._b64("tafel.woff2")).replace("__SCHRIFT_TEXT__", SE._b64("text.woff2"))
     s = lies("aktien.html").replace("__BAU__", kennung).replace("/*CSS*/", css)
     s = s.replace("/*HANDY*/", SE.handy())
-    for a, b in (("/*THREE*/", "three.min.js"), ("/*HAUS*/", "haus.js"), ("/*FIRMA*/", "firma.js"), ("/*APP*/", "aktien.js"), ("/*KI*/", "ki.js")): s = s.replace(a, lies(b))
+    for a, *b in (("/*THREE*/", "three.min.js"), ("/*HAUS*/", "haus.js", "feste.js"), ("/*FIRMA*/", "firma.js"), ("/*APP*/", "aktien.js"), ("/*KI*/", "ki.js")): s = s.replace(a, "\n".join(map(lies, b)))
     return s
 
 

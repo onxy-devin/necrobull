@@ -17,6 +17,8 @@ Aufbau
 Nur Python-Standardbibliothek, laeuft auf dem Mac und bei GitHub."""
 import bisect, math
 from collections import deque
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 H4, TAG, WOCHE = 14400, 86400, 604800
 
@@ -843,12 +845,26 @@ def _seit(kurve, s):
     return round(w - (a + (b - a) * (z - t0) / (t1 - t0) if t1 > t0 else a), 2)
 
 
+BERLIN = ZoneInfo("Europe/Berlin")
+
+
+def _monate(K, n=13):
+    """Ergebnis je Kalendermonat nach deutscher Zeit, fuer den Pokal des Monats: [Monat als 202612, Konto am Anfang, Konto am Ende, beendete Trades]. Der letzte Eintrag ist der laufende Monat."""
+    M, vor = {}, START
+    for t, v in K.kurve:
+        d = datetime.fromtimestamp(t, BERLIN); k = d.year * 100 + d.month; M.setdefault(k, [vor, v, 0])[1] = v; vor = v
+    for t in K.trades:
+        d = datetime.fromtimestamp(t["t_aus"], BERLIN); k = d.year * 100 + d.month
+        if k in M: M[k][2] += 1
+    return [[k, round(M[k][0], 2), round(M[k][1], 2), M[k][2]] for k in sorted(M)[-n:]]
+
+
 def kompakt(b, K, langzeit=None, max_trades=40):
     """Ein Bot als kleines Datenpaket (Zahlen gerundet)."""
     T = K.trades; gw = [t["netto"] for t in T if t["netto"] > 0]; vl = [t["netto"] for t in T if t["netto"] <= 0]; eq = K.kurve[-1][1] if K.kurve else START
     return dict(id=b["id"], n=b["n"], von=b["von"], g=b["g"], kurz=b["kurz"], ein=b["ein"], aus=b["aus"], ri=b["ri"], q=b["q"], eq=round(eq, 2), p=round(eq - START, 2), pc=round(100 * (eq / START - 1), 2),
                 nt=len(T), w=len(gw), dd=round(K.dd, 1), geb=round(K.geb, 2), fu=round(K.fund, 2), sg=_r(sum(gw) / len(gw), 2) if gw else None, sv=_r(sum(vl) / len(vl), 2) if vl else None,
-                br=round(K.bremse(eq), 2), skip=K.skip, d1=_seit(K.kurve, 86400), d7=_seit(K.kurve, 7 * 86400), k=[[int(t), round(v, 1)] for t, v in _duenn(K.kurve)],
+                br=round(K.bremse(eq), 2), skip=K.skip, d1=_seit(K.kurve, 86400), d7=_seit(K.kurve, 7 * 86400), mo=_monate(K), k=[[int(t), round(v, 1)] for t, v in _duenn(K.kurve)],
                 off=[dict(d=o["d"], t=int(o["t"]), e=_r(o["ein"]), s=_r(o["stop"]), z=_r(o["ziel"]), w=_r(o["wert"], 2), p=_r(o["pnl"], 2), m=round(o["menge"], 8), x=o["teile"], g=_r(o["geb"], 2)) for o in K.offen],
                 nx=[[d, _ganz(l), a] for d, l, a in K.naechste if l], grid=getattr(K, "grid", None), lz=langzeit,
                 tr=[[int(t["t"]), t["d"], _r(t["ein"]), _r(t["aus"]), int(t["t_aus"]), _r(t["wert"], 0), _r(t["netto"], 2), t["grund"], _r(t["stop"]), _r(t["ziel"]), _r(t["r"], 2)] for t in T[-max_trades:]])

@@ -108,6 +108,13 @@ def test_leere_daten():
     t = ki.lage(D, TZ); assert "Gerade ist kein Trade offen." in t and "None" not in t and "Gerade keine Meldungen." in t
 
 
+def test_pokal():
+    D = daten(); assert "Pokal" not in ki.lage(D, TZ); W = [b for b in D["bots"] if b["g"] != "kontrolle"]
+    for i, b in enumerate(D["bots"]): b["mo"] = [[202612, 1000.0, 1000.0 + i * 10, 1], [202701, 1000.0 + i * 10, 1000.0 + i * 10, 0]]
+    W[0]["mo"][1][2] = W[0]["mo"][1][1] * 1.05; t = ki.lage(D, TZ); assert "Januar 2027 läuft noch" in t and "Gerade vorn: %s +5,0 %%." % W[0]["n"].split(" (")[0] in t, t[t.index("# Pokal"):][:500]
+    b = max(W, key=lambda b: b["mo"][0][2]); assert "Pokal für Dezember 2026: %s " % b["n"].split(" (")[0] in t and all(b["n"] not in z for z in t.split("\n") if z.startswith("Pokal für") for b in D["bots"] if b["g"] == "kontrolle")
+
+
 def test_nachschlagen():
     D = daten(); W = ki.woerter(D); assert len(W) >= 12 and len({w[0] for w in W}) == len(W)
     for f, a, o in W: assert f and a.endswith((".", "!", "“")) and o in ki.ORTE and "  " not in a and len(a) < 420, f

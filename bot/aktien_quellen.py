@@ -153,6 +153,14 @@ def passt(titel, name, sym):
     return len(n) > 1 and " ".join(n[:2]) in w
 
 
+NEBENSACHE = re.compile(r"\b(live (bei|auf|im)|MagentaSport|MagentaTV|(?-i:DEL)|DFB|UEFA|FIFA|NBA|NFL|Bundesliga|2\. Liga|Champions League|Europa League|Länderspiel|Spieltag|Eishockey|Handball|Fußball\w*|Basketball|Torschütze\w*|Olympia\w*|Weltcup|Gewinnspiel\w*|Verlosung|Rezept(e|idee)?|Quoten(sieg|rekord)|TV-Tipp|Doku-Serie|Staffelfinale)\b", re.I)
+
+
+def nebensache(titel):
+    """Sport und Fernsehen: Presse-Verteiler haengen das an die Aktie des Senders (zum Beispiel Telekom, ProSieben, RTL). Mit dem Kurs hat es nichts zu tun."""
+    return bool(NEBENSACHE.search(titel)) and not re.search(r"\b(Aktie|Umsatz|Gewinn|Prognose|Quartal|Rechte|Milliarden|Millionen|Analyst\w*|Kursziel)\b", titel)
+
+
 def hole_meldungen(netz, sym, name=""):
     """Ueberschriften zu einer Aktie bei Yahoo Finance: [[Zeit, Titel, Adresse, Quelle]]. Nur Ueberschrift, Quelle und Link, der Text bleibt dort."""
     r = json.loads(netz.hole("Yahoo Meldungen", YAHOO + "/v1/finance/search?q=%s&quotesCount=1&newsCount=10&listsCount=0" % _q(sym))); aus = []

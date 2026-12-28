@@ -45,7 +45,30 @@ def test_luecken():
 
 def test_seite():
     o = H.daten(ordner(), T); s = H.html(o); assert not re.search(r"/\*(CSS|HANDY|APP)\*/|__(DATEN|SCHRIFT_TAFEL|SCHRIFT_TEXT)__", s) and "Neue <\\/script> Meldung" in s and "Neue </script>" not in s and s.count("<script>") == s.count("</script>") == 4
-    assert "three" not in s[:4000].lower() and len(s) < 260000 and 'href="krypto.html"' in s and o["bau"] == H.bau()
+    assert "three" not in s[:4000].lower() and len(s) < 300000 and 'href="krypto.html"' in s and o["bau"] == H.bau()
+
+
+def test_pokal():
+    p = ordner(); D = json.loads((p / "daten.json").read_text(encoding="utf-8")); D["bots"] = [dict(id=i, n=n, g=g, mo=[[202612, 1000, e, 1], [202701, e, e, 0]]) for i, n, g, e in (("a", "Ruhig", "trader", 1004), ("b", "Flink (OKX)", "okx", 1021), ("m", "Münzwurf", "kontrolle", 1300))]; (p / "daten.json").write_text(json.dumps(D), encoding="utf-8")
+    from datetime import datetime
+    t = datetime(2027, 1, 2, 9, tzinfo=H.BERLIN).timestamp(); k = H.krypto(p, t); assert k["pokal"] == "Flink" and k["z"][1][1:] == ["Der Pokal für Dezember geht an Flink", "+2,1\u00a0% in einem Monat, mehr als jeder andere Bot."], k["z"]
+    assert "pokal" not in H.krypto(p, t + 3 * 86400) and "pokal" not in H.krypto(ordner(), t)
+
+
+def test_woche():
+    """Nur am Sonntag und am Montagvormittag. T ist Sonntag, der 27.12.2026, 12:01 Uhr."""
+    p = ordner(); k4 = [[T - T % 14400 - 14400 * i, 0, 0, 0, 100 - i] for i in range(60, 0, -1)]
+    bot = lambda i, d7, g="trader", tr=(): dict(id=i, n=i.upper() + " (Zusatz)", g=g, d7=d7, tr=[[0, 1, 1, 1, t, 0, v, "", 0, 0, 0] for t, v in tr])
+    D = {"px": 100, "kurs_ts": T, "k4": k4, "bots": [bot("a", 5.5, tr=[(T - 86400, 3), (T - 9 * 86400, 1)]), bot("b", -8.25, tr=[(T - 3600, -2)]), bot("m", 90, "kontrolle")], "welt": {"termine": [{"t": T + 86400, "ti": "Zinsentscheid", "w": 1}, {"t": T + 90000, "ti": "Klein", "w": 0}, {"t": T + 9 * 86400, "ti": "Zu weit weg", "w": 1}]}}
+    (p / "daten.json").write_text(json.dumps(D), encoding="utf-8"); (p / "daten-eth.json").write_text(json.dumps({**D, "px": 50}), encoding="utf-8")
+    sp = ["s", "n", "m", "sek", "kap", "r5"]; Z = [["S%d" % i, "Firma %d" % i, 9, i % 4, 100 if i % 7 == 0 else 1, .01 * (i % 4)] for i in range(80)] + [["X", "Riese", 9, 0, 500, .5], ["Y", "Zweite Notierung", 9 | 64, 0, 500, -.9], ["Z", "Nicht bei TR", 8, 1, 500, -.8]]
+    (p / "aktien.json").write_text(json.dumps({"sp": sp, "w": [list(q) for q in zip(*Z)], "sektoren": ["Technik", "Energie", "Finanzen", "Konsum"], "termine": [[T + 2 * 86400, "US-Inflation", ""]]}), encoding="utf-8")
+    w = H.daten(p, T)["woche"]; k = w["krypto"]; assert (w["von"], w["bis"]) == ("2026-12-21", "2026-12-27") and k["summe"] == 87.25 and k["n"] == 3 and k["best"] == ["A", 5.5, "a"] and k["schwach"] == ["B", -8.25, "b"] and k["trades"] == [2, 1], k
+    assert k["m"][0] == ["Bitcoin", round(100 * (100 / 57 - 1), 2)] and k["m"][1][0] == "Ethereum" and len(k["m"]) == 2 and len(k["t"]) == 7 and k["t"][6] is not None, k          # vor sieben Tagen war die 43. Kerze von hinten gerade fertig
+    a = w["aktien"]; assert a["s"][0][0] == "Konsum" and a["s"][-1][0] in ("Technik", "Energie") and a["hoch"] == ["Riese", 50.0, "X"] and a["tief"][2] != "Y" and a["tief"][2] != "Z", a
+    assert [n for _, n in w["bald"]] == ["Zinsentscheid", "US-Inflation"] and "hotels" not in w, w["bald"]
+    assert H.woche(p, T + 18 * 3600) and H.woche(p, T + 24 * 3600) is None and H.woche(p, T - 86400) is None and H.woche(Path(tempfile.mkdtemp()), T)["bald"] == []
+    assert H.preis_woche([100, 200, 1, 210, 7, 105]) == -.5 and H.preis_woche([100, 200, 3, 90]) is None and H.preis_woche([100, 200, 9, 0]) is None
 
 
 if __name__ == "__main__":

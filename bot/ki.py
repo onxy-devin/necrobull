@@ -162,6 +162,20 @@ def richtungen(D, O):
     je = lambda d: (sum(1 for x in T if x[1] == d) + sum(1 for g in O if g["d"] == d), sum(x[6] for x in T if x[1] == d) + sum(g["p"] for g in O if g["d"] == d)); return je(1) + je(-1)
 
 
+MONATE = ("Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember")
+
+
+def pokale(D, n=6):
+    """Pokal des Monats: [(Name, laeuft noch, die drei besten [(Bot, Prozent)])], der neueste Monat zuerst. Mitspielen darf, wer in dem Monat gehandelt hat."""
+    M = {}
+    for b in D["bots"]:
+        if b["g"] == "kontrolle": continue
+        for k, a, e, t in b.get("mo") or []:
+            if a and (t or abs(e - a) > 0.004): M.setdefault(k, []).append((b["n"].split(" (")[0], 100 * (e / a - 1)))
+    lauf = max((x[0] for b in D["bots"] for x in b.get("mo") or []), default=0)
+    return [("%s %d" % (MONATE[k % 100 - 1], k // 100), k == lauf, sorted(M[k], key=lambda x: -x[1])[:3]) for k in sorted(M, reverse=True)[:n]]
+
+
 def rangliste(D):
     """(Bots mit Trades nach Konto, Bots ohne Trade, Kontrollgruppe)"""
     e = sorted((b for b in D["bots"] if b["g"] != "kontrolle"), key=lambda b: -b["eq"]); k = [b for b in D["bots"] if b["g"] == "kontrolle"]
@@ -278,6 +292,11 @@ def lage(D, tz):
     if aktive: a("Der Reihe nach: " + ", ".join("%d. %s %s" % (i + 1, b["n"], pz(b["pc"])) for i, b in enumerate(aktive)) + ".")
     if stille: a("Noch gar kein Trade, darum genau bei 1.000 $ und nicht in der Rangliste: %s." % ", ".join(b["n"] for b in stille))
     if kontrolle: a("Außer Wertung: %s (hier entscheidet nur der Zufall) %s." % (kontrolle["n"], pz(kontrolle["pc"])))
+
+    PO = pokale(D)
+    if PO:
+        a("\n# Pokal des Monats\nWer in einem Kalendermonat am meisten zulegt, bekommt den Pokal. Er steht im 2. Stock in der Vitrine. Der Münzwurf macht nicht mit.")
+        for i, (name, offen_, R3) in enumerate(PO): a(("%s läuft noch, vergeben wird der Pokal am ersten Tag danach. Gerade vorn: " if offen_ else "Pokal für %s: ") % name + ", ".join("%s %s" % (n_, pz(w)) for n_, w in R3) + ".")
 
     q = len(O) - len(l) - len(s); a("\n# Offene Trades\nGerade sind %d Trades offen: %d Long, %d Short%s. Zusammen %s. Der beste zuerst:" % (len(O), len(l), len(s), " und %d ohne Richtung (Kauf und Short zugleich)" % q if q else "", plus(sum(g["p"] for g in O)))) if O else a("\n# Offene Trades")
     a(", ".join("%s %s %s" % (g["b"]["n"], _ri(g["d"]) if g["d"] else "ohne Richtung", plus(g["p"])) for g in O) + "." if O else "Gerade ist kein Trade offen.")
@@ -415,7 +434,7 @@ KONTO = "Konto: Beim ersten Öffnen registriert man sich mit Benutzername, E-Mai
 
 
 def dienst():
-    """Was die Seiten ueber den Dienst wissen muessen: {"u": Adresse, "konto": 1, wenn man sich dort schon einloggen kann}.
+    """Was die Seiten ueber den Dienst wissen muessen: {"u": Adresse, "konto": 1, wenn man sich dort schon einloggen kann, 2, wenn dazu Saetze, Termine und Figuren gehen}.
     Gefragt wird der Dienst selbst, aber nur bei GitHub und hoechstens alle anderthalb Minuten. Antwortet er nicht, gilt seine letzte Antwort."""
     u = adresse()
     if not u: return {}
@@ -425,7 +444,7 @@ def dienst():
     if os.environ.get("GITHUB_ACTIONS") == "true" and jetzt - alt.get("t", 0) > 90:
         try:
             with urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "NecroBull (GitHub Actions)"}), timeout=8) as r: k = json.loads(r.read(4000)).get("kann") or []
-            alt = {"u": u, "t": jetzt, "konto": int("konto" in k and "wahl" in k)}
+            alt = {"u": u, "t": jetzt, "konto": (2 if "familie" in k else 1) if "konto" in k and "wahl" in k else 0}
             MERK.parent.mkdir(parents=True, exist_ok=True); n = MERK.with_name("dienst.%d.neu" % os.getpid()); n.write_text(json.dumps(alt), encoding="utf-8"); os.replace(n, MERK)
         except Exception as e: print("Dienst: keine Auskunft (%s)" % type(e).__name__)
     return {"u": u, "konto": alt.get("konto", 0)}

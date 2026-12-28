@@ -55,7 +55,7 @@
 /* Diagramme: die Programme schreiben helle Farben in die Bilder, hier werden sie dunkel */
 .hell svg:not(.grat) :is([fill="#eef2ff"],[fill="#ffffff"],[fill="#fff"],[fill="#c4cff5"]){fill:#17204a}.hell svg:not(.grat) :is([stroke="#eef2ff"],[stroke="#ffffff"],[stroke="#fff"],[stroke="#c4cff5"]){stroke:#17204a}.hell svg:not(.grat) :is([fill="#adb8de"],[fill="#a9b6e4"],[fill="#a3aed6"]){fill:#525d86}.hell svg:not(.grat) :is([stroke="#adb8de"],[stroke="#a9b6e4"],[stroke="#a3aed6"],[stroke="#8d99c4"]){stroke:#6b78a8}
 .hell svg:not(.grat) :is([fill="#43e08b"]){fill:#12965a}.hell svg:not(.grat) :is([stroke="#43e08b"]){stroke:#12965a}.hell svg:not(.grat) :is([fill="#ff7a7c"],[fill="#ff5f62"]){fill:#d2383d}.hell svg:not(.grat) :is([stroke="#ff7a7c"],[stroke="#ff5f62"]){stroke:#d2383d}.hell svg:not(.grat) :is([stroke="#ffc531"],[stroke="#ffd166"]){stroke:#c98a00}
-@media (min-width:1000px){.hell body::after{background:linear-gradient(90deg,rgba(236,243,254,.95) 0,rgba(236,243,254,.9) 24%,rgba(236,243,254,0) 33%,rgba(236,243,254,0) 64%,rgba(236,243,254,.86) 72%,rgba(236,243,254,.93) 100%)}.hell .firma #start::before{background:linear-gradient(90deg,rgba(236,242,251,.97) 0,rgba(236,242,251,.94) 48%,rgba(236,242,251,0))}.hell .reise #links{background:none;box-shadow:none}.hell .reise .treffen{background:none}.hell .reise .treffen::before{background:linear-gradient(90deg,rgba(236,242,251,.98) calc(100% - 46px),rgba(236,242,251,0))}}
+@media (min-width:1000px){.hell body::after{background:linear-gradient(90deg,rgba(236,243,254,.95) 0,rgba(236,243,254,.92) 27.4%,rgba(236,243,254,0) 34%,rgba(236,243,254,0) 64%,rgba(236,243,254,.86) 72%,rgba(236,243,254,.93) 100%)}.hell .firma #start::before{background:linear-gradient(90deg,rgba(236,242,251,.97) 0,rgba(236,242,251,.94) 48%,rgba(236,242,251,0))}.hell .reise #links{background:none;box-shadow:none}.hell .reise .treffen{background:none}.hell .reise .treffen::before{background:linear-gradient(90deg,rgba(236,242,251,.98) calc(100% - 46px),rgba(236,242,251,0))}}
 
 .ktun a.haupt{display:inline-flex;align-items:center;text-decoration:none}
 /* Schalter fuer Hell und Dunkel (beide Modi) */
@@ -66,3 +66,4 @@
 @media (max-width:999px){#modus{display:none}}
 .hell .wohin input,.hell .wohin input::placeholder{color:var(--text)}.hell .wohinweg:hover{background:rgba(60,82,160,.14)}.hell .kihaus{background:rgba(255,190,30,.26)}
 .hell .treffen .siebknopf{background:#dbe3f7;color:#131a38}.hell .treffen .siebknopf:hover{background:#c9d5f2}
+@media (min-width:1000px){.hell .firma:not(.ohne3d) #auftrag{background:none}}

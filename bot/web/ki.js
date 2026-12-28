@@ -267,6 +267,7 @@
     if (/termin|\bfed\b|inflation|zins|arbeitsmarkt/i.test(f) && (a = T("Termine"))) return { t: "Das kommt als Nächstes:\n" + P(a, 3), e: "termine" };
     if (/alte[nr]? |archiv|keller|15.minuten/i.test(f) && (a = T("Archiv"))) return { t: a.replace(/\n/g, " "), e: "archiv" };
     if (/weltlage|spricht|daf[uü]r|dagegen|stimmung/i.test(f) && w) { a = w.slice(w.indexOf("Spricht für")); b = a.slice(a.indexOf("Spricht dagegen")); return { t: "Für steigende Kurse spricht:\n" + P(a.slice(0, a.indexOf("Spricht dagegen")), 3) + "\nDagegen spricht:\n" + P(b.slice(0, (b.indexOf("Neutral") + 1 || b.length + 1) - 1), 3), e: "welt" }; }
+    if (/pokal|vitrine|(beste[rn]?|sieger|gewinner).{0,24}(monat|januar|februar|märz|april|\bmai\b|juni|juli|august|september|oktober|november|dezember)/i.test(f) && (a = T("Pokal"))) return { t: a.split("\n").slice(1, 4).join("\n"), e: "bots" };
     if (/bots?\b|konto|konten|verdien|ergebnis|minus|plus/i.test(f) && (a = T("Alle Bots"))) return { t: a.split("\n").slice(0, 4).join(" "), e: "bots" };
     return null;
   }

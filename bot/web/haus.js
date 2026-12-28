@@ -8,8 +8,10 @@ var Haus = (function () {
 
   // ------------------------------------------------------------------ Helfer
   function hex(c) { var n = parseInt(c.slice(1), 16); return [n >> 16, n >> 8 & 255, n & 255]; }
-  // Heller Modus: Draussen ist Tag. T_ waehlt zwischen Nacht- und Tagfarbe, Lichtscheine gibt es nur nachts
-  var TAG = !!window.NB_HELL; function T_(n, t) { return TAG ? t : n; }
+  // Draussen ist es so hell wie gerade in Suedtirol (himmel.js). T_ mischt Nacht- und Tagfarbe passend dazu. U_ gehoert zum Design: Raender, die in die Seite uebergehen
+  var TAG = !!window.NB_HELL, HELLE = window.NBHimmel ? NBHimmel.helle() : TAG ? 1 : 0, LICHT = window.NBHimmel ? NBHimmel.licht(NBHimmel.jetzt()) : { tag: TAG ? 1 : 0, abend: 0, nacht: TAG ? 0 : 1, lampen: TAG ? 0 : 1, morgen: false }; if (window.NB_HELLE !== undefined) LICHT = { tag: HELLE, abend: 0, nacht: 1 - HELLE, lampen: 1 - HELLE, morgen: false };
+  var LAMPEN = LICHT.lampen * (TAG ? .6 : 1); function U_(n, t) { return TAG ? t : n; }
+  function T_(n, t) { if (typeof n === "number") return n + (t - n) * HELLE; if (Array.isArray(n)) return n.map(function (x, i) { return typeof x === "number" ? x : T_(x, t[i]); }); return n.charAt(0) === "#" ? mix(n, t, HELLE) : HELLE > .5 ? t : n; }
   function mix(a, b, t) { a = hex(a); b = hex(b); return "#" + a.map(function (x, i) { return ("0" + Math.round(x + (b[i] - x) * t).toString(16)).slice(-2); }).join(""); }
   function rgba(c, a) { return "rgba(" + hex(c).join(",") + "," + a + ")"; }
   function leinwand(w, h) { var c = document.createElement("canvas"); c.width = w; c.height = h; return c; }
@@ -81,7 +83,10 @@ var Haus = (function () {
   // ------------------------------------------------------------------ Moebel je Stockwerk. b = matt, l = leuchtend, s = Bildschirme
   function tisch(b, x, z, w, d, f, y) { y = y || 0; b.box(w, .08, d, f, x, y + .78, z, 0, .03).box(w - .12, .56, .06, mix(f, "#05070f", .35), x, y + .46, z + d / 2 - .05).box(.07, .76, d - .1, mix(f, "#05070f", .5), x - w / 2 + .08, y + .38, z).box(.07, .76, d - .1, mix(f, "#05070f", .5), x + w / 2 - .08, y + .38, z); }
   function monitor(b, s, x, y, z, w, h, nr, ry) { b.box(w + .07, h + .07, .06, "#0b1024", x, y + h / 2 + .14, z, ry || 0, .02).box(.08, .16, .08, "#1a2242", x, y + .07, z - .02).box(.3, .03, .2, "#1a2242", x, y + .015, z); s.add(w, h, x + Math.sin(ry || 0) * .035, y + h / 2 + .14, z + Math.cos(ry || 0) * .035, nr, ry); }
-  function pflanze(b, x, z, k) { b.zyl(.17, .13, .3, "#d9c7a8", x, .15, z); for (var i = 0; i < 6; i++) b.add(new T.SphereGeometry(.16, 8, 6), i % 2 ? "#2f9e62" : "#3fbf78", x + Math.sin(i * 1.05) * .13, .5 + (i % 3) * .18 * (k || 1), z + Math.cos(i * 1.05) * .1); }
+  var WINTER = window.NBHimmel ? NBHimmel.winter(NBHimmel.jetzt()) : true, TOEPFE = [];          // im Sommer liegt kein Schnee. An Festen steht statt der Topfpflanze etwas Passendes (feste.js)
+  function topf(x, z, k) { var f = window.Feste && Feste.passend().klein; if (!f) return false; TOEPFE.push([x, z, k || 1, f]); return true; }
+  function toepfe(g) { TOEPFE.forEach(function (q) { var m = Feste.klein(q[3]); m.position.set(q[0], .02, q[1]); m.scale.multiplyScalar(q[2]); m.rotation.y = q[0] < 0 ? .35 : -.35; g.add(m); }); TOEPFE = []; }
+  function pflanze(b, x, z, k) { if (topf(x, z, 1)) return; b.zyl(.17, .13, .3, "#d9c7a8", x, .15, z); for (var i = 0; i < 6; i++) b.add(new T.SphereGeometry(.16, 8, 6), i % 2 ? "#2f9e62" : "#3fbf78", x + Math.sin(i * 1.05) * .13, .5 + (i % 3) * .18 * (k || 1), z + Math.cos(i * 1.05) * .1); }
 
   var RAUM = {
     trades: function (e, b, l, s, g) {
@@ -104,7 +109,8 @@ var Haus = (function () {
       e.podest = [[px, .8, -3.3], [px - 1.45, .56, -3.3], [px + 1.45, .4, -3.3]];
       e.podestC = leinwand(1024, 192); e.podestT = textur(e.podestC); e.podestM = [];
       e.podest.forEach(function (q, n) { var p = new T.PlaneGeometry(1.32, q[1] - .08), uv = p.attributes.uv; for (var k = 0; k < uv.count; k++) uv.setX(k, (n + uv.getX(k)) / 3); var me = new T.Mesh(p, new T.MeshBasicMaterial({ map: e.podestT, transparent: true })); me.position.set(q[0], q[1] / 2, q[2] + .615); g.add(me); });
-      e.plaetze = [{ x: -4.6, z: -2.9, art: "schauen", ry: -2.7 }, { x: 5.7, z: -3.6, art: "tippen", ry: 0 }, { x: -2.0, z: -2.2 }, { x: -6.6, z: -1.4 }]; e.bahnen = [-1.0, -.55, -1.7];
+      b.box(2.15, 1.72, .1, "#161d3c", -1.72, .86, -4.98).box(2.27, .1, .62, "#6b4526", -1.72, .05, -4.72).box(2.27, .08, .62, "#6b4526", -1.72, 1.74, -4.72).box(.08, 1.7, .6, "#6b4526", -2.81, .87, -4.72).box(.08, 1.7, .6, "#6b4526", -.63, .87, -4.72).box(2.1, .05, .52, "#8a5f38", -1.72, .9, -4.72); l.box(1.9, .03, .06, "#fff0c4", -1.72, 1.68, -4.5).box(1.9, .03, .06, "#fff0c4", -1.72, .86, -4.5);
+      e.plaetze = [{ x: -4.6, z: -2.9, art: "schauen", ry: -2.7 }, { x: 5.7, z: -3.6, art: "tippen", ry: 0 }, { x: -3.15, z: -2.6, art: "zeigen", ry: 2.5 }, { x: -6.6, z: -1.4 }]; e.bahnen = [-1.0, -.55, -1.7];
     },
     risiko: function (e, b, l, s, g) {
       var f = e.farbe, i, x; tisch(b, 0, -3.0, 6.6, .9, "#5a1f22");
@@ -166,6 +172,12 @@ var Haus = (function () {
   }
 
   // ------------------------------------------------------------------ Dynamische Tafeln
+  // Die Vitrine im 2. Stock: ein goldener Pokal je fertigem Monat, hoechstens die letzten acht. Vor dem ersten steht ein grauer Platzhalter
+  dynamisch.pokale = function (e, n) {
+    if (e.pokN === n) return; e.pokN = n; if (e.pokG) { e.g.remove(e.pokG); e.pokG.traverse(function (m) { if (m.geometry) m.geometry.dispose(); }); } var b = new Bausatz(), z = Math.min(8, n), i; for (i = 0; i < Math.max(1, z); i++) {
+      var g = z ? "#ffd04a" : "#5a648c", d = z ? "#c98f1f" : "#444d70", x = -2.42 + i % 4 * .47, y = i < 4 ? .925 : .1, h = i < 4 ? 1 : 1; b.box(.26, .08, .2, z ? "#2a2036" : "#3a4263", x, y + .04, -4.68).zyl(.045, .1, .14, d, x, y + .15, -4.68, 0, 0, 12).zyl(.17, .06, .26, g, x, y + .35, -4.68, 0, 0, 18).zyl(.18, .18, .03, d, x, y + .485, -4.68, 0, 0, 18); [-1, 1].forEach(function (k) { b.add(new T.TorusGeometry(.075, .02, 6, 14), g, x + k * .19, y + .37, -4.68); });
+    } e.pokG = new T.Group(); e.pokG.add(b.netz(matt)); e.g.add(e.pokG); dirty = true;
+  };
   dynamisch.podest = function (e, p) { var g = e.podestC.getContext("2d"), w = 1024 / 3; g.clearRect(0, 0, 1024, 192); (p || []).slice(0, 3).forEach(function (q, i) { var h = [192, 192, 192][i]; g.textAlign = "center"; g.fillStyle = "#3a2600"; g.font = "800 " + [92, 104, 120][i] + "px " + FONT; g.fillText(i + 1, w * (i + .5), [82, 96, 118][i]); g.font = "700 " + [44, 52, 62][i] + "px " + FONT; g.fillText(q, w * (i + .5), [142, 166, 184][i], w - 16); }); e.podestT.needsUpdate = true; };
   dynamisch.chart = function (e, k) {
     var c = e.chartC, g = c.getContext("2d"), w = c.width, h = c.height, i, mn = 1e12, mx = 0; g.fillStyle = "#0c0722"; g.fillRect(0, 0, w, h); if (!k || k.length < 5) return; k = k.slice(-110); k.forEach(function (x) { mn = Math.min(mn, x[3]); mx = Math.max(mx, x[2]); }); var Y = function (v) { return 16 + (mx - v) / (mx - mn) * (h - 32); }, b = w / k.length;
@@ -207,6 +219,8 @@ var Haus = (function () {
     for (var k in t) { if (t[k].instanceColor) t[k].instanceColor.needsUpdate = true; for (var i = this.a.length; i < this.n; i++) t[k].setMatrixAt(i, NULLM); } for (i = this.a.length; i < this.n; i++) this.schatten.setMatrixAt(i, NULLM);
   };
   function wegZu(a, p) { var e = a.e, b = e.bahnen || [-1]; if (!b.length) return [{ x: p.x, z: p.z, ende: p }]; var lane = b[Math.floor(Math.random() * b.length)], w = []; if (Math.abs(p.x - a.x) > .4) w.push({ x: a.x, z: lane }, { x: p.x, z: lane }); w.push({ x: p.x, z: p.z, ende: p }); return w; }
+  Figuren.prototype.kopf = function (key, v) { var a = this.a.filter(function (q) { return q.key === key; })[0]; if (!a) return false; v.set(a.x, a.e.y + (a.fest ? a.fest.y || 0 : 0) + (a.e.hoehe ? a.e.hoehe(a.x, a.z) : 0) + 1.92 * a.gr, a.z); if (a.e.M) v.applyMatrix4(a.e.M); return true; };          // Punkt ueber dem Kopf, dort sitzt die Sprechblase
+  Figuren.prototype.redet = function (key) { this.a.forEach(function (a) { a.redet = a.key === key; if (a.redet && !a.fest) { a.weg = []; a.zr = 0; a.warte = 9; } }); };
   Figuren.prototype.tick = function (dt) {
     var t = this.t, me = this;
     this.a.forEach(function (a, i) {
@@ -215,7 +229,7 @@ var Haus = (function () {
       else if (!a.fest) { a.warte -= dt; if (a.warte <= 0 && !ruhig) { var pl = a.e.plaetze || [], q = (a.e.nurPlatz || Math.random() < .6) && pl.length ? pl[Math.floor(Math.random() * pl.length)] : { x: (Math.random() - .5) * ((a.e.w || W) - 2), z: (a.e.bahnen || [-1])[Math.floor(Math.random() * (a.e.bahnen || [1]).length)] }; if (!me.a.some(function (b) { return b !== a && b.e === a.e && Math.hypot(b.x - q.x, b.z - q.z) < .7; })) a.weg = wegZu(a, q); else a.warte = 1; a.art = "stehen"; } }
       if (a.zr !== undefined) { var u = a.zr - a.ry; while (u > Math.PI) u -= 2 * Math.PI; while (u < -Math.PI) u += 2 * Math.PI; a.ry += u * Math.min(1, dt * 9); }
       var z = uhr * 1.6 + a.s, sw = geht ? Math.sin(a.ph) * .62 : 0, hub = geht ? Math.abs(Math.cos(a.ph)) * .045 : Math.sin(z) * .008, aL = -sw * .85, aR = sw * .85, zL = .1, zR = -.1, nick = 0, dreh = geht ? 0 : Math.sin(z * .45) * .25;
-      if (!geht) { if (a.art === "tippen") { aL = -1.05 + Math.sin(uhr * 11 + a.s) * .07; aR = -1.05 + Math.sin(uhr * 13 + a.s * 2) * .07; nick = .12; dreh *= .5; } else if (a.art === "zeigen") { aR = -1.75 + Math.sin(z) * .1; zR = -.3; } else if (a.art === "reden") { aL = -.55 + Math.sin(z * 2.1) * .3; aR = -.45 + Math.cos(z * 1.7) * .3; nick = Math.sin(z * 3) * .04; } else if (a.art === "schauen") { nick = -.08; } else if (a.art === "winken") { var wi = (uhr + 1) % 9 < 2.4; aR = wi ? -2.8 : -.1; zR = wi ? -.32 + Math.sin(uhr * 10) * .3 : -.1; dreh *= .6; } } if (a.pp && geht) aR = -.9;
+      if (!geht) { if (a.redet && a.art !== "tippen" && a.art !== "winken") { aL = -.7 + Math.sin(z * 2.6) * .42; aR = -.6 + Math.cos(z * 2.1) * .42; nick = Math.sin(z * 3.4) * .06; dreh *= .3; } else if (a.art === "tippen") { aL = -1.05 + Math.sin(uhr * 11 + a.s) * .07; aR = -1.05 + Math.sin(uhr * 13 + a.s * 2) * .07; nick = .12; dreh *= .5; } else if (a.art === "zeigen") { aR = -1.75 + Math.sin(z) * .1; zR = -.3; } else if (a.art === "reden") { aL = -.55 + Math.sin(z * 2.1) * .3; aR = -.45 + Math.cos(z * 1.7) * .3; nick = Math.sin(z * 3) * .04; } else if (a.art === "schauen") { nick = -.08; } else if (a.art === "winken") { var wi = (uhr + 1) % 9 < 2.4; aR = wi ? -2.8 : -.1; zR = wi ? -.32 + Math.sin(uhr * 10) * .3 : -.1; dreh *= .6; } } if (a.pp && geht) aR = -.9;
       eu.set(0, a.ry, 0); qu.setFromEuler(eu); var ho = a.e.y + (a.fest ? a.fest.y || 0 : 0) + (a.e.hoehe ? a.e.hoehe(a.x, a.z) : 0); v1.set(a.x, ho + hub, a.z); m0.compose(v1, qu, new T.Vector3(a.gr, a.gr, a.gr)); if (a.e.M) m0.premultiply(a.e.M);
       teil(t.rumpf, i, m0, 0, .95, 0); teil(t.kopf, i, m0, 0, 1.5, 0, nick, dreh, 0); teil(t.auge, i, m0, 0, 1.5, 0, nick, dreh, 0); teil(t.beinL, i, m0, .1, .62, 0, sw); teil(t.beinR, i, m0, -.1, .62, 0, -sw); teil(t.schuhL, i, m0, .1, .62, 0, sw); teil(t.schuhR, i, m0, -.1, .62, 0, -sw);
       teil(t.armL, i, m0, .255, 1.17, 0, aL, 0, zL); teil(t.armR, i, m0, -.255, 1.17, 0, aR, 0, zR); teil(t.handL, i, m0, .255, 1.17, 0, aL, 0, zL); teil(t.handR, i, m0, -.255, 1.17, 0, aR, 0, zR); teil(t.schild, i, m0, 0, .98, .015);
@@ -236,10 +250,10 @@ var Haus = (function () {
       var de = new T.Mesh(new T.PlaneGeometry(W, TI), new T.MeshBasicMaterial({ map: verlauf(16, 128, [[0, mix(f, "#050818", .55)], [1, mix(f, "#050818", .74)]]) })); de.rotation.x = Math.PI / 2; de.position.set(0, IH - .012, -TI / 2); g.add(de);
       [-1, 1].forEach(function (k) { var sw = new T.Mesh(new T.PlaneGeometry(TI, IH), new T.MeshBasicMaterial({ map: verlauf(128, 64, [[0, mix(f, "#050818", k < 0 ? .5 : .30)], [1, mix(f, "#050818", k < 0 ? .30 : .5)]], 1) })); sw.rotation.y = -k * Math.PI / 2; sw.position.set(k * (W / 2 - .02), IH / 2, -TI / 2); g.add(sw); });
       for (var i = 0; i < 4; i++) { var lx = -W / 2 + W * (.125 + .25 * i); bb.box(.9, .07, .5, "#20284a", lx, IH - .05, -2.3); l.box(.8, .03, .4, "#fff3d6", lx, IH - .1, -2.3); }
-      Bausatz.innen = true; if (RAUM[e.id]) RAUM[e.id](e, bb, l, s, g); Bausatz.innen = false; g.add(bb.netz(matt), l.netz(leucht), s.netz());
+      Bausatz.innen = true; if (RAUM[e.id]) RAUM[e.id](e, bb, l, s, g); Bausatz.innen = false; toepfe(g); g.add(bb.netz(matt), l.netz(leucht), s.netz());
       var kegel = new T.PlaneGeometry(W, IH), kc = leinwand(256, 64), kg = kc.getContext("2d"); for (i = 0; i < 4; i++) { var q = kg.createRadialGradient(256 * (.125 + .25 * i), 0, 1, 256 * (.125 + .25 * i), 0, 62); q.addColorStop(0, "rgba(255,244,214,.34)"); q.addColorStop(1, "rgba(255,244,214,0)"); kg.fillStyle = q; kg.fillRect(0, 0, 256, 64); }
       var li = new T.Mesh(kegel, new T.MeshBasicMaterial({ map: textur(kc), transparent: true, depthWrite: false, blending: T.AdditiveBlending })); li.position.set(0, IH / 2, -2.0); g.add(li);
-      e.schleier = new T.Mesh(new T.PlaneGeometry(W, IH), new T.MeshBasicMaterial({ color: T_(0x050818, 0xdce6f6), transparent: true, opacity: 0, depthWrite: false })); e.schleier.position.set(0, IH / 2, -.02); g.add(e.schleier);
+      e.schleier = new T.Mesh(new T.PlaneGeometry(W, IH), new T.MeshBasicMaterial({ color: U_(0x050818, 0xdce6f6), transparent: true, opacity: 0, depthWrite: false })); e.schleier.position.set(0, IH / 2, -.02); g.add(e.schleier);
       e.glanz = new T.Mesh(new T.PlaneGeometry(W, IH), new T.MeshBasicMaterial({ color: f, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending })); e.glanz.position.set(0, IH / 2, -.01); g.add(e.glanz);
       var led = new T.Mesh(new T.BoxGeometry(W + .1, .07, .04), new T.MeshBasicMaterial({ color: mix(f, "#ffffff", .15) })); led.position.set(0, -SL / 2, .17); g.add(led);
       b.box(W + 1.0 + SCH, SL, TI + .3, bet, (SCH + .5) / 2 - .0, e.y - SL / 2, -TI / 2);
@@ -260,25 +274,26 @@ var Haus = (function () {
     lampe = new T.Mesh(new T.SphereGeometry(.12, 12, 8), new T.MeshBasicMaterial({ color: 0xff4a4a })); lampe.position.set(sx + .9, oben + 5.1, -3.6); sc.add(lampe);
     logo = new T.Mesh(new T.PlaneGeometry(10.8, 2.4), new T.MeshBasicMaterial({ map: textur(maleLogo()), transparent: true, depthWrite: false })); logo.position.set(-.8, oben + 1.98, -3.05); sc.add(logo);
     // Boden und Umgebung
-    var gy = 0, erd = new Bausatz(); erd.box(70, 60, 30, T_("#141a35", "#cdd9ec"), x0 - .42 - 35, gy - 30, -13).box(70, 60, 30, T_("#141a35", "#cdd9ec"), wand + .37 + 35, gy - 30, -13).box(30, 60, 6, T_("#141a35", "#cdd9ec"), 0, yU - 30, -TI / 2).box(70, .2, .3, T_("#c9d6ff", "#ffffff"), x0 - .42 - 35, gy + .0, 2.05).box(70, .2, .3, T_("#c9d6ff", "#ffffff"), wand + .37 + 35, gy + .0, 2.05);
-    var ft = verlauf(8, 256, T_([[0, "#232d66"], [.35, "#4a5aa3"], [.75, "#8fa1e0"], [1, "#b9c8ff"]], [[0, "#dbe7f7"], [.35, "#e9f1fb"], [.75, "#f7faff"], [1, "#ffffff"]])); [-1, 1].forEach(function (k) { var fm = new T.Mesh(new T.PlaneGeometry(70, 20), new T.MeshBasicMaterial({ map: ft })); fm.rotation.x = -Math.PI / 2; fm.position.set(k < 0 ? x0 - .42 - 35 : wand + .37 + 35, .06, -7.9); sc.add(fm); });
+    var gy = 0, erd = new Bausatz(), kante = WINTER ? T_("#c9d6ff", "#ffffff") : T_("#3f7a5e", "#8cc069"); erd.box(70, 60, 30, T_("#141a35", "#cdd9ec"), x0 - .42 - 35, gy - 30, -13).box(70, 60, 30, T_("#141a35", "#cdd9ec"), wand + .37 + 35, gy - 30, -13).box(30, 60, 6, T_("#141a35", "#cdd9ec"), 0, yU - 30, -TI / 2).box(70, .2, .3, kante, x0 - .42 - 35, gy + .0, 2.05).box(70, .2, .3, kante, wand + .37 + 35, gy + .0, 2.05);
+    var ft = verlauf(8, 256, !WINTER ? T_([[0, "#1c3f45"], [.35, "#28594f"], [.75, "#35705a"], [1, "#3f7a5e"]], [[0, "#c5deb0"], [.35, "#b0d392"], [.75, "#9aca79"], [1, "#8cc069"]]) : T_([[0, "#232d66"], [.35, "#4a5aa3"], [.75, "#8fa1e0"], [1, "#b9c8ff"]], [[0, "#dbe7f7"], [.35, "#e9f1fb"], [.75, "#f7faff"], [1, "#ffffff"]])); [-1, 1].forEach(function (k) { var fm = new T.Mesh(new T.PlaneGeometry(70, 20), new T.MeshBasicMaterial({ map: ft })); fm.rotation.x = -Math.PI / 2; fm.position.set(k < 0 ? x0 - .42 - 35 : wand + .37 + 35, .06, -7.9); sc.add(fm); });
     for (i = 0; i < 26; i++) erd.box(.3 + rnd(i) * .7, .2 + rnd(i + 40) * .3, .1, i % 2 ? T_("#1d2549", "#bccadf") : T_("#0f1430", "#aebdd6"), (i % 2 ? -1 : 1) * (10.5 + rnd(i + 80) * 14) + 1.2, -.7 - rnd(i + 120) * 3.2, 2.02, 0, .04);
-    [[-10.9, 1.5], [-13.4, 2.2], [-16.8, 1.7], [15.2, 1.9], [18.4, 2.4], [21.6, 1.6], [-20.5, 2.3]].forEach(function (q, n) { var k = q[1], z = -1.5 - n % 3 * 1.7; erd.zyl(.12 * k, .14 * k, .5 * k, "#4a3428", q[0], .3 * k, z); for (var j = 0; j < 3; j++) erd.add(new T.ConeGeometry((.78 - j * .19) * k, .85 * k, 10), "#1f5b52", q[0], (.8 + j * .5) * k, z).add(new T.ConeGeometry((.56 - j * .15) * k, .5 * k, 10), "#eef4ff", q[0], (1.0 + j * .5) * k, z + .01); });
+    [[-14.9, 2.3], [-17.6, 1.7], [15.2, 1.9], [18.4, 2.4], [21.6, 1.6], [-20.5, 2.3]].forEach(function (q, n) { var k = q[1], z = -1.5 - n % 3 * 1.7; erd.zyl(.12 * k, .14 * k, .5 * k, "#4a3428", q[0], .3 * k, z); for (var j = 0; j < 3; j++) { erd.add(new T.ConeGeometry((.78 - j * .19) * k, .85 * k, 10), WINTER ? "#1f5b52" : "#2c7a54", q[0], (.8 + j * .5) * k, z); if (WINTER) erd.add(new T.ConeGeometry((.56 - j * .15) * k, .5 * k, 10), "#eef4ff", q[0], (1.0 + j * .5) * k, z + .01); } });
+    if (window.Feste) { var fe = Feste.passend(), dg = Feste.baue(fe.gross); dg.scale.setScalar(fe.gross === "baum" ? .92 : 1.05); dg.position.set(fe.gross === "blumen" ? -12.6 : -11.9, .12, .9); dg.rotation.y = .12; sc.add(dg); if (fe.kette) { var ke = Feste.kette(fe.kette, x0 - .3, wand + .3, oben + .44, .24, .3); sc.add(ke); } }
     [[-9.6, 0], [13.4, 0]].forEach(function (q) { erd.zyl(.05, .07, 2.6, "#3a4678", q[0], 1.4, .6).box(.34, .08, .34, "#3a4678", q[0], 2.72, .6); var k = new T.Mesh(new T.SphereGeometry(.17, 14, 10), new T.MeshBasicMaterial({ color: 0xffe2a0 })); k.position.set(q[0], 2.56, .6); sc.add(k); var h = schein("#ffdf9a", 3.4); h.position.set(q[0], 2.5, .7); sc.add(h); });
     sc.add(b.netz(matt), erd.netz(matt)); [[-19, 110, 27.5, 3, 1, T_("#1b2558", "#a9bce0")], [-30, 150, 37.5, 5, .6, T_("#172050", "#bccbe9")], [-42, 190, 47.5, 8, .35, T_("#141b45", "#cfdbf2")]].forEach(function (q) { var m = new T.Mesh(new T.PlaneGeometry(q[1], q[2]), new T.MeshBasicMaterial({ map: textur(stadt(q[3], q[4], q[5])), transparent: true, depthWrite: false })); m.position.set(0, q[2] / 2 - .6 - q[0] * -.02, q[0]); m.renderOrder = -2 + q[0] / 100; sc.add(m); });
-    var hs = schein("#25c9d3", 17); hs.position.set(-.8, oben + 1.9, -3.5); hs.material.opacity = .28; sc.add(hs);
+    var hs = schein("#25c9d3", 17); hs.position.set(-.8, oben + 1.9, -3.5); hs.material.opacity = .28 * LAMPEN; sc.add(hs);
     var n = 420, p = new Float32Array(n * 3); for (i = 0; i < n; i++) { p[i * 3] = (rnd(i) - .5) * 90; p[i * 3 + 1] = rnd(i + 999) * 46 - 3; p[i * 3 + 2] = 1.2 + rnd(i + 555) * 14; } var sg = new T.BufferGeometry(); sg.setAttribute("position", new T.BufferAttribute(p, 3)); var fl = leinwand(32, 32), fc = fl.getContext("2d"), fr = fc.createRadialGradient(16, 16, 1, 16, 16, 15); fr.addColorStop(0, "#fff"); fr.addColorStop(1, "rgba(255,255,255,0)"); fc.fillStyle = fr; fc.fillRect(0, 0, 32, 32);
-    schnee = new T.Points(sg, new T.PointsMaterial({ size: .2, map: textur(fl), transparent: true, opacity: .75, depthWrite: false })); var mo = new Date().getMonth(); schnee.visible = !ruhig && (mo === 11 || mo < 2); sc.add(schnee); sc.oben = oben; sc.wand = wand; sc.links = x0 - .42;
+    schnee = new T.Points(sg, new T.PointsMaterial({ size: .2, map: textur(fl), transparent: true, opacity: .75, depthWrite: false })); schnee.visible = false; sc.add(schnee); sc.oben = oben; sc.wand = wand; sc.links = x0 - .42;
   }
   var lampe, logo, seil, schuessel, liftE, dachE, blase, mitKi = false;
-  function schein(f, r) { var c = leinwand(128, 128), g = c.getContext("2d"), q = g.createRadialGradient(64, 64, 2, 64, 64, 63); q.addColorStop(0, rgba(f, .55)); q.addColorStop(.4, rgba(f, .16)); q.addColorStop(1, rgba(f, 0)); g.fillStyle = q; g.fillRect(0, 0, 128, 128); var m = new T.Mesh(new T.PlaneGeometry(r, r), new T.MeshBasicMaterial({ map: textur(c), transparent: true, depthWrite: false, blending: T.AdditiveBlending })); m.visible = !TAG; return m; }
+  function schein(f, r) { var c = leinwand(128, 128), g = c.getContext("2d"), q = g.createRadialGradient(64, 64, 2, 64, 64, 63); q.addColorStop(0, rgba(f, .55)); q.addColorStop(.4, rgba(f, .16)); q.addColorStop(1, rgba(f, 0)); g.fillStyle = q; g.fillRect(0, 0, 128, 128); var m = new T.Mesh(new T.PlaneGeometry(r, r), new T.MeshBasicMaterial({ map: textur(c), transparent: true, depthWrite: false, blending: T.AdditiveBlending })); m.visible = LAMPEN > .05; m.material.opacity = LAMPEN; return m; }
   function stadt(seed, licht, f) {
     var kl = Math.max(screen.width, screen.height) < 1000 ? .5 : 1, c = leinwand(4096 * kl, 1024 * kl), g = c.getContext("2d"), x = -20, i = 0, l = g.createLinearGradient(0, 0, 0, 1024); l.addColorStop(0, f); l.addColorStop(1, mix(f, T_("#3a4690", "#e6eefb"), .35)); g.scale(kl, kl);
     while (x < 4120) {
       i++; var w = 70 + rnd(seed * 91 + i) * 150, m = Math.abs(x + w / 2 - 2048) / 2048, h = 180 + rnd(seed * 57 + i) * (330 + m * 380), y = 1024 - h, a, b, st = rnd(i * 13 + seed); g.fillStyle = l; g.fillRect(x, y, w, h); g.fillStyle = T_("rgba(6,10,30,", "rgba(255,255,255,") + rnd(i + seed) * .35 + ")"; g.fillRect(x, y, w, h); g.fillStyle = l;
       if (st > .74) { g.fillRect(x + w * .3, y - 34, w * .4, 36); g.fillRect(x + w / 2 - 2, y - 96, 5, 64); } else if (st > .5) g.fillRect(x + w * .12, y - 16, w * .5, 18); else if (st < .16) { g.beginPath(); g.moveTo(x, y + 1); g.lineTo(x + w / 2, y - 54); g.lineTo(x + w, y + 1); g.fill(); }
       var sx_ = rnd(i * 5 + seed) > .5 ? 15 : 19, sy_ = rnd(i * 7 + seed) > .5 ? 21 : 27, dichte = .70 + rnd(i * 17 + seed) * .24;
-      for (a = 9; a < w - 12; a += sx_) for (b = 14; b < h - 10; b += sy_) { var r = rnd(i * 77 + a * 3.1 + b * 7.7 + seed); if (r > dichte) { g.fillStyle = r > .975 ? "rgba(160,225,255," + .8 * licht + ")" : "rgba(255,212,138," + (.22 + rnd(a + b * 3 + i) * .6) * licht + ")"; g.fillRect(x + a, y + b, 7, 10); } } x += w + (rnd(i + 5) > .72 ? 22 : 2);
+      for (a = 9; a < w - 12; a += sx_) for (b = 14; b < h - 10; b += sy_) { var r = rnd(i * 77 + a * 3.1 + b * 7.7 + seed); if (r > dichte) { g.fillStyle = r > .975 ? "rgba(160,225,255," + .8 * licht + ")" : "rgba(255,212,138," + (.22 + rnd(a + b * 3 + i) * .6) * licht * (TAG && LAMPEN < .3 ? 1 : .25 + LICHT.lampen * .75) + ")"; g.fillRect(x + a, y + b, 7, 10); } } x += w + (rnd(i + 5) > .72 ? 22 : 2);
     } return c;
   }
   function maleBlase() {
@@ -287,7 +302,7 @@ var Haus = (function () {
   }
   function maleLogo() {
     var c = leinwand(1440, 320), g = c.getContext("2d"), F = '600 190px "Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif', x = 40, y = 226; g.font = F; g.textBaseline = "alphabetic"; var a = g.measureText("Necr").width, b = g.measureText("Bull").width, r = 52, ges = a + b + r * 2 + 44; x = (1440 - ges) / 2;
-    (TAG ? [[0, 0]] : [[34, .5], [12, .9]]).forEach(function (q) { g.shadowColor = "rgba(142,234,240," + q[1] + ")"; g.shadowBlur = q[0]; g.fillStyle = T_("#ffffff", "#17204a"); g.fillText("Necr", x, y); g.fillText("Bull", x + a + r * 2 + 44, y); g.strokeStyle = T_("#25c9d3", "#0f97a3"); g.shadowColor = "rgba(37,201,211," + q[1] + ")"; g.lineWidth = 20; var cx = x + a + r + 16, cy = y - 54; g.beginPath(); g.arc(cx, cy, r - 8, 0, 7); g.stroke(); g.lineWidth = 9; g.lineCap = "round"; g.beginPath(); g.moveTo(cx, cy - r - 34); g.lineTo(cx, cy - r + 2); g.moveTo(cx, cy + r - 2); g.lineTo(cx, cy + r + 34); g.stroke(); }); return c;
+    var dunkel = !TAG && HELLE < .62, glut = LAMPEN > .3 && dunkel; (glut ? [[34, .5], [12, .9]] : [[0, 0]]).forEach(function (q) { g.shadowColor = "rgba(142,234,240," + q[1] + ")"; g.shadowBlur = q[0]; g.fillStyle = dunkel ? "#ffffff" : "#17204a"; g.fillText("Necr", x, y); g.fillText("Bull", x + a + r * 2 + 44, y); g.strokeStyle = dunkel ? "#25c9d3" : "#0f97a3"; g.shadowColor = "rgba(37,201,211," + q[1] + ")"; g.lineWidth = 20; var cx = x + a + r + 16, cy = y - 54; g.beginPath(); g.arc(cx, cy, r - 8, 0, 7); g.stroke(); g.lineWidth = 9; g.lineCap = "round"; g.beginPath(); g.moveTo(cx, cy - r - 34); g.lineTo(cx, cy - r + 2); g.moveTo(cx, cy + r - 2); g.lineTo(cx, cy + r + 34); g.stroke(); }); return c;
   }
 
   // ------------------------------------------------------------------ Kamera
@@ -315,7 +330,7 @@ var Haus = (function () {
     liftE.y = lift.position.y; fig.tick(ruhig ? 0 : dt);
     var e = byId.welt; if (e && e.globus) e.globus.rotation.y = uhr * .35; e = byId.news; if (e && e.tickT) e.tickT.offset.x = uhr * .011; e = byId.risiko; if (e && e.zeiger) e.zeiger.forEach(function (z, i) { var v = Math.max(.03, Math.min(.97, (e.zeigerZiel || .2) * [1, .8, 1.15, .6][i] + Math.sin(uhr * 1.3 + i) * .015)); z.rotation.z = Math.PI * (.7 - v * 1.4); });
     e = byId.termine; if (e && e.uhren && (!e.uhrT || Date.now() - e.uhrT > 5000)) { e.uhrT = Date.now(); e.uhren.forEach(function (u, i) { try { var p = new Intl.DateTimeFormat("en-GB", { timeZone: e.uhrZ[i], hour: "2-digit", minute: "2-digit" }).format(new Date()).split(":"), h = +p[0], m = +p[1]; u[0].rotation.z = -(h % 12 + m / 60) * Math.PI / 6; u[1].rotation.z = -m * Math.PI / 30; } catch (x) { } }); }
-    if (lampe) lampe.visible = Math.sin(uhr * 3) > -.2; if (schuessel) schuessel.rotation.y = Math.sin(uhr * .25) * .7; if (schnee.visible) { var a = schnee.geometry.attributes.position, i; for (i = 0; i < a.count; i++) { var y = a.getY(i) - dt * (1.1 + i % 5 * .22); if (y < -4) y = 43; a.setY(i, y); a.setX(i, a.getX(i) + Math.sin(uhr * .8 + i) * dt * .25); } a.needsUpdate = true; }
+    if (window.Feste && !ruhig) Feste.takt(uhr); if (lampe) lampe.visible = Math.sin(uhr * 3) > -.2; if (schuessel) schuessel.rotation.y = Math.sin(uhr * .25) * .7; if (schnee.visible) { var a = schnee.geometry.attributes.position, i; for (i = 0; i < a.count; i++) { var y = a.getY(i) - dt * (1.1 + i % 5 * .22); if (y < -4) y = 43; a.setY(i, y); a.setX(i, a.getX(i) + Math.sin(uhr * .8 + i) * dt * .25); } a.needsUpdate = true; }
     ren.render(sc, cam); dirty = false; if (opt.nachBild) opt.nachBild();
   }
 
@@ -329,7 +344,7 @@ var Haus = (function () {
   }
 
   // Bausteine fuer die Raumstation der Aktien-Seite (station.js), damit es sie nur einmal gibt
-  var teile = { FONT: FONT, hex: hex, mix: mix, edel: edel, rgba: rgba, leinwand: leinwand, textur: textur, rnd: rnd, rr: rr, Bausatz: Bausatz, Schirme: Schirme, schirmAtlas: schirmAtlas, verlauf: verlauf, tisch: tisch, monitor: monitor, pflanze: pflanze, uhrBauen: uhrBauen, globusTextur: globusTextur, schein: schein, dyn: dynamisch, Figuren: Figuren, maleLogo: maleLogo, maleBlase: maleBlase, ease: ease, T_: T_, takt: function (u, r) { uhr = u; ruhig = r; } };
+  var teile = { FONT: FONT, hex: hex, mix: mix, edel: edel, rgba: rgba, leinwand: leinwand, textur: textur, rnd: rnd, rr: rr, Bausatz: Bausatz, Schirme: Schirme, schirmAtlas: schirmAtlas, verlauf: verlauf, tisch: tisch, monitor: monitor, pflanze: pflanze, topf: topf, toepfe: toepfe, winter: WINTER, uhrBauen: uhrBauen, globusTextur: globusTextur, schein: schein, dyn: dynamisch, Figuren: Figuren, maleLogo: maleLogo, maleBlase: maleBlase, ease: ease, T_: T_, U_: U_, lampen: LAMPEN, licht: LICHT, hell: HELLE, takt: function (u, r) { uhr = u; ruhig = r; } };
 
   return {
     teile: teile,
@@ -340,7 +355,7 @@ var Haus = (function () {
     },
     daten: function (d) {                                                                     // neue Zahlen, Tafeln und Agenten
       if (!d) return; d.werte && etagen.forEach(function (e) { var w = d.werte[e.id]; if (w !== undefined && w !== e.wert || d.neuMalen) { if (w !== undefined) e.wert = w; maleWand(e); } });
-      if (d.podest) dynamisch.podest(byId.bots, d.podest); if (d.chart) dynamisch.chart(byId.chart, d.chart); if (d.ticker) dynamisch.ticker(byId.news, d.ticker); if (d.kalender) dynamisch.kalender(byId.termine, d.kalender); if (d.ampel !== undefined) dynamisch.ampel(byId.welt, d.ampel); if (d.zeiger !== undefined) dynamisch.zeiger(byId.risiko, d.zeiger);
+      if (d.podest) dynamisch.podest(byId.bots, d.podest); if (d.pokale !== undefined) dynamisch.pokale(byId.bots, d.pokale); if (d.chart) dynamisch.chart(byId.chart, d.chart); if (d.ticker) dynamisch.ticker(byId.news, d.ticker); if (d.kalender) dynamisch.kalender(byId.termine, d.kalender); if (d.ampel !== undefined) dynamisch.ampel(byId.welt, d.ampel); if (d.zeiger !== undefined) dynamisch.zeiger(byId.risiko, d.zeiger);
       if (d.bots) {
         var e = byId.trades, L = [], pu = 0, c = new T.Color(), seed = 11, sort = d.bots.slice().sort(function (a, b) { return (a.r === null) - (b.r === null); });
         sort.forEach(function (b, i) {
@@ -363,6 +378,8 @@ var Haus = (function () {
     ort: function (id) { var e = byId[id]; v1.set(sc.wand + .4, e.y + IH / 2, 0).project(cam); var r = cv.getBoundingClientRect(), a = { x: (v1.x + 1) / 2 * r.width, y: (1 - v1.y) / 2 * r.height }; v1.set(sc.wand + .4, e.y + FH, 0).project(cam); a.h = Math.abs((1 - v1.y) / 2 * r.height - a.y) * 2; return a; },
     fahrt: function () { return fahrt; },
     info: function () { return { bilder: ren.info.render.frame, aufrufe: ren.info.render.calls, dreiecke: ren.info.render.triangles, texturen: ren.info.memory.textures, dpr: dpr }; },
+    figur: function (key) { if (!jetzt || !fig.kopf(key, v1)) return null; v1.project(cam); return { x: (v1.x + 1) / 2 * cv.clientWidth, y: (1 - v1.y) / 2 * cv.clientHeight }; }, redet: function (key) { fig.redet(key); dirty = true; },
+    boden: function () { v1.set(0, 0, 0).project(cam); return (1 - v1.y) / 2 * cv.clientHeight; }, turm: function () { var a = {}; v1.set(sc.links, sc.oben, 0).project(cam); a.x0 = (v1.x + 1) / 2 * cv.clientWidth; a.y0 = (1 - v1.y) / 2 * cv.clientHeight; v1.set(sc.wand, 0, 0).project(cam); a.x1 = (v1.x + 1) / 2 * cv.clientWidth; a.y1 = (1 - v1.y) / 2 * cv.clientHeight; return a; },
     ortAgent: function (bot) { var a = fig.a.filter(function (q) { return q.bot === bot; })[0]; if (!a) return null; v1.set(a.x, a.e.y + (a.fest ? a.fest.y || 0 : 0) + 1.95, a.z).project(cam); var r = cv.getBoundingClientRect(); return { x: (v1.x + 1) / 2 * r.width, y: (1 - v1.y) / 2 * r.height }; }
   };
 })();
