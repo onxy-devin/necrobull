@@ -102,7 +102,7 @@ var NBFilm = (function () {
       }
       ren.compile(sc, cam); bild(0); o.los();
       requestAnimationFrame(function lauf(ts) {
-        if (weg) { removeEventListener("resize", groesse); ren.dispose(); return; } requestAnimationFrame(lauf); if (document.hidden) { letzt = 0; return; } var roh = letzt ? ts - letzt : 16; letzt = ts; bild(Math.min(.05, roh / 1000)); n++; summe += roh; if (n === 14) { if (summe / n > 27 && dpr > 1) { dpr = Math.max(1, dpr * .66); ren.setPixelRatio(dpr); groesse(); } n = 0; summe = 0; }          // ruckelt es, wird das Bild etwas groeber
+        if (weg) { removeEventListener("resize", groesse); ren.dispose(); return; } requestAnimationFrame(lauf); if (document.hidden) { letzt = 0; return; } var roh = letzt ? ts - letzt : 16; letzt = ts; bild(Math.min(.12, roh / 1000)); n++; summe += roh; if (n === 14) { if (summe / n > 27 && dpr > 1) { dpr = Math.max(1, dpr * .66); ren.setPixelRatio(dpr); groesse(); } n = 0; summe = 0; }          // ruckelt es, wird das Bild etwas groeber
       });
       return { kopf: function () { kopf.set(0, .4 + 2.12 * 1.62, -9.6).project(cam); return { x: (kopf.x + 1) / 2 * br, y: (1 - kopf.y) / 2 * ho }; }, zeit: function () { return t; }, geh: function (z) { t = z; bild(0); }, ende: DAUER };
     }).then(function (f) { if (f) f.weg = function () { weg = true; }; return f; });
