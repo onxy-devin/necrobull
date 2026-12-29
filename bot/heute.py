@@ -8,7 +8,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 WEB = Path(__file__).resolve().parent / "web"; BERLIN = ZoneInfo("Europe/Berlin")
-DATEIEN = ("heute.html", "seite.css", "heute.css", "hell.css", "konto.css", "himmel.css", "handy.js", "himmel.js", "klang.js", "konto.js", "eigener.js", "heute.js", "app.html", "film.js")
+DATEIEN = ("heute.html", "seite.css", "heute.css", "hell.css", "konto.css", "himmel.css", "handy.js", "himmel.js", "klang.js", "konto.js", "eigener.js", "heute.js", "app.html", "film.js", "haus.js", "figur.js")
 MON = "Januar Februar März April Mai Juni Juli August September Oktober November Dezember".split()
 TAG = "Montag Dienstag Mittwoch Donnerstag Freitag Samstag Sonntag".split()
 
