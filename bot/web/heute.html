@@ -17,6 +17,8 @@
 <style>/*CSS*/</style>
 </head>
 <body class="tagesseite">
+<div id="film" hidden tabindex="-1" role="dialog" aria-modal="true" aria-label="Kurzer Film beim Öffnen"><div class="f-bild" aria-hidden="true"></div><p class="f-name" aria-hidden="true">NecroBull</p><div class="f-gruss" role="status"></div><button type="button" class="f-los" data-f="zu" hidden>Weiter</button><button type="button" class="f-weg" data-f="zu">Überspringen</button></div>
+<script>window.NB_FILMDRAN = function () { try { var L = localStorage, k = JSON.parse(L.getItem("nb_konto") || "null"), f = JSON.parse(L.getItem("nb_film") || "null") || {}, d = new Date(), t = d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); return !window.NB_KEINFILM && !!k && !!k.n && f.d !== t && !(f.v && f.v[0] === t && f.v[1] > 1) && !location.hash && !document.hidden && !matchMedia("(prefers-reduced-motion:reduce)").matches && !(navigator.connection && navigator.connection.saveData) && t; } catch (e) { return false; } }; if (NB_FILMDRAN()) document.getElementById("film").hidden = false;</script>
 <script>
 var D=__DATEN__;
 </script>
@@ -35,7 +37,7 @@ var D=__DATEN__;
   <section id="buero" class="breit" aria-labelledby="t_buero"><h2 id="t_buero">Dein Büro</h2><div class="u-raster"><article id="b_bot" class="u-karte"></article><article id="b_spiel" class="u-karte"></article></div></section>
   <section id="urlaub" class="breit" aria-labelledby="t_urlaub"><h2 id="t_urlaub">Euer Urlaub</h2><div class="u-raster"><article id="u_haus" class="u-karte" hidden></article><article id="u_wahl" class="u-karte"></article></div></section>
   <section id="wunsch" class="breit" hidden><p><b>Fehlt dir hier etwas oder klappt etwas nicht?</b> Schreib es, das kommt direkt an.</p><button type="button" class="u-los" data-u="wunsch">Wunsch schicken</button></section>
-  <footer id="fuss" class="breit"><p class="klein">Papierkonten, kein echtes Geld. Keine Anlageberatung. <a href="krypto.html#info">Über die Seite</a></p></footer>
+  <footer id="fuss" class="breit"><p class="klein">Papierkonten, kein echtes Geld. Keine Anlageberatung. <a href="krypto.html#info">Über die Seite</a></p><button type="button" class="f-nochmal" data-f="los">Film noch einmal ansehen</button></footer>
 </main>
 <noscript><p class="ohnejs">Diese Seite braucht JavaScript. Bitte im Browser einschalten.</p></noscript>
 <script>/*APP*/</script>
