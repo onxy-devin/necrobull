@@ -45,7 +45,7 @@ var NBFigur = (function () {
   // Ein Rezept ist eine Liste solcher Bausteine. So kommen die besonderen Figuren (ab Nummer 24) vom Dienst, hier steht nur, wie man sie zusammensetzt
   const DAZU = {}, LAUF = {}, hat = (o, k) => Object.prototype.hasOwnProperty.call(o, k); function rezept(l) { for (const [w, ...a] of l) if (hat(TEILE, w)) TEILE[w](...a); else if (hat(FORM, w)) add(FORM[w](...a[0]), ...a.slice(1)); }
   function dazu(nr, e) { if (e && Array.isArray(e.teile)) DAZU[nr] = e; }
-  function hole(nr) { const u = window.NBKonto && NBKonto.u; if (nr < 24 || DAZU[nr] || !u) return Promise.resolve(!!DAZU[nr]); return LAUF[nr] = LAUF[nr] || fetch(u + "/figur?n=" + (+nr) + "&r=1").then((r) => { if (!r.ok) throw 0; return r.json(); }).then((e) => { dazu(nr, e); return !!DAZU[nr]; }).catch(() => { delete LAUF[nr]; return false; }); }
+  function hole(nr) { const u = window.NBKonto && NBKonto.u; if (nr < 24 || DAZU[nr] || !u) return Promise.resolve(!!DAZU[nr]); return LAUF[nr] = LAUF[nr] || fetch(u + "/figur?n=" + (+nr) + "&r=1" + (NBKonto.figurV ? NBKonto.figurV() : "")).then((r) => { if (!r.ok) throw 0; return r.json(); }).then((e) => { dazu(nr, e); return !!DAZU[nr]; }).catch(() => { delete LAUF[nr]; return false; }); }
 
   const WER = [
     ["Händler", "#2f62d8", () => { kopf(HAUT.hell); haube(HAAR.braun, .46, -.5); add(kugel(.5, 40, 24), HAAR.braun, .28, .84, .34, { gr: [1.25, .42, .9], rot: [.5, .1, -.32], r: .8 }); augen(); mund(); backen(); anzug("#20305f", "#f4f6ff", "#d43d4e"); }],

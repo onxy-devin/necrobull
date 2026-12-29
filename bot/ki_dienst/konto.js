@@ -17,7 +17,7 @@
 // Mit:   Das Chef-Konto kann genau ein anderes Konto zur Zusatzseite einladen. Es sieht dann nur diese Seite und ihr gemeinsames Fach, sonst nichts vom Chef. Dabei ist es erst, wenn es selbst Ja sagt, und beide koennen es jederzeit beenden.
 // Figur: 0 bis 23 darf jeder nehmen. Ab 24 sind es die besonderen aus dem privaten Paket (extra.js), jede gehoert genau einem Konto.
 //
-// Runde: Zwei Leute tippen bei denselben Karten Ja oder Nein. Auflegen koennen nur das Chef-Konto und die zweite Person, zum Mitwischen reicht der Link.
+// Runde: Zwei Leute tippen bei denselben Karten Ja oder Nein. Auflegen koennen nur das Chef-Konto und die zweite Person, zum Mitwischen reicht der Link. Eine geschlossene Runde (zu) geht nur mit diesen zwei Konten.
 //
 // POST /konto {tu: neu | salz | rein | ich | raus | passwort | not | figur | weg | chef | neue | melden | wunsch | wuensche | wunschtu | buero | bot | botweg | bots | spiel | fach | extra | mit, ...}
 // POST /wahl  {tu: lies | gast | stern | satz | satzweg | tage | figur | dabei | neu | haus | hausweg | frist | name | loeschen | raus | runde, ...}
@@ -351,17 +351,19 @@ export class Wahl extends DurableObject {
   async loeschen(a) { const w = this.w(); if (!w) return { ok: 1 }; if (w.chef !== "k" + a.ki) return { fehler: "darf" }; await this.leer(); return { ok: 1 }; }
   // ---------------------------------------------------------------- Runde zu zweit. Person 1 legt die Karten auf und weist sich mit einem eigenen Schluessel aus (g), Person 2 hat nur den Link
   async rundeNeu(a) {
-    if (this.w()) return { fehler: "gibt" }; const g = b64(zufall(32)); await this.merke({ v: 0, t: Date.now(), runde: 1, chef: "k" + a.ki, cn: a.kn, cf: a.kf, g: await sha(g), r: null }); return { c: a.c, g };
+    if (this.w()) return { fehler: "gibt" }; const g = b64(zufall(32)); await this.merke({ v: 0, t: Date.now(), runde: 1, ...(a.zu ? { zu: 1 } : {}), chef: "k" + a.ki, cn: a.kn, cf: a.kf, g: await sha(g), r: null }); return { c: a.c, g };
   }
   async runde(a) {                                                            // was: lies | karten | tipp | fort | gast. p = 1 oder 2. nr = um welche Runde es geht
-    const h = schluessel(a.g) ? await sha(a.g) : "", w = this.w(); if (!w || !w.runde) return { fehler: "weg" }; if (a.was === "gast") return { ok: 1 }; const p = a.p === 1 ? 1 : 2; if (p === 1 && h !== w.g) return { fehler: "darf" };
+    const h = schluessel(a.g) ? await sha(a.g) : "", w = this.w(); if (!w || !w.runde) return { fehler: "weg" };
+    if (w.zu) { if (!a.ko || a.was === "gast") return { fehler: "darf" }; if (a.ko === 2 && w.zw !== a.ki) { if (w.zw) return { fehler: "weg" }; w.zw = a.ki; await this.merke(w); } }          // geschlossen: nur die zwei Konten der Zusatzseite, kein Link, kein Gast. Jedes sieht nur die eigenen Antworten und die Treffer
+    if (a.was === "gast") return { ok: 1 }; const p = w.zu ? a.ko : a.p === 1 ? 1 : 2; if (!w.zu && p === 1 && h !== w.g) return { fehler: "darf" };
     this.da = this.da || {}; this.da[p] = Date.now(); const r = w.r;
     if (a.was === "karten") {
-      if (p !== 1) return { fehler: "darf" }; const k = []; for (const x of (Array.isArray(a.k) ? a.k : []).slice(0, MAX_KARTEN)) { const o = karte(x); if (o && !k.some((y) => y.i === o.i)) k.push(o); } if (k.length < 2) return { fehler: "anfrage" };
+      if (p !== 1 && !w.zu) return { fehler: "darf" }; const k = []; for (const x of (Array.isArray(a.k) ? a.k : []).slice(0, MAX_KARTEN)) { const o = karte(x); if (o && !k.some((y) => y.i === o.i)) k.push(o); } if (k.length < 2) return { fehler: "anfrage" };
       w.r = { nr: (r ? r.nr : 0) + 1, t: glatt(a.t, 40), k, j: { 1: "-".repeat(k.length), 2: "-".repeat(k.length) } }; await this.merke(w);
     } else if (a.was === "tipp") {
       if (r && a.nr === r.nr && Number.isInteger(a.i) && a.i >= 0 && a.i < r.k.length) { const j = r.j[p], z = a.ja === 1 ? "1" : a.ja === 0 ? "0" : "-"; if (j[a.i] !== z) { r.j[p] = j.slice(0, a.i) + z + j.slice(a.i + 1); await this.merke(w); } }
-    } else if (a.was === "fort") { if (p !== 1) return { fehler: "darf" }; await this.leer(); return { ok: 1 }; } else if (a.was !== "lies") return { fehler: "anfrage" };
+    } else if (a.was === "fort") { if (p !== 1 && !w.zu) return { fehler: "darf" }; await this.leer(); return { ok: 1 }; } else if (a.was !== "lies") return { fehler: "anfrage" };
     const da = Date.now() - (this.da[3 - p] || 0) < 15000 ? 1 : 0; if (a.was === "lies" && a.v === w.v) return { v: w.v, gleich: 1, da }; const q = w.r, o = { v: w.v, da, cn: w.cn, ...(w.cf === undefined ? {} : { cf: w.cf }) }; if (!q) return o;
     const treffer = []; for (let i = 0; i < q.k.length; i++) if (q.j[1][i] === "1" && q.j[2][i] === "1") treffer.push(i);          // Was die andere Person sonst getippt hat, erfaehrt niemand, nur wie weit sie ist
     return { ...o, nr: q.nr, t: q.t, k: q.k, ich: q.j[p], weit: q.j[3 - p].replace(/-/g, "").length, treffer };
@@ -401,8 +403,9 @@ async function kontoTu(env, a, ctx, kopf) {
 }
 async function rundeTu(env, a, kopf) {
   const W = (c) => env.WAHLEN.get(env.WAHLEN.idFromName("runde:" + c), ORTE);
-  if (a.was === "neu") { const w = await konten(env).wer(a.s); if (!w) return { fehler: "raus" }; if (!(w.c || w.m) || !extraKopf()) return { fehler: "darf" }; const c = wort(12); return W(c).rundeNeu({ ki: w.id, kn: w.name, kf: w.f, c }); }
-  if (!CODE.test(a.c || "")) return { fehler: "weg" }; const r = await W(a.c).runde(a); return a.was === "gast" && r.ok ? extraPaket(true, a.v, kopf) : r;
+  if (a.was === "neu") { const w = await konten(env).wer(a.s); if (!w) return { fehler: "raus" }; if (!(w.c || w.m) || !extraKopf()) return { fehler: "darf" }; const c = wort(12); return W(c).rundeNeu({ ki: w.id, kn: w.name, kf: w.f, c, zu: a.zu ? 1 : 0 }); }
+  if (!CODE.test(a.c || "")) return { fehler: "weg" }; delete a.ko; delete a.ki; if (a.s) { const w = await konten(env).wer(a.s); if (!w) return { fehler: "raus" }; a.ko = w.c ? 1 : w.m ? 2 : 0; a.ki = w.id; }          // geschlossene Runde: Wer man ist, sagt allein das Konto
+  const r = await W(a.c).runde(a); return a.was === "gast" && r.ok ? extraPaket(true, a.v, kopf) : r;
 }
 async function wahlTu(env, a, kopf) {
   if (a.tu === "runde") return rundeTu(env, a, kopf); if (a.tu !== "neu" && !CODE.test(a.c || "")) return { fehler: "weg" };
