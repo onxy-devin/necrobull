@@ -12,17 +12,22 @@
 // Buero, Bot, Spiel: Wie jemand sein Buero eingerichtet hat, sieht nur er selbst. Eigene Bots und die Bestenliste vom Spiel sehen alle, die eingeloggt sind, mit Benutzername. Hinein kommt nur, wer selbst auf den Knopf tippt.
 // Wunsch: Ideen und Fehler von Besuchern. Lesen kann sie nur das Chef-Konto.
 // Fach:  Was sich jemand auf der Seite merkt (Haeuser, Watchlist, Reisekasse, Laender ...), liegt in seinem eigenen Fach. Jedes Konto kommt nur an sein eigenes, auch das Chef-Konto.
+//        Einzige Ausnahme ist das Fach der Zusatzseite: Das teilt sich das Chef-Konto mit der zweiten Person (Mit).
 //
-// Runde: Zwei Leute tippen bei denselben Karten Ja oder Nein. Auflegen kann nur das Chef-Konto, die zweite Person braucht nur den Link.
+// Mit:   Das Chef-Konto kann genau ein anderes Konto zur Zusatzseite einladen. Es sieht dann nur diese Seite und ihr gemeinsames Fach, sonst nichts vom Chef. Dabei ist es erst, wenn es selbst Ja sagt, und beide koennen es jederzeit beenden.
+// Figur: 0 bis 23 darf jeder nehmen. Ab 24 sind es die besonderen aus dem privaten Paket (extra.js), jede gehoert genau einem Konto.
 //
-// POST /konto {tu: neu | salz | rein | ich | raus | passwort | not | figur | weg | chef | neue | melden | wunsch | wuensche | wunschtu | buero | bot | botweg | bots | spiel | fach | extra, ...}
+// Runde: Zwei Leute tippen bei denselben Karten Ja oder Nein. Auflegen koennen nur das Chef-Konto und die zweite Person, zum Mitwischen reicht der Link.
+//
+// POST /konto {tu: neu | salz | rein | ich | raus | passwort | not | figur | weg | chef | neue | melden | wunsch | wuensche | wunschtu | buero | bot | botweg | bots | spiel | fach | extra | mit, ...}
 // POST /wahl  {tu: lies | gast | stern | satz | satzweg | tage | figur | dabei | neu | haus | hausweg | frist | name | loeschen | raus | runde, ...}
 import { DurableObject } from "cloudflare:workers";
 import { abo, ausweisNeu, sende } from "./nachricht.js";
-import { extraKopf, extraPaket } from "./extra.js";
+import { extraKopf, extraPaket, figurFuer } from "./extra.js";
 
 const TAG = 86400000, SITZUNG = 180 * TAG, WAHL_ALT = 400 * TAG, MAX_KONTEN = 2000, MAX_WAHLEN = 20, MAX_HAEUSER = 24, MAX_LEUTE = 40, MAX_SAETZE = 240, MAX_JE = 5, MAX_TAGE = 62, FIGUREN = 24, VERSUCHE = 8, SPERRE = 10 * 60000, MAX_ABOS = 8, MAX_MELDUNGEN = 6, MAX_LISTE = 200, MAX_KARTEN = 40, MAX_WUNSCH = 600, MAX_WUENSCHE = 1000, WUENSCHE_TAG = 8, MAX_BOTS = 3, BOTS_LISTE = 60, SPIEL_LISTE = 20, MAX_FACH = 120000, MAX_ALLES = 300000;
 const FAECHER = ["nb_reisen", "nb_berge", "nb_kasse", "nb_aktien", "nb_weg", "nb_gesehen", "nb_orte", "nb_anfrage", "nb_extra"];          // was die Seite ablegen darf, siehe FACH in web/konto.js
+const GEMEINSAM = "nb_extra";                                                 // dieses Fach teilen sich Chef und zweite Person
 const ZEICHEN = "abcdefghjkmnpqrstuvwxyz23456789";                            // ohne 0, o, 1, l, i: die verwechselt man beim Abschreiben
 const CODE = /^[a-z2-9]{12}$/, B64 = /^[A-Za-z0-9_-]+$/;
 
@@ -57,13 +62,15 @@ export class Konten extends DurableObject {
   // ---------------------------------------------------------------- Fach: Gespeichertes je Konto. n zaehlt die Fassungen, damit zwei Geraete sich nicht gegenseitig ueberschreiben
   async fach(a) {                                                             // hab: welche Fassung das Geraet kennt, neu: was es geaendert hat. Zurueck kommt alles, was hier neuer ist
     const w = await this.wer(a.s); if (!w) return { fehler: "raus" }; const O = (x) => (x && typeof x === "object" && !Array.isArray(x) ? x : {}), hab = O(a.hab), neu = O(a.neu), n = {}, da = {};
-    const alt = Object.fromEntries(this.sql.exec("SELECT k, n, LENGTH(v) AS l FROM fach WHERE id = ?", w.id).toArray().map((x) => [x.k, x])); let summe = Object.values(alt).reduce((s, x) => s + x.l, 0);
+    const chef = this.merk("chef"), zwei = w.c || w.m, wo = (k) => (k === GEMEINSAM && w.m ? chef : w.id); let zeilen = this.sql.exec("SELECT k, n, LENGTH(v) AS l FROM fach WHERE id = ?", w.id).toArray(); if (w.m) zeilen = zeilen.filter((x) => x.k !== GEMEINSAM).concat(this.sql.exec("SELECT k, n, LENGTH(v) AS l FROM fach WHERE id = ? AND k = ?", chef, GEMEINSAM).toArray());
+    const alt = Object.fromEntries(zeilen.map((x) => [x.k, x])); let summe = Object.values(alt).reduce((s, x) => s + x.l, 0);
     for (const k of FAECHER) {
+      if (k === GEMEINSAM && !zwei) { n[k] = 0; continue; }
       const war = alt[k] ? alt[k].n : 0, kennt = Number.isInteger(hab[k]) ? hab[k] : 0; n[k] = war;
       if (typeof neu[k] === "string" && kennt === war) {
         const v = neu[k], mehr = summe - (alt[k] ? alt[k].l : 0) + v.length; if (v.length > MAX_FACH || mehr > MAX_ALLES) return { fehler: "vollfach" }; try { JSON.parse(v); } catch { return { fehler: "anfrage" }; }
-        this.sql.exec("INSERT INTO fach (id, k, v, n) VALUES (?, ?, ?, ?) ON CONFLICT (id, k) DO UPDATE SET v = excluded.v, n = excluded.n", w.id, k, v, war + 1); summe = mehr; n[k] = war + 1;
-      } else if (kennt !== war) da[k] = (this.eins("SELECT v FROM fach WHERE id = ? AND k = ?", w.id, k) || { v: "null" }).v;
+        this.sql.exec("INSERT INTO fach (id, k, v, n) VALUES (?, ?, ?, ?) ON CONFLICT (id, k) DO UPDATE SET v = excluded.v, n = excluded.n", wo(k), k, v, war + 1); summe = mehr; n[k] = war + 1;
+      } else if (kennt !== war) da[k] = (this.eins("SELECT v FROM fach WHERE id = ? AND k = ?", wo(k), k) || { v: "null" }).v;
     }
     return { ok: 1, n, da };
   }
@@ -91,11 +98,29 @@ export class Konten extends DurableObject {
   async wer(s) {                                                              // {id, name} zu einer Sitzung oder null
     if (!schluessel(s)) return null; const h = await sha(s), x = this.eins("SELECT s.bis, k.id, k.name, k.t, f.f FROM sitzung s JOIN konto k ON k.id = s.id LEFT JOIN figur f ON f.id = s.id WHERE s.h = ?", h), jetzt = Date.now();
     if (!x || x.bis < jetzt) return null; if (x.bis < jetzt + SITZUNG - 20 * TAG) this.sql.exec("UPDATE sitzung SET bis = ? WHERE h = ?", jetzt + SITZUNG, h);
-    return { id: x.id, name: x.name, t: x.t, h, ...(x.f === null ? {} : { f: x.f }), ...(this.merk("chef") === x.id ? { c: 1 } : {}) };
+    return { id: x.id, name: x.name, t: x.t, h, ...(x.f === null ? {} : { f: x.f }), ...this.rolle(x.id) };
   }
-  gestalt(id) { const x = this.eins("SELECT f FROM figur WHERE id = ?", id); return { ...(x ? { f: x.f } : {}), ...(this.merk("chef") === id ? { c: 1 } : {}) }; }
+  gestalt(id) { const x = this.eins("SELECT f FROM figur WHERE id = ?", id), r = this.rolle(id); return { ...(x ? { f: x.f } : {}), ...r, ...this.dazu(r) }; }
+  // ---------------------------------------------------------------- Mit: das eine Konto, das der Chef zur Zusatzseite eingeladen hat. merk "mit" = {i: Konto, ja: hat es zugesagt, t: wann}
+  mitWem() { let x = null; try { x = JSON.parse(this.merk("mit") || "null"); } catch { } return x && x.i ? x : null; }
+  rolle(id) { if (this.merk("chef") === id) return { c: 1 }; const x = extraKopf() && this.merk("chef") ? this.mitWem() : null; return x && x.i === id ? (x.ja ? { m: 1 } : { e: 1 }) : {}; }          // c = Chef, m = zweite Person, e = eingeladen, hat noch nicht geantwortet
+  dazu(r) {                                                                   // was die Seite dazu wissen muss: wie die Zusatzseite heisst, wer die andere Person ist, welche besonderen Figuren diesem Konto gehoeren
+    if (!r.c && !r.m && !r.e) return {}; const k = extraKopf(), x = r.c ? this.mitWem() : null, a = r.c ? x && this.eins("SELECT id, name FROM konto WHERE id = ?", x.i) : this.eins("SELECT id, name FROM konto WHERE id = ?", this.merk("chef")), fx = figurFuer(r);
+    return { ...(k ? { x: k } : {}), ...(a ? { p: { n: a.name, ...(r.c ? { i: a.id, ja: x.ja ? 1 : 0 } : { ja: r.m ? 1 : 0 }) } } : {}), ...(fx.length ? { fx } : {}) };
+  }
+  async mit(a) {                                                              // was: ein (i = Konto) | aus, nur der Chef. ja | nein, nur die eingeladene Person. nein geht auch spaeter noch
+    const w = await this.wer(a.s); if (!w) return { fehler: "raus" }; const x = this.mitWem();
+    if (a.was === "ein" || a.was === "aus") {
+      if (!w.c) return { fehler: "darf" }; if (a.was === "aus") { this.mitWeg(); return { ok: 1, ...this.dazu({ c: 1 }) }; }
+      const k = typeof a.i === "string" ? this.eins("SELECT id FROM konto WHERE id = ?", a.i) : null; if (!k || k.id === w.id) return { fehler: "anfrage" }; if (!x || x.i !== k.id) { this.mitWeg(); this.merke("mit", JSON.stringify({ i: k.id, ja: 0, t: Date.now() })); } return { ok: 1, ...this.dazu({ c: 1 }) };
+    }
+    if (a.was !== "ja" && a.was !== "nein") return { fehler: "anfrage" }; if (!x || x.i !== w.id) return { fehler: "darf" };
+    if (a.was === "nein") { this.mitWeg(); return { ok: 1 }; } this.merke("mit", JSON.stringify({ ...x, ja: 1, t: Date.now() })); this.sql.exec("DELETE FROM fach WHERE id = ? AND k = ?", w.id, GEMEINSAM); return { ok: 1, m: 1, ...this.dazu({ m: 1 }) };
+  }
+  mitWeg() { const x = this.mitWem(); this.sql.exec("DELETE FROM merk WHERE k = 'mit'"); if (x) this.sql.exec("DELETE FROM figur WHERE id = ? AND f >= ?", x.i, FIGUREN); }          // die besondere Figur geht mit
+  figurOk(w, v) { return figurNr(v) >= 0 || figurFuer(w).some((q) => q.f === v) ? v : -1; }
   async figur(a) {                                                            // Rueckgabe: auch die Abstimmungen, dort zeigt der Dienst danach dieselbe Figur
-    const w = await this.wer(a.s), f = figurNr(a.f); if (!w) return { fehler: "raus" }; if (f < 0) return { fehler: "anfrage" }; this.sql.exec("INSERT INTO figur (id, f) VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET f = excluded.f", w.id, f); return { ok: 1, f, id: w.id, l: this.wahlen(w.id) };
+    const w = await this.wer(a.s); if (!w) return { fehler: "raus" }; const f = this.figurOk(w, a.f); if (f < 0) return { fehler: "anfrage" }; this.sql.exec("INSERT INTO figur (id, f) VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET f = excluded.f", w.id, f); return { ok: 1, f, id: w.id, l: this.wahlen(w.id) };
   }
   async da() { return this.eins("SELECT COUNT(*) AS n FROM konto").n >= 0 ? (this.merk("chef") ? 2 : 1) : 0; }
 
@@ -128,7 +153,12 @@ export class Konten extends DurableObject {
     this.sql.exec("UPDATE konto SET salz = ?, pw = ?, notc = ?, fehl = 0, sperre = 0 WHERE id = ?", a.salz, await this.finger("pw:" + k.id, a.neu), await this.finger("not:" + k.id, code), k.id);
     this.sql.exec("DELETE FROM sitzung WHERE id = ?", k.id); return { s: await this.sitzung(k.id), id: k.id, name: k.name, not: code, ...this.gestalt(k.id) };
   }
-  async ich(a) { const w = await this.wer(a.s); return w ? { id: w.id, name: w.name, seit: w.t, ...(w.f === undefined ? {} : { f: w.f }), ...(w.c ? { c: 1 } : {}), l: this.wahlen(w.id) } : { fehler: "raus" }; }
+  async ich(a) {
+    const w = await this.wer(a.s); if (!w) return { fehler: "raus" }; const neu = this.erstesMal(w); if (neu) w.f = neu; return { id: w.id, name: w.name, seit: w.t, ...(w.f === undefined ? {} : { f: w.f }), ...this.rolle(w.id), ...this.dazu(w), l: this.wahlen(w.id), ...(neu ? { neuF: 1 } : {}) };
+  }
+  erstesMal(w) {                                                              // Das Chef-Konto bekommt seine besondere Figur einmal von allein. Danach nimmt es, welche es will
+    const v = w.c && figurFuer(w)[0]; if (!v || this.merk("chefbild") === String(v.f)) return 0; this.merke("chefbild", v.f); this.sql.exec("INSERT INTO figur (id, f) VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET f = excluded.f", w.id, v.f); return v.f;
+  }
   async raus(a) { const w = await this.wer(a.s); if (w) { if (a.alle) this.sql.exec("DELETE FROM sitzung WHERE id = ?", w.id); else this.sql.exec("DELETE FROM sitzung WHERE h = ?", await sha(a.s)); } return { ok: 1 }; }
   async pruefe(a, pw) {                                                       // eingeloggt und das Passwort noch einmal eingegeben
     const w = await this.wer(a.s); if (!w) return { f: { fehler: "raus" } }; const k = this.eins("SELECT * FROM konto WHERE id = ?", w.id), z = this.gesperrt(k); if (z) return { f: z };
@@ -141,18 +171,18 @@ export class Konten extends DurableObject {
   async neuerCode(a) { const { k, f } = await this.pruefe(a, a.pw); if (f) return f; const code = wort(16); this.sql.exec("UPDATE konto SET notc = ? WHERE id = ?", await this.finger("not:" + k.id, code), k.id); return { not: code }; }
   async weg(a) {                                                              // loescht das Konto ganz. Rueckgabe: die Abstimmungen, um die sich der Dienst danach kuemmert
     const { k, f } = await this.pruefe(a, a.pw); if (f) return f; const l = this.wahlen(k.id); for (const t of ["sitzung", "wahl", "figur", "wunsch", "buero", "bot", "spiel", "fach", "konto"]) this.sql.exec("DELETE FROM " + t + " WHERE id = ?", k.id);
-    if (this.merk("chef") === k.id) { this.sql.exec("DELETE FROM merk WHERE k = 'chef'"); this.sql.exec("DELETE FROM abo"); } return { ok: 1, id: k.id, l };
+    if (this.merk("chef") === k.id) { this.mitWeg(); this.sql.exec("DELETE FROM merk WHERE k = 'chef'"); this.sql.exec("DELETE FROM abo"); } else if ((this.mitWem() || {}).i === k.id) this.mitWeg(); return { ok: 1, id: k.id, l };
   }
   // ---------------------------------------------------------------- Chef: wer neu dabei ist
   async chef(a, soll) {                                                       // soll = Fingerabdruck des Codes vom Mac. Der Code gilt genau einmal, danach nur noch ein neuer
     const w = await this.wer(a.s); if (!w) return { fehler: "raus" }; if (w.c) return { ok: 1, c: 1 }; const ist = typeof a.code === "string" && /^[0-9a-f]{32}$/.test(a.code) ? await sha(a.code) : "";
-    if (!ist || !soll || ist !== soll || this.merk("chefcode") === soll) return { fehler: "code" }; this.merke("chefcode", soll); this.merke("chef", w.id); this.merke("chefsah", Date.now()); this.sql.exec("DELETE FROM abo"); return { ok: 1, c: 1 };
+    if (!ist || !soll || ist !== soll || this.merk("chefcode") === soll) return { fehler: "code" }; this.merke("chefcode", soll); this.mitWeg(); this.merke("chef", w.id); this.merke("chefsah", Date.now()); this.sql.exec("DELETE FROM abo"); return { ok: 1, c: 1 };
   }
   ungesehen() { return this.eins("SELECT COUNT(*) AS n FROM konto WHERE t > ? AND id <> ?", +this.merk("chefsah") || 0, this.merk("chef")).n; }
   async neue(a) {                                                             // die Liste. kurz: nur die Zahl und die letzten drei, fuer den Punkt am Profilbild. gesehen: ab jetzt gilt nichts mehr als neu
     const w = await this.wer(a.s); if (!w) return { fehler: "raus" }; if (!w.c) return { fehler: "darf" }; const sah = +this.merk("chefsah") || 0;
     const o = { alle: this.eins("SELECT COUNT(*) AS n FROM konto WHERE id <> ?", w.id).n, neu: this.ungesehen(), wn: this.wunschNeu(), sah, l: this.sql.exec("SELECT k.id AS i, k.name AS n, k.t, f.f FROM konto k LEFT JOIN figur f ON f.id = k.id WHERE k.id <> ? ORDER BY k.t DESC LIMIT ?", w.id, a.kurz ? 3 : MAX_LISTE).toArray().map((x) => ({ i: x.i, n: x.n, t: x.t, ...(x.f === null ? {} : { f: x.f }) })) };
-    if (a.gesehen) this.merke("chefsah", Date.now()); const x = extraKopf(); if (x) o.x = x; return o;
+    if (a.gesehen) this.merke("chefsah", Date.now()); const neu = this.erstesMal(w); return { ...o, ...this.dazu(w), ...(neu || w.f !== undefined ? { f: neu || w.f } : {}), ...(neu ? { neuF: 1, id: w.id } : {}) };
   }
   // ---------------------------------------------------------------- Nachricht aufs Handy, nur fuer den Chef
   async paar() { let p = this.merk("push"); if (!p) { p = JSON.stringify(await ausweisNeu()); if (this.merk("push")) p = this.merk("push"); else this.merke("push", p); } return JSON.parse(p); }
@@ -199,7 +229,7 @@ export class Konten extends DurableObject {
     const x = this.eins("SELECT v, t FROM buero WHERE id = ?", w.id); return x ? { v: JSON.parse(x.v), t: x.t } : { v: null };
   }
   async bot(a) {                                                              // nr = 1 bis 3. Neue Regeln heissen: neu am Start. Nur ein anderer Name aendert den Start nicht
-    const w = await this.wer(a.s), n = glatt(a.n, 30), r = regel(a.r), f = figurNr(a.f), nr = a.nr; if (!w) return { fehler: "raus" }; if (!NAME.test(n) || n !== String(a.n).trim()) return { fehler: "nameform" }; if (!r || f < 0 || !Number.isInteger(nr) || nr < 1 || nr > MAX_BOTS) return { fehler: "anfrage" };
+    const w = await this.wer(a.s), n = glatt(a.n, 30), r = regel(a.r), nr = a.nr; if (!w) return { fehler: "raus" }; const f = this.figurOk(w, a.f); if (!NAME.test(n) || n !== String(a.n).trim()) return { fehler: "nameform" }; if (!r || f < 0 || !Number.isInteger(nr) || nr < 1 || nr > MAX_BOTS) return { fehler: "anfrage" };
     const alt = this.eins("SELECT r, t FROM bot WHERE id = ? AND nr = ?", w.id, nr), j = JSON.stringify(r), t = alt && alt.r === j ? alt.t : Date.now(); this.sql.exec("INSERT INTO bot (id, nr, n, f, r, t) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (id, nr) DO UPDATE SET n = excluded.n, f = excluded.f, r = excluded.r, t = excluded.t", w.id, nr, n, f, j, t); return { ok: 1, nr, t };
   }
   async botweg(a) { const w = await this.wer(a.s); if (!w) return { fehler: "raus" }; const i = w.c && typeof a.i === "string" ? a.i : w.id; this.sql.exec("DELETE FROM bot WHERE id = ? AND nr = ?", i, Number.isInteger(a.nr) ? a.nr : 0); return { ok: 1 }; }          // der Chef darf auch fremde herausnehmen, falls ein Name nicht geht
@@ -303,7 +333,7 @@ export class Wahl extends DurableObject {
     } return this.fertig({ w, i, neu: 0 });
   }
   async figur(a) {                                                            // Gaeste waehlen selbst (g), bei Konten meldet es der Dienst (ki)
-    const f = figurNr(a.f), h = schluessel(a.g) ? await sha(a.g) : "", w = this.w(); if (!w) return { fehler: "weg" }; if (f < 0) return { fehler: "anfrage" }; const i = a.ki ? "k" + a.ki : h && Object.keys(w.p).find((x) => w.p[x].g === h); if (!i || !w.p[i]) return { fehler: "wer" }; if (w.p[i].f !== f) { w.p[i].f = f; await this.merke(w); } return this.zeig(w, i);
+    const f = a.ki && Number.isInteger(a.f) ? a.f : figurNr(a.f), h = schluessel(a.g) ? await sha(a.g) : "", w = this.w(); if (!w) return { fehler: "weg" }; if (f < 0) return { fehler: "anfrage" }; const i = a.ki ? "k" + a.ki : h && Object.keys(w.p).find((x) => w.p[x].g === h); if (!i || !w.p[i]) return { fehler: "wer" }; if (w.p[i].f !== f) { w.p[i].f = f; await this.merke(w); } return this.zeig(w, i);
   }
 
   async haus(a) {
@@ -362,15 +392,16 @@ export async function konto(req, env, pfad, json, ctx, kopf) {
 async function kontoTu(env, a, ctx, kopf) {
   const K = konten(env); if (a.tu === "neu") { const r = await K.neu(a); if (r.id) ctx.waitUntil(K.meldeNeu(r.id).catch((e) => console.log("Melden:", String(e).slice(0, 120)))); return r; } if (a.tu === "chef") return K.chef(a, String(env.CHEF || ""));
   if (a.tu === "wunsch") { const r = await K.wunsch(a); if (r.melde) ctx.waitUntil(K.meldeWunsch(r).catch((e) => console.log("Melden:", String(e).slice(0, 120)))); return r.fehler ? r : { ok: 1, noch: r.noch }; }
-  if (["fach", "neue", "wuensche", "wunschtu", "buero", "bot", "botweg", "bots", "spiel", "melden", "salz", "rein", "not", "ich", "raus", "passwort", "neuerCode"].includes(a.tu)) return K[a.tu](a);
-  if (a.tu === "extra") { const w = await K.wer(a.s); return !w ? { fehler: "raus" } : w.c ? extraPaket(false, a.v, kopf) : { fehler: "darf" }; }          // nur fuer das Chef-Konto (extra.js)
+  if (a.tu === "ich" || a.tu === "neue") { const r = await K[a.tu](a); if (r.neuF) { delete r.neuF; for (const x of await K.wahlen(r.id)) try { await wahl(env, x.c).figur({ ki: r.id, f: r.f }); } catch (e) { console.log("Figur:", String(e).slice(0, 80)); } } return r; }
+  if (["mit", "fach", "wuensche", "wunschtu", "buero", "bot", "botweg", "bots", "spiel", "melden", "salz", "rein", "not", "raus", "passwort", "neuerCode"].includes(a.tu)) return K[a.tu](a);
+  if (a.tu === "extra") { const w = await K.wer(a.s); return !w ? { fehler: "raus" } : w.c || w.m ? extraPaket(false, a.v, kopf) : { fehler: "darf" }; }          // nur fuer das Chef-Konto und die zweite Person (extra.js)
   if (a.tu === "figur") { const r = await K.figur(a); if (r.ok) for (const x of r.l) try { await wahl(env, x.c).figur({ ki: r.id, f: r.f }); } catch (e) { console.log("Figur:", String(e).slice(0, 80)); } return r.ok ? { ok: 1, f: r.f } : r; }
   if (a.tu === "weg") { const r = await K.weg(a); if (r.ok) for (const x of r.l) { try { const q = await wahl(env, x.c).raus({ ki: r.id }); if (q.fort) await K.wahlFort(x.c); } catch (e) { console.log("Aussteigen:", String(e).slice(0, 80)); } } return r.ok ? { ok: 1 } : r; }
   return { fehler: "anfrage" };
 }
 async function rundeTu(env, a, kopf) {
   const W = (c) => env.WAHLEN.get(env.WAHLEN.idFromName("runde:" + c), ORTE);
-  if (a.was === "neu") { const w = await konten(env).wer(a.s); if (!w) return { fehler: "raus" }; if (!w.c || !extraKopf()) return { fehler: "darf" }; const c = wort(12); return W(c).rundeNeu({ ki: w.id, kn: w.name, kf: w.f, c }); }
+  if (a.was === "neu") { const w = await konten(env).wer(a.s); if (!w) return { fehler: "raus" }; if (!(w.c || w.m) || !extraKopf()) return { fehler: "darf" }; const c = wort(12); return W(c).rundeNeu({ ki: w.id, kn: w.name, kf: w.f, c }); }
   if (!CODE.test(a.c || "")) return { fehler: "weg" }; const r = await W(a.c).runde(a); return a.was === "gast" && r.ok ? extraPaket(true, a.v, kopf) : r;
 }
 async function wahlTu(env, a, kopf) {

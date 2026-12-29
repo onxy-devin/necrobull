@@ -437,7 +437,7 @@ KONTO = "Konto: Beim ersten Öffnen registriert man sich mit Benutzername, E-Mai
 
 
 def dienst():
-    """Was die Seiten ueber den Dienst wissen muessen: {"u": Adresse, "konto": 1, wenn man sich dort schon einloggen kann, 2, wenn dazu Saetze, Termine und Figuren gehen, 3, wenn er auch Wuensche, Buero, eigene Bots und das Spiel kennt, 4, wenn er auch Gemerktes je Konto haelt (Fach)}.
+    """Was die Seiten ueber den Dienst wissen muessen: {"u": Adresse, "konto": 1, wenn man sich dort schon einloggen kann, 2, wenn dazu Saetze, Termine und Figuren gehen, 3, wenn er auch Wuensche, Buero, eigene Bots und das Spiel kennt, 4, wenn er auch Gemerktes je Konto haelt (Fach), 5, wenn eine zweite Person auf die Zusatzseite darf und es besondere Figuren gibt (Mit)}.
     Gefragt wird der Dienst selbst, aber nur bei GitHub und hoechstens alle anderthalb Minuten. Antwortet er nicht, gilt seine letzte Antwort."""
     u = adresse()
     if not u: return {}
@@ -447,7 +447,7 @@ def dienst():
     if os.environ.get("GITHUB_ACTIONS") == "true" and jetzt - alt.get("t", 0) > 90:
         try:
             with urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "NecroBull (GitHub Actions)"}), timeout=8) as r: k = json.loads(r.read(4000)).get("kann") or []
-            alt = {"u": u, "t": jetzt, "konto": (4 if "fach" in k else 3 if "buero" in k else 2 if "familie" in k else 1) if "konto" in k and "wahl" in k else 0}
+            alt = {"u": u, "t": jetzt, "konto": (5 if "mit" in k else 4 if "fach" in k else 3 if "buero" in k else 2 if "familie" in k else 1) if "konto" in k and "wahl" in k else 0}
             MERK.parent.mkdir(parents=True, exist_ok=True); n = MERK.with_name("dienst.%d.neu" % os.getpid()); n.write_text(json.dumps(alt), encoding="utf-8"); os.replace(n, MERK)
         except Exception as e: print("Dienst: keine Auskunft (%s)" % type(e).__name__)
     return {"u": u, "konto": alt.get("konto", 0)}

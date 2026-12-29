@@ -102,7 +102,7 @@
     b.g.visible = !(S.schutz > 0 && S.rakete <= 0 && !S.tot && Math.sin(uhr * 34) > .35); if (b.fig) { b.fig.tick(uhr, "reiten", ph); if (S.tot) b.fig.g.position.y = Math.min(2.2, 1.06 + S.tt * 1.6); else b.fig.g.position.y = .31 + (S.da ? 0 : klemm(-S.vy * .006, 0, .1)); }
     var hoch = Math.max(0, S.y), u = !loch(S.weg); b.sch.visible = u && S.y > -.3; b.sch.position.set(S.weg - .05, .02, .05); b.sch.scale.setScalar(Math.max(.35, 1 - hoch * .13)); b.sch.material.opacity = Math.max(.15, 1 - hoch * .17); if (da && zustand !== "pause" && Math.random() < dt * 26) streue(1, S.weg - .7, .06, .2, WINTER ? "#ffffff" : "#d9c08a", 1.7, .13, .45);
   }
-  function reiter() { var k = window.NBKonto && NBKonto.ich(), n = k ? k.f : 0; if (bulle.fnr === n) return; if (bulle.fig) NBFigur.weg(bulle.fig); bulle.fnr = n; var f = NBFigur.baue(n); f.g.scale.setScalar(.66); f.g.rotation.y = PI / 2; f.g.position.set(-.14, .31, 0); bulle.k.add(f.g); bulle.fig = f; f.tick(0, "reiten", 0); }
+  function reiter() { var k = window.NBKonto && NBKonto.ich(), n = k ? k.f : 0; if (bulle.fnr === n) return; if (bulle.fig) NBFigur.weg(bulle.fig); bulle.fnr = n; var f = NBFigur.baue(n, function () { if (bulle.fnr === n) { bulle.fnr = -1; reiter(); } }); f.g.scale.setScalar(.66); f.g.rotation.y = PI / 2; f.g.position.set(-.14, .31, 0); bulle.k.add(f.g); bulle.fig = f; f.tick(0, "reiten", 0); }
 
   // Kamera: beim Start nah dran, im Spiel von der Seite. Wie viel man sieht, haengt vom Bildschirm ab
   var FOV = 26, TAN = Math.tan(FOV * PI / 360);

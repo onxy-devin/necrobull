@@ -131,7 +131,7 @@ var Buero = (function () {
   }
   var BOT = null, ICH = { f: null, nr: -1, x: 0, z: -1.05, ry: 0, art: "stehen", weg: [], warte: 1, ph: 0, y: 0, ziel: "" }, ROB = { f: null, nr: -1 }, TI = { g: null };
   ORT.schirm = { x: X.schirm - 1.0, z: -3.6, art: "schauen", ry: 2.8 }; ORT.auto = { x: X.auto, z: -3.5, art: "spielen", ry: PI };
-  function person(nr) { if (ICH.nr === nr && ICH.f) return; if (ICH.f) NBFigur.weg(ICH.f); ICH.nr = nr; ICH.f = NBFigur.baue(nr); E.g.add(ICH.f.g); }
+  function person(nr) { if (ICH.nr === nr && ICH.f) return; if (ICH.f) NBFigur.weg(ICH.f); ICH.nr = nr; ICH.f = NBFigur.baue(nr, function () { if (ICH.nr === nr) { ICH.nr = -1; person(nr); Haus.neu(); } }); E.g.add(ICH.f.g); }
   function geh(k, sofort) {                                                               // zu einer Stelle laufen: erst nach vorn auf den Gang, dann zur Seite, dann hin
     var p = ORT[k]; if (!p) return; ICH.ziel = k; if (sofort) { ICH.x = p.x; ICH.z = p.z; ICH.y = p.y || 0; ICH.ry = p.ry || 0; ICH.art = p.art; ICH.weg = []; ICH.warte = 9; return; } ICH.y = 0; var gang = -1.0 - Math.random() * .25; ICH.weg = [{ x: ICH.x, z: gang }, { x: p.x, z: gang }, { x: p.x, z: p.z, ende: p }]; if (Math.abs(ICH.x - p.x) < .3) ICH.weg.splice(0, 2);
   }
@@ -148,7 +148,7 @@ var Buero = (function () {
   function start(o) {                                                                     // o = {wahl, figur, bot}
     E = Haus.etage("buero"); if (!E) return false; matt = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }); leucht = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide }); C = sauber(o.wahl); BOT = o.bot || null; ART.forEach(teil); teil("fest"); person(o.figur || 0); geh("tisch", true); robot(o.botFigur); E.takt = takt; takt(.01, uhr); return true;
   }
-  function robot(nr) { if (nr === ROB.nr) return; if (ROB.f) NBFigur.weg(ROB.f); ROB.f = null; ROB.nr = nr; if (nr === undefined || nr === null || nr < 0) return; ROB.f = NBFigur.baue(nr); ROB.f.g.position.set(X.schirm + 1.55, 0, -4.1); ROB.f.g.rotation.y = -.45; ROB.f.g.scale.setScalar(.86); E.g.add(ROB.f.g); }
+  function robot(nr) { if (nr === ROB.nr) return; if (ROB.f) NBFigur.weg(ROB.f); ROB.f = null; ROB.nr = nr; if (nr === undefined || nr === null || nr < 0) return; ROB.f = NBFigur.baue(nr, function () { if (ROB.nr === nr) { ROB.nr = -2; robot(nr); Haus.neu(); } }); ROB.f.g.position.set(X.schirm + 1.55, 0, -4.1); ROB.f.g.rotation.y = -.45; ROB.f.g.scale.setScalar(.86); E.g.add(ROB.f.g); }
   function setz(c, zeigen) { if (!E) return; var n = sauber(c), alt = C; C = n; ART.forEach(function (k) { if (alt[k] !== n[k]) { teil(k); if (zeigen && ORT[k] && k !== "wand") geh(k); if (G[k] && zeigen && k !== "tier") { var g = G[k], t0 = uhr, w = TAKT[k]; TAKT[k] = function (u) { var t = Math.min(1, (u - t0) / .38), e = 1 + Math.sin(t * PI) * .05; g.scale.set(1, t < 1 ? .6 + .4 * t + (e - 1) * 2 : 1, 1); if (t >= 1) TAKT[k] = w; if (w) w(u); }; } } }); Haus.neu(); }
   function bot(d, figur) { BOT = d; if (!E) return; schirmMalen(d); robot(figur); Haus.neu(); }
   // was liegt unter dem Finger? Punkte in der Mitte der Dinge, das naechste gewinnt

@@ -12,7 +12,7 @@
 // POST /konto, POST /wahl                    Registrieren, Einloggen und Familien-Abstimmung, steht in konto.js
 // Von der KI werden nur diese Pruefungen gespeichert (oeffentliche Zahlen zu Aktien), nichts ueber Besucher und keine Fragen.
 import { konto, kontoGeht } from "./konto.js";
-import { extraDa, extraKopf } from "./extra.js";
+import { extraDa, extraKopf, figurZeig } from "./extra.js";
 export { Konten, Wahl } from "./konto.js";
 
 const SEITE = "https://onxy-devin.github.io", ORDNER = SEITE + "/necrobull/";
@@ -179,8 +179,9 @@ async function lies(req, env) {
     if (!KUERZEL.test(s) || !/^[a-z]{1,10}$/.test(w)) return json(400, { fehler: "anfrage" });
     const p = await gemerkt(env, "p:" + s + ":" + w); return json(200, p || { leer: 1 });
   }
+  if (u.pathname === "/figur") return figurZeig(u, kopf);
   if (u.pathname === "/hotelpreise" || u.pathname === "/hoteltage") return hotels(req, env, u);
-  const kg = await kontoGeht(env); return json(200, { dienst: "necrobull-ki", ok: true, fassung: 9, kann: [...Object.keys(WISSEN), "tief", "preise", ...(kg ? ["konto", "wahl", "familie", "neue", "buero", "fach", ...(extraDa() ? ["extra"] : [])] : [])], chef: kg === 2, speicher: !!speicher(env), ...(kg && extraDa() ? { paket: extraKopf().v } : {}) });
+  const kg = await kontoGeht(env); return json(200, { dienst: "necrobull-ki", ok: true, fassung: 10, kann: [...Object.keys(WISSEN), "tief", "preise", ...(kg ? ["konto", "wahl", "familie", "neue", "buero", "fach", "mit", ...(extraDa() ? ["extra"] : [])] : [])], chef: kg === 2, speicher: !!speicher(env), ...(kg && extraDa() ? { paket: extraKopf().v } : {}) });
 }
 
 // ---------------------------------------------------------------- Reisen: Hotelpreise. Die Schnittstelle von Xotelo ist offen, erlaubt aber keine Abfrage direkt aus dem Browser, darum geht sie hier durch.
