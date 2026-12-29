@@ -69,3 +69,4 @@
 .hell .wohin input,.hell .wohin input::placeholder{color:var(--text)}.hell .wohinweg:hover{background:rgba(60,82,160,.14)}.hell .kihaus{background:rgba(255,190,30,.26)}
 .hell .treffen .siebknopf{background:#dbe3f7;color:#131a38}.hell .treffen .siebknopf:hover{background:#c9d5f2}
 @media (min-width:1000px){.hell .firma:not(.ohne3d) #auftrag{background:none}}
+.hell .bergknopf.wziel{background:#fdf0cc}.hell .bergknopf.wziel:hover{background:#f8e6b4}.hell .bergknopf.wziel svg:first-child{fill:#b97a00}.hell .bergknopf.wziel span span{color:#5d5130}
