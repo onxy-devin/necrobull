@@ -27,15 +27,7 @@ var NBKonto = (function () {
 
   function gruss(f) { return GRUSS[f] || (besondere().filter(function (x) { return x.f === f; })[0] || {}).g || ""; }
 
-  // ================================================================ Bester Termin aus dem Kalender der Familien-Abstimmung (v.z = {von, n Tage, nn Naechte}, je Person d = "0110…")
   var MON = "Januar Februar März April Mai Juni Juli August September Oktober November Dezember".split(" ");
-  function iso(von, i) { return new Date(Date.parse(von + "T00:00:00Z") + i * 864e5).toISOString().slice(0, 10); } function am(t, ohne) { var p = t.split("-"); return +p[2] + "." + (ohne ? "" : NB + MON[p[1] - 1]); } function spanne(a, b) { return am(a, a.slice(0, 7) === b.slice(0, 7)) + " bis " + am(b); } function und(l) { return l.length < 2 ? l.join("") : l.slice(0, -1).join(", ") + " und " + l[l.length - 1]; }
-  function termin(v) {
-    var z = v && v.z; if (!z) return null; var L = v.p.filter(function (q) { return q.d; }), nn = z.nn || 0, b = [], o = { da: L.length, offen: v.p.filter(function (q) { return !q.d; }).map(function (q) { return q.n; }), l: [] }, s; if (!L.length) { o.satz = "Noch hat niemand seine Tage angetippt."; return o; }
-    for (s = 0; s + nn < z.n; s++) { var nicht = L.filter(function (q) { return q.d.slice(s, s + nn + 1).indexOf("0") >= 0; }); b.push({ s: s, k: L.length - nicht.length, nicht: nicht.map(function (q) { return q.n; }), von: iso(z.von, s), bis: iso(z.von, s + nn) }); } b.sort(function (x, y) { return y.k - x.k || x.s - y.s; }); var m = b[0];
-    if (!m || !m.k) { o.satz = nn ? "Bis jetzt hat niemand " + (nn === 1 ? "eine Nacht" : nn + " Nächte") + " am Stück Zeit." : "Bis jetzt passt kein Tag."; return o; } o.l = b.filter(function (x) { return x.k === m.k; }); o.b = m;
-    o.satz = (m.k === L.length ? L.length === 1 ? L[0].n + " kann" : L.length === 2 ? "Beide können" : "Alle " + L.length + " können" : m.k + " von " + L.length + " können") + (nn ? " vom " + spanne(m.von, m.bis) : " am " + am(m.von)) + (m.nicht.length && m.nicht.length < 3 ? ", " + und(m.nicht) + " nicht" : "") + "."; return o;
-  }
 
   // ================================================================ Speicher und Dienst
   function lies() { K = null; try { var x = JSON.parse(localStorage.getItem("nb_konto")); if (x && /^[\w-]{43}$/.test(x.s) && x.n) K = x; } catch (e) { } return K; }
@@ -43,7 +35,7 @@ var NBKonto = (function () {
   function melde() { knoepfe(); try { dispatchEvent(new Event("nbkonto")); } catch (e) { } }
   function sichere() { try { if (K) localStorage.setItem("nb_konto", JSON.stringify(K)); } catch (e) { } }
   function frisch() {                                                                     // Name, Figur und ob das hier das Chef-Konto ist: Das weiss nur der Dienst
-    if (!K) return Promise.resolve(); return ruf("/konto", { tu: "ich" }).then(function (r) { if (!r.name || !K) return; K.t = Date.now(); K.n = r.name; nimmRolle(r); if (K.c && !N) holeNeue(); });
+    if (!K) return Promise.resolve(); return ruf("/konto", { tu: "ich" }).then(function (r) { if (!r.name || !K) return; K.t = Date.now(); K.n = r.name; nimmRolle(r); if (K.c && !N) holeNeue(); try { dispatchEvent(new CustomEvent("nbliste", { detail: r.l || [] })); } catch (e) { } });
   }
   // Zusatzseite: c = Chef, m = zweite Person, e = eingeladen und noch nicht geantwortet. x = {n: Name, i: Zeichen} der Seite, p = {n: Name der anderen Person, ja}, fx = besondere Figuren. Alles sagt der Dienst, hier wird es nur gemerkt
   function nimmRolle(r) {
@@ -352,5 +344,5 @@ var NBKonto = (function () {
   if (D_.body) { var hin = raute(); start(); if (hin && hin !== "chef") zeigNeue(hin); } addEventListener("DOMContentLoaded", function () { if (!K && !F) start(); still(); setTimeout(function () { knoepfe(); still(); }, 0); });
 
   return { chef: function () { return !!(K && K.c); }, extra: function () { return !!(K && (K.c || K.m)); }, zweite: function () { return !!(K && K.m && !K.c); }, partner: function () { return K && K.p || null; }, besondere: besondere, figurV: figurV, setzeFigur: nimmFigur, mit: mitTu, hol: function () { return fachHol().then(function (d) { fachNach(d); return d && Object.keys(offenes()).length ? fachHol().then(function (e) { fachNach(e); return true; }) : d; }); }, leute: function () { return ruf("/konto", { tu: "neue" }); }, wuensche: function () { return N && N.wn || 0; }, wunsch: function () { if (K) oeffne(false, "wunsch"); else brauche(function () { oeffne(false, "wunsch"); }); },
-    an: function () { return !!CFG.konto; }, u: CFG.u || "", kann: function () { return CFG.konto || 0; }, ich: function () { return K ? { id: K.i, name: K.n, f: nummer(K.f, K.n, K.i) } : null; }, gesicht: gesicht, figuren: figuren, nummer: nummer, gruss: gruss, neue: function () { return N && N.neu ? { n: N.neu, l: N.l.slice(0, N.neu).map(function (x) { return x.n; }) } : null; }, termin: termin, spanne: spanne, ruf: ruf, paket: paket, frisch: frisch, sagt: sagt, auf: auf, zu: zu, brauche: brauche, esc: esc, zettel: zettel, rechnen: { schluessel: schluessel, pwFehler: pwFehler, codeText: codeText } };
+    an: function () { return !!CFG.konto; }, u: CFG.u || "", kann: function () { return CFG.konto || 0; }, ich: function () { return K ? { id: K.i, name: K.n, f: nummer(K.f, K.n, K.i) } : null; }, gesicht: gesicht, figuren: figuren, nummer: nummer, gruss: gruss, neue: function () { return N && N.neu ? { n: N.neu, l: N.l.slice(0, N.neu).map(function (x) { return x.n; }) } : null; }, ruf: ruf, paket: paket, frisch: frisch, sagt: sagt, auf: auf, zu: zu, brauche: brauche, esc: esc, zettel: zettel, rechnen: { schluessel: schluessel, pwFehler: pwFehler, codeText: codeText } };
 })();
